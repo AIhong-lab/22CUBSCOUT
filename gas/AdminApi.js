@@ -195,6 +195,8 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       notifyFailed: Number(props.getProperty('NOTIFY_FAILED') || 0),
       // 家長回報、等服務員確認的筆數（附錄第 83 點）
       pendingReports: hasProgress ? pendingReports_().length : 0,
+      // 家長說已繳、等團長對帳的筆數（只算自己管得到的活動；附錄第 84 點）
+      payReports: Logic.can(who.admin.role, 'manageEvents') ? payReportCount_(who) : 0,
       // LINE 推播額度（附錄第 73 點㉑）：只給總團與最高管理員（沒有最高管理員時團長）
       lineQuota: canManageAll_(who) ? lineQuota_() : null,
       placeholders: canShared_(who, '個資告知') || canShared_(who, '網站內容') ? placeholderPlaces_() : []

@@ -8,6 +8,9 @@ var REPORT_MAX_PER_CUB = 30;
 /** 家長可不可以回報（設定「開放家長回報進程」，預設是） */
 function reportEnabled_() { return loadSettings_().values['開放家長回報進程'] !== false; }
 
+/** 這個分團「出席自動完成」的項目ID（只有小狼有；沒有回空字串） */
+function autoItemIdOf_(section) { return Logic.clean(Logic.progressParams(loadSettings_().values, section).autoItemId); }
+
 /** 某位團員「待確認」的回報：{ 項目ID: 完成紀錄 }；已經被簽核（算完成）的不列 */
 function pendingReportsOf_(cubId, comps) {
   comps = comps || loadCompletions_();
@@ -40,6 +43,9 @@ function apiItemReport_(req, who) {
     var note = Logic.clean(req.note).slice(0, 60);
     var okItem = {};
     sectionItems_(cub.section).forEach(function (i) { if (i.enabled) okItem[i.id] = true; });
+    // 出席自動完成的項目（羚羊第 7 項）由系統依出席計算，不能用回報繞過（附錄第 84 點）
+    var autoId = autoItemIdOf_(cub.section);
+    if (autoId && ids.indexOf(autoId) >= 0) throw new ApiError(ERR.BAD_INPUT, '這一項會依出席次數自動完成，不用回報。');
     var comps = loadCompletions_(), done = {};
     comps.forEach(function (c) { if (c.cubId === cub.cubId && (Logic.isCountedCompletion(c) || c.reportStatus === REPORT_PENDING)) done[c.itemId] = true; });
     var pendingCount = Object.keys(pendingReportsOf_(cub.cubId, comps)).length;
@@ -116,7 +122,7 @@ registerAdmin_('reportReview', 'signoff', function (req, who) {
     } else {
       deleteRows_(SHEET.COMPLETIONS, hit.map(function (x) { return x.c._row; }));
     }
-    logOp_(who.account.accountId, ok ? '確認家長回報' : '退回家長回報', hit.length + ' 筆', '', hit.slice(0, 20).map(function (x) { return x.cub.cubId + ' ' + x.item.id; }).join('、'));
+    logOp_(who.account.accountId, ok ? '確認家長回報' : '退回家長回報', hit.length + ' 筆', REPORT_PENDING + '（簽核人空白）', hit.slice(0, 20).map(function (x) { return x.cub.cubId + ' ' + x.item.id; }).join('、'));
     return { changed: hit.length };
   });
 });

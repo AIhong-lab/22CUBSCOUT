@@ -679,6 +679,7 @@ function buildCubView_(cub, today) {
   var names = adminNames_();
 
   var pendingMap = hasProgress ? pendingReportsOf_(cub.cubId) : {};
+  var autoId = hasProgress ? autoItemIdOf_(cub.section) : '';
   var unitViews = progress.units.map(function (u) {
     var info = units[u.category + '|' + u.unit] || {};
     return {
@@ -688,7 +689,7 @@ function buildCubView_(cub, today) {
       attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
       items: u.items.map(function (i) {
         // 家長回報（附錄第 83 點）：還沒完成的項目帶項目ID 供回報；pending＝已回報、等服務員確認
-        return { id: i.done ? '' : i.id, pending: !i.done && !!pendingMap[i.id], section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
+        return { id: i.done || i.id === autoId ? '' : i.id, pending: !i.done && !!pendingMap[i.id], section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
       })
     };
   }).sort(function (a, b) { return a.order - b.order; });

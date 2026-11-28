@@ -149,3 +149,31 @@ test('舊版試算表（沒有新欄位）照舊可用', () => {
   assert.deepEqual(call(L, 'meetingList').meetings[0].plan, []);
   assert.equal(call(a.P, 'cubDetail', { cubId: a.id }).attendance.upcoming[0].plan.length, 0);
 });
+
+test('檢視後修正（附錄第 84 點）：出席自動完成的項目不能回報；候補不能回報繳費；首頁提醒家長說已繳；身分別含行義、羅浮', () => {
+  const { env, call, L, a, b } = world();
+  // 羚羊第 7 項（出席自動完成）：家長畫面不給回報，硬送也擋
+  const autoId = env.rows('設定').find((x) => x[0] === '出席自動完成項目ID')[1];
+  const unit = call(a.P, 'cubDetail', { cubId: a.id }).units.find((u) => u.items.some((i) => i.auto !== undefined) && u.unit === '羚羊');
+  assert.ok(autoId, '有設定自動完成項目');
+  assert.equal(call(a.P, 'itemReport', { cubId: a.id, itemIds: [autoId] }).code, 'BAD_INPUT');
+  assert.ok(!JSON.stringify(unit.items.map((i) => i.id)).includes(autoId), '家長端不帶這一項的項目ID');
+  // 身分別
+  assert.deepEqual(call(a.P, 'eventList').identities, ['稚齡', '小狼', '童軍', '行義', '羅浮', '家長', '服務員']);
+  // 名額 1：第二位是候補，候補不能回報已繳
+  const id = call(L, 'eventSave', { title: '冬季露營', date: '2026-12-12', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 500, capacity: 1, questions: [] }).id;
+  call(a.P, 'eventRegister', { eventId: id, people: [{ name: '測試小狼甲', identity: '小狼', answers: {} }] });
+  call(b.P, 'eventRegister', { eventId: id, people: [{ name: '測試小狼乙', identity: '小狼', answers: {} }] });
+  const waitId = call(b.P, 'eventList').events[0].mine[0].regId;
+  assert.equal(call(b.P, 'eventPayReport', { regIds: [waitId] }).code, 'BAD_INPUT', '候補還不用繳費');
+  assert.match(call(a.P, 'eventPayReport', { regIds: [call(a.P, 'eventList').events[0].mine[0].regId], note: '帳號１２３４５６７' }).message, /不要寫帳號/, '全形數字也擋');
+  assert.equal(call(L, 'adminHome').alerts.payReports, 0);
+  assert.equal(call(a.P, 'eventPayReport', { regIds: [call(a.P, 'eventList').events[0].mine[0].regId], note: '後五碼 12345' }).changed, 1, '後五碼可以填');
+  assert.equal(call(L, 'adminHome').alerts.payReports, 1, '團長首頁提醒有人回報已繳');
+  // 確認回報的操作日誌有修改前的值
+  const ids = env.rows('項目總表').filter((x) => x[2] === '剛入團' && !x[7]).map((x) => x[0]);
+  call(a.P, 'itemReport', { cubId: a.id, itemIds: [ids[0]], note: '在家完成' });
+  call(L, 'reportReview', { entries: [{ cubId: a.id, itemId: ids[0] }] });
+  const log = env.rows('操作日誌').find((x) => x[2] === '確認家長回報');
+  assert.match(String(log[4]), /待確認/);
+});
