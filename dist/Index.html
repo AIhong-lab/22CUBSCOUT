@@ -698,6 +698,31 @@ function downloadCsv(filename, rows) {
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = filename; document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
 }
+/**
+ * 把貼上的文字或 CSV 檔案內容拆成表格（二維陣列）。從 Excel、Google 試算表複製貼上是用 Tab 分隔，CSV 檔是逗號；
+ * 兩種都可以，欄位可以用雙引號包起來。空白列略過。
+ */
+function parseTable(text) {
+  text = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
+  const first = text.split('\n')[0] || '';
+  const sep = first.includes('\t') ? '\t' : first.includes(',') ? ',' : first.includes('，') ? '，' : /\s/.test(first.trim()) ? ' ' : ',';
+  const rows = [];
+  let row = [], cell = '', q = false;
+  const pushCell = () => { row.push(cell.trim()); cell = ''; };
+  const pushRow = () => { pushCell(); if (row.some((x) => x !== '')) rows.push(row); row = []; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"' && cell === '') q = true;
+    else if (c === '\n') pushRow();
+    else if (sep === ' ' ? /[ \u3000]/.test(c) : c === sep) { if (sep !== ' ' || cell !== '') pushCell(); }
+    else cell += c;
+  }
+  pushRow();
+  return rows;
+}
+/** 第一列像標題（沒有日期、有「姓名」「名稱」這類字）就拿掉 */
+const dropHeader = (rows, words) => (rows.length && words.some((w) => rows[0].join('').includes(w)) ? rows.slice(1) : rows);
 /** 公佈欄（公開資料，不含個資） */
 let noticeData = null;
 async function loadNotices(force) { if (!noticeData || force) noticeData = (await api('notices')).notices; return noticeData; }
@@ -2368,7 +2393,7 @@ const PAGE_GROUPS = [
   [['cubs', '👥 團員名單'], ['requests', '📝 帳號申請'], ['squads', '🏕️ 小隊'], ['attOverview', '🐾 出席總覽'], ['renew', '📅 續團確認']],
   [['notices', '📣 公佈欄'], ['events', '🎪 活動報名']],
   [['admins', '👥 分團管理員'], ['accounts', '🔑 所有帳號'], ['staff', '🏷️ 分團身分'], ['perms', '🎛️ 權限設定']],
-  [['settings', '⚙️ 系統與網站'], ['items', '📚 項目管理'], ['privacy', '🔐 個資處理'], ['backup', '💾 備份'], ['regis', '🧾 三項登記'], ['handover', '🤝 移交中心']],
+  [['settings', '⚙️ 系統與網站'], ['items', '📚 項目管理'], ['privacy', '🔐 個資處理'], ['io', '🔁 匯入匯出'], ['backup', '💾 備份'], ['regis', '🧾 三項登記'], ['handover', '🤝 移交中心']],
 ];
 
 /** 判斷單一後台頁面是否可存取（優先讀取動態權限表 me.tabs，未設定時退回角色預設） */
@@ -2401,6 +2426,7 @@ function pageOk(k) {
     case 'settings': return L || hasTab('tab_settings', false) || hasTab('tab_site', false) || hasTab('tab_consent', false);
     case 'items': return P && hasTab('tab_items', L);
     case 'privacy': return hasTab('tab_privacy', L);
+    case 'io': return L; // 匯入匯出：各分團團長（每一項後端各自再檢查權限）
     case 'backup': return hasTab('tab_backup', canShared('備份'));
     case 'mine':
     case 'line':
@@ -2426,7 +2452,7 @@ const ADMIN_GROUPS = ['團務互動', '系統與權限', '個人'];
 function adminMoreItems() {
   const commFirst = firstPageOf(['notices', 'events']);
   const authFirst = firstPageOf(['admins', 'accounts', 'staff', 'perms']);
-  const setFirst = firstPageOf(['settings', 'items', 'privacy', 'backup', 'regis']);
+  const setFirst = firstPageOf(['settings', 'items', 'privacy', 'io', 'backup', 'regis']);
   return [
     commFirst && [commFirst, '📣', '公告與活動', true, '團務互動'],
     authFirst && [authFirst, '🛡️', '帳號與權限', true, '系統與權限'],
@@ -3873,6 +3899,111 @@ const ADMIN_PAGES = {
         });
       };
     });
+  },
+
+  // ───── 匯入匯出（附錄第 85 點）：集中在一頁；匯入一律先檢查、只新增不覆蓋 ─────
+  async io() {
+    const P = secHasProgress(), sec = secFull(state.section || '小狼');
+    const MARKS = { '出席': '出席', 'O': '出席', 'o': '出席', '○': '出席', 'V': '出席', 'v': '出席', '✓': '出席', '✔': '出席', '1': '出席', '到': '出席', '遲到': '遲到', '遲': '遲到', '請假': '請假', '假': '請假', '': '', '-': '', '－': '', 'X': '', 'x': '', '缺': '', '缺席': '', '0': '' };
+    // 每一種匯入：說明、範例、把表格轉成要送給後端的資料
+    const IMPORTS = [
+      { k: 'cubs', icon: '👥', title: '團員名單', show: pageOk('cubs'), cols: '姓名、小隊、入團日（小隊與入團日可以不填）', sample: [['姓名', '小隊', '入團日'], ['測試團員甲', '一小隊', '2026-09-01'], ['測試團員乙', '', '']],
+        note: '小隊要先在「團員 → 小隊」建立。每位都會自動產生綁定碼。',
+        build: (rows) => ({ action: 'cubImport', data: { lines: dropHeader(rows, ['姓名']).map((r) => r.filter(String).join(' ')).join('\n') }, count: dropHeader(rows, ['姓名']).length, noDry: true }),
+        done: (r) => `已新增 ${r.added} 位團員。` },
+      { k: 'awards', icon: '🏅', title: '以前拿到的級別與章', show: P && pageOk('award'), cols: `姓名、級別或${BL()}名稱、頒發日期`, sample: [['姓名', '級別或章', '頒發日期'], ['測試團員甲', lvs()[1] || lvs()[0] || '', '2026-03-01'], ['測試團員甲', '', '2026-05-05']],
+        note: '等於替每一列做一次「補登頒章」：那一級（章）的項目全部打勾，不會發通知。較低的級別沒有紀錄時，用同一天一併補上。已經有紀錄的會略過。',
+        build: (rows) => { const b = dropHeader(rows, ['姓名']).map((r) => ({ name: r[0], unit: r[1], date: r[2] })); return { action: 'awardImport', data: { rows: b }, count: b.length }; },
+        preview: (r) => `會新增 ${r.awards} 筆頒章、${r.completions} 筆完成紀錄${r.skipped.length ? `；略過已經有紀錄的 ${r.skipped.length} 筆` : ''}。`,
+        done: (r) => `已匯入 ${r.awards} 筆頒章紀錄。` },
+      { k: 'att', icon: '🐾', title: '以前的出席紀錄（點名表）', show: pageOk('calendar'), cols: '第一列是日期，之後每列一位：姓名、每一場的出席情形', sample: [['姓名', '2026-09-06', '2026-09-20', '2026-10-04'], ['測試團員甲', '出席', '請假', '出席'], ['測試團員乙', '出席', '', '遲到']],
+        note: '格子可以寫：出席（或 O、V、1）、遲到、請假（或 假）；空白或 X 就是沒來。那一天沒有集會會自動新增一場「團集會」。已經點過名的格子不會被蓋掉。',
+        build: (rows) => {
+          if (rows.length < 2) throw new Error('第一列要是日期，第二列起每列一位團員。');
+          const dates = rows[0].slice(1), body = rows.slice(1).map((r) => ({ name: r[0], marks: dates.map((d, j) => { const v = (r[j + 1] || '').trim(); return MARKS[v] === undefined ? v : MARKS[v]; }) }));
+          return { action: 'attendanceImport', data: { dates, rows: body }, count: body.length };
+        },
+        preview: (r) => `會新增 ${r.added} 筆出席紀錄${r.newMeetings ? `、${r.newMeetings} 場集會` : ''}${r.skipped ? `；略過 ${r.skipped} 格（已經點過名，或在入團之前）` : ''}。`,
+        done: (r) => `已匯入 ${r.added} 筆出席紀錄。` },
+      { k: 'cal', icon: '📅', title: '行事曆（集會）', show: pageOk('calendar'), cols: '日期、名稱（名稱可以不填）', sample: [['日期', '名稱'], ['2027-02-20', '團集會'], ['2027-03-06', '春季健行（大活動）']],
+        note: '名稱裡有「大活動」會自動標成大活動。',
+        build: (rows) => { const b = dropHeader(rows, ['日期']); return { action: 'meetingSave', data: { lines: b.map((r) => r.filter(String).join(' ')).join('\n') }, count: b.length, noDry: true }; },
+        done: (r) => `已新增 ${r.added} 場集會${(r.bad || []).length ? `；看不懂的行：${r.bad.join('、')}` : ''}。` },
+      { k: 'events', icon: '🎪', title: '活動', show: pageOk('events'), cols: '活動名稱、活動日期、結束日期、開始報名、結束報名、每人費用、人數上限、說明', sample: [['活動名稱', '活動日期', '結束日期', '開始報名', '結束報名', '每人費用', '人數上限', '說明'], ['冬季露營', '2026-12-12', '2026-12-13', '2026-11-20 08:00', '2026-12-05', '1200', '40', '兩天一夜']],
+        note: `對象是${sec}。結束日期、費用、人數上限、說明可以不填；報名表的題目匯入後到活動頁再加。`,
+        build: (rows) => { const b = dropHeader(rows, ['名稱']).map((r) => ({ title: r[0], date: r[1], endDate: r[2], regStart: r[3], regEnd: r[4], fee: r[5], capacity: r[6], desc: r[7] })); return { action: 'eventImport', data: { rows: b }, count: b.length }; },
+        preview: (r) => `會新增 ${r.added} 個活動。`,
+        done: (r) => `已新增 ${r.added} 個活動。` },
+    ].filter((x) => x.show);
+    const EXPORTS = [
+      pageOk('cubs') && ['xCubs', '👥 團員名單', '姓名、小隊、入團日、級別、狀態、職務'],
+      pageOk('cubs') && ['xCub', '🧒 一位團員的完整紀錄', '頒章、完成的項目、出席（轉團或留存用）'],
+      P && pageOk('overview') && ['xProg', '📊 進程總覽', '每位團員各級完成幾項'],
+      pageOk('attOverview') && ['xAtt', '🐾 出席總覽', '每位團員每場集會的出席'],
+      pageOk('events') && ['xEv', '🎪 活動報名名單', '到活動頁選活動後下載'],
+      P && pageOk('items') && ['xItems', '📚 進程與章的項目', '項目總表'],
+      pageOk('regis') && ['xRegis', '🧾 三項登記名單', '到三項登記頁匯出'],
+    ].filter(Boolean);
+    $app.innerHTML = `${backBtn()}<section class="card"><h2>🔁 匯入匯出</h2>
+      <p class="muted small">目前分團：<b>${esc(sec)}</b>。匯入只會<b>新增</b>，不會蓋掉或刪除原有的資料；送出前會先檢查，有一列不對就整批不匯入，並告訴你是哪一列。</p></section>
+      <section class="card"><h2>⬇️ 匯出</h2>
+        ${EXPORTS.map(([id, t, d]) => `<div class="list-row"><span class="grow"><span class="t">${t}</span><br><span class="s">${d}</span></span><button class="btn ghost small" id="${id}" style="margin-top:0">${id === 'xEv' || id === 'xRegis' ? '前往 ›' : '下載 CSV'}</button></div>`).join('')}
+        ${pageOk('backup') ? `<div class="list-row"><span class="grow"><span class="t">💾 整套資料備份</span><br><span class="s">把整份試算表複製一份到你的雲端硬碟備份資料夾。要搬家或還原時，直接用那一份。</span></span><button class="btn ghost small" id="xBackup" style="margin-top:0">立即備份</button></div>` : ''}
+        <p class="muted small" style="margin-bottom:0">CSV 檔用 Excel 或 Google 試算表都能打開。整套備份不提供下載，因為裡面有帳號資料，留在你的雲端硬碟比較安全。</p></section>
+      <section class="card"><h2>⬆️ 匯入</h2>
+        <p class="muted small">三個步驟：① 選要匯入什麼 → ② 從 Excel 或 Google 試算表<b>複製貼上</b>（或選 CSV 檔）→ ③ 按「檢查」，沒問題再按「匯入」。Excel 檔請先另存成 CSV，或直接把格子複製貼上。</p>
+        <div class="chips" id="ioKinds">${IMPORTS.map((x, i) => `<button class="chip ${i ? '' : 'on'}" data-io="${x.k}">${x.icon} ${esc(x.title)}</button>`).join('')}</div>
+        <div id="ioBox"></div></section>`;
+    wireBack();
+    const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = (ev) => act(ev.currentTarget, fn); };
+    on('xCubs', async () => { const d = await api('cubList'); downloadCsv(`${sec}_團員名單_${todayStr()}.csv`, [['姓名', '小隊', '入團日', '目前級別', '狀態', '職務', '離團日']].concat(d.cubs.map((c) => [c.name, c.squad, c.joinDate, c.level, c.status, c.role, c.leftDate]))); });
+    on('xCub', async () => {
+      const d = await api('cubList');
+      openSheet(`<h2>🧒 匯出一位團員的紀錄</h2><input type="search" id="xq" placeholder="輸入姓名找人"><div id="xlist"></div>`, (sh, close) => {
+        const draw = () => { const q = $('#xq', sh).value.trim(); $('#xlist', sh).innerHTML = d.cubs.filter((c) => c.status !== '已匿名' && (!q || c.name.includes(q))).slice(0, 40).map((c) => `<div class="list-row tap" data-x="${esc(c.cubId)}"><span class="grow"><span class="t">${esc(c.name)}</span> <span class="s">${esc(c.squad || '')}・${esc(c.status)}</span></span><span class="s">下載 ›</span></div>`).join('') || '<p class="muted">找不到。</p>';
+          $$('[data-x]', sh).forEach((b) => { b.onclick = () => act(null, async () => { const r = await api('cubExport', { cubId: b.dataset.x }); downloadCsv(r.filename, r.rows); toast('已下載'); }); }); };
+        $('#xq', sh).oninput = draw; draw();
+      });
+    });
+    on('xProg', async () => { goAdmin('overview'); toast('按「下載 CSV」'); });
+    on('xAtt', async () => { goAdmin('attOverview'); toast('按「下載 CSV」'); });
+    on('xEv', async () => goAdmin('events'));
+    on('xRegis', async () => goAdmin('regis'));
+    on('xItems', async () => { const r = await api('itemsExport'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + r.csv], { type: 'text/csv;charset=utf-8' })); a.download = r.filename || `項目總表_${todayStr()}.csv`; document.body.appendChild(a); a.click(); a.parentNode.removeChild(a); });
+    on('xBackup', async () => { const r = await api('backupNow'); toast(r.message); });
+    if (!IMPORTS.length) { $('#ioBox').innerHTML = '<p class="muted">你的身分沒有可以匯入的項目。</p>'; return; }
+    const drawBox = (k) => {
+      const x = IMPORTS.find((y) => y.k === k);
+      $$('#ioKinds .chip').forEach((b) => b.classList.toggle('on', b.dataset.io === k));
+      $('#ioBox').innerHTML = `<h3>${x.icon} ${esc(x.title)}</h3>
+        <p class="small"><b>欄位（由左到右）：</b>${esc(x.cols)}</p><p class="muted small">${esc(x.note)}</p>
+        <div class="row-flex"><button type="button" class="btn ghost small" id="ioSample">⬇️ 下載範例檔</button><label class="btn ghost small" style="margin:8px 0 0;cursor:pointer">📂 選 CSV 檔<input type="file" id="ioFile" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label></div>
+        <label for="ioText">或直接貼上</label><textarea id="ioText" placeholder="${esc(x.sample.map((r) => r.join('\t')).join('\n'))}" style="min-height:160px"></textarea>
+        <div class="row-flex" style="flex-wrap:nowrap"><button type="button" class="btn ghost" id="ioCheck" style="flex:1">① 檢查</button><button type="button" class="btn cta" id="ioGo" style="flex:1" disabled>② 匯入</button></div>
+        <div class="out" id="ioOut"></div>`;
+      $('#ioSample').onclick = () => downloadCsv(`範例_${x.title}.csv`, x.sample);
+      $('#ioFile').onchange = (ev) => { const f = ev.target.files[0]; if (!f) return; if (f.size > 500000) return alert('檔案太大了，請分批匯入。'); const rd = new FileReader(); rd.onload = () => { $('#ioText').value = String(rd.result); $('#ioGo').disabled = true; msg($('#ioOut'), '檔案已讀入，請按「檢查」。', 'info'); }; rd.readAsText(f, 'utf-8'); };
+      $('#ioText').oninput = () => { $('#ioGo').disabled = true; };
+      let ready = null;
+      const prep = () => { const rows = parseTable($('#ioText').value); if (!rows.length) throw new Error('請先貼上資料或選檔案。'); return x.build(rows); };
+      $('#ioCheck').onclick = (ev) => act(ev.currentTarget, async () => {
+        const out = $('#ioOut'); ready = null; $('#ioGo').disabled = true;
+        try {
+          const b = prep();
+          if (!b.count) throw new Error('沒有讀到資料列（第一列如果是標題會自動略過）。');
+          const text = b.noDry ? `讀到 ${b.count} 列，按「匯入」後會逐列檢查，有錯就整批不匯入。` : `讀到 ${b.count} 列。` + x.preview(await api(b.action, Object.assign({ dryRun: true }, b.data)));
+          ready = b; $('#ioGo').disabled = false; msg(out, '✅ 檢查通過：' + text, 'ok');
+        } catch (e) { if (e.code === 'SESSION_EXPIRED') return; msg(out, '還不能匯入：\n' + e.message); }
+      });
+      $('#ioGo').onclick = (ev) => act(ev.currentTarget, async () => {
+        if (!ready) return;
+        const out = $('#ioOut');
+        try { const r = await withConfirm(ready.action, ready.data); if (!r) return; msg(out, '🎉 ' + x.done(r), 'ok'); $('#ioText').value = ''; $('#ioGo').disabled = true; ready = null; toast('匯入完成'); }
+        catch (e) { if (e.code === 'SESSION_EXPIRED') return; msg(out, '匯入失敗，沒有寫入任何資料：\n' + e.message); }
+      });
+    };
+    $$('#ioKinds .chip').forEach((b) => { b.onclick = () => drawBox(b.dataset.io); });
+    drawBox(IMPORTS[0].k);
   },
 
   async backup() {
