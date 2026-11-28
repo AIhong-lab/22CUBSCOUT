@@ -1071,7 +1071,7 @@ test('活動報名與繳費紀錄（附錄第 50 點）：團長設定、登入�
   // 報名要登入
   assert.equal(env.api({ action: 'eventList' }).ok, false);
   const ev = call(P, 'eventList').events[0];
-  assert.deepEqual(call(P, 'eventList').identities, ['小狼', '稚齡', '童軍', '家長', '服務員']);
+  assert.deepEqual(call(P, 'eventList').identities, ['稚齡', '小狼', '童軍', '行義', '羅浮', '家長', '服務員']);
   const q1 = ev.questions[0].id, q2 = ev.questions[1].id;
   assert.match(call(P, 'eventRegister', { eventId: id, people: [{ name: '測試小狼甲', identity: '幼童軍', answers: { [q1]: '葷' } }] }).message, /請選擇身分別/);
   assert.match(call(P, 'eventRegister', { eventId: id, people: [{ name: '測試小狼甲', identity: '小狼', answers: {} }] }).message, /請回答「飲食」/);

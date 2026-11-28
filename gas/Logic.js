@@ -684,7 +684,7 @@ var Logic = (function () {
   var MEETING_TYPES = ['一般', '大活動'];
 
   // ───────────── 活動報名（SPEC 附錄第 50 點） ─────────────
-  var EVENT_IDENTITIES = ['小狼', '稚齡', '童軍', '家長', '服務員'];
+  var EVENT_IDENTITIES = ['稚齡', '小狼', '童軍', '行義', '羅浮', '家長', '服務員'];
   var EVENT_MAX_PER_ACCOUNT = 20;
   /** 報名表不可以問的內容：不收集機敏資訊 */
   var SENSITIVE_WORDS = ['電話', '手機', '地址', '住址', '身分證', '身份證', '生日', '出生', '護照', '病史', '銀行', '帳戶', '信用卡'];

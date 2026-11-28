@@ -168,25 +168,34 @@ function apiEventPayReport_(req, who) {
   var ids = (Array.isArray(req.regIds) ? req.regIds : []).map(Logic.clean).filter(String).slice(0, 30);
   if (!ids.length) throw new ApiError(ERR.BAD_INPUT, '請選擇要回報的報名。');
   var note = Logic.clean(req.note).slice(0, 40);
-  if (/\d{6,}/.test(note)) throw new ApiError(ERR.BAD_INPUT, '備註請不要寫帳號等長串數字，寫日期或方式就好（例如「11/30 轉帳」）。');
+  // 全形數字先轉半形；6 位以上連續數字多半是帳號，擋掉（後五碼可以填）
+  var digits = note.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  if (/\d{6,}/.test(digits)) throw new ApiError(ERR.BAD_INPUT, '備註請不要寫帳號等長串數字，寫日期、方式或轉帳後五碼就好（例如「11/30 轉帳 後五碼 12345」）。');
   return afterSync_(withLock_(function () {
     var mine = loadRegs_().filter(function (r) { return ids.indexOf(r.id) >= 0 && r.accountId === who.account.accountId && r.active; });
     if (!mine.length) throw new ApiError(ERR.NOT_FOUND, '找不到這筆報名。');
     var evId = mine[0].eventId, now = new Date(), ups = [];
     mine.forEach(function (r) {
-      if (r.eventId !== evId || r.paid) return;
+      if (r.eventId !== evId || r.paid || r.wait) return;
       var row = r._raw.slice(0, HEADERS[SHEET.EVENT_REGS].length);
       while (row.length < HEADERS[SHEET.EVENT_REGS].length) row.push('');
       row[12] = req.cancel ? '' : now; row[13] = req.cancel ? '' : note;
       ups.push({ row: r._row, values: row });
     });
-    if (!ups.length) throw new ApiError(ERR.BAD_INPUT, '這些報名已經登記繳費了。');
+    if (!ups.length) throw new ApiError(ERR.BAD_INPUT, mine.some(function (r) { return r.wait; }) ? '候補還不用繳費，轉為正取後再繳。' : '這些報名已經登記繳費了。');
     updateRows_(SHEET.EVENT_REGS, ups);
     logOp_(who.account.accountId, req.cancel ? '取消繳費回報' : '家長回報已繳費', evId, '', ups.length + ' 筆');
     return { changed: ups.length, _ev: evId };
   }));
 }
 AUTHED_ACTIONS.eventPayReport = apiEventPayReport_;
+
+/** 家長回報已繳、團長還沒勾「已繳」的筆數（目前分團看得到、而且自己能管理的活動） */
+function payReportCount_(who) {
+  var ok = {};
+  loadEvents_().forEach(function (e) { if (!e.archived && Logic.targetsInclude(e.targets, curSec_()) && canManageEvent_(who, e)) ok[e.id] = true; });
+  return loadRegs_().filter(function (r) { return ok[r.eventId] && r.active && !r.wait && r.reported && !r.paid; }).length;
+}
 
 /** 某一天、某分團可以參加的活動，有效報名（不含候補）的姓名：{ titles:[…], names:{姓名:true} }；沒有活動回 null */
 function eventRegNamesOn_(date, section) {

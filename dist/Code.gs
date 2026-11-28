@@ -691,7 +691,7 @@ var Logic = (function () {
   var MEETING_TYPES = ['一般', '大活動'];
 
   // ───────────── 活動報名（SPEC 附錄第 50 點） ─────────────
-  var EVENT_IDENTITIES = ['小狼', '稚齡', '童軍', '家長', '服務員'];
+  var EVENT_IDENTITIES = ['稚齡', '小狼', '童軍', '行義', '羅浮', '家長', '服務員'];
   var EVENT_MAX_PER_ACCOUNT = 20;
   /** 報名表不可以問的內容：不收集機敏資訊 */
   var SENSITIVE_WORDS = ['電話', '手機', '地址', '住址', '身分證', '身份證', '生日', '出生', '護照', '病史', '銀行', '帳戶', '信用卡'];
@@ -1951,7 +1951,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-28b';
+var APP_VERSION = '2026-11-29a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3274,6 +3274,7 @@ function buildCubView_(cub, today) {
   var names = adminNames_();
 
   var pendingMap = hasProgress ? pendingReportsOf_(cub.cubId) : {};
+  var autoId = hasProgress ? autoItemIdOf_(cub.section) : '';
   var unitViews = progress.units.map(function (u) {
     var info = units[u.category + '|' + u.unit] || {};
     return {
@@ -3283,7 +3284,7 @@ function buildCubView_(cub, today) {
       attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
       items: u.items.map(function (i) {
         // 家長回報（附錄第 83 點）：還沒完成的項目帶項目ID 供回報；pending＝已回報、等服務員確認
-        return { id: i.done ? '' : i.id, pending: !i.done && !!pendingMap[i.id], section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
+        return { id: i.done || i.id === autoId ? '' : i.id, pending: !i.done && !!pendingMap[i.id], section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
       })
     };
   }).sort(function (a, b) { return a.order - b.order; });
@@ -3696,6 +3697,8 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       notifyFailed: Number(props.getProperty('NOTIFY_FAILED') || 0),
       // 家長回報、等服務員確認的筆數（附錄第 83 點）
       pendingReports: hasProgress ? pendingReports_().length : 0,
+      // 家長說已繳、等團長對帳的筆數（只算自己管得到的活動；附錄第 84 點）
+      payReports: Logic.can(who.admin.role, 'manageEvents') ? payReportCount_(who) : 0,
       // LINE 推播額度（附錄第 73 點㉑）：只給總團與最高管理員（沒有最高管理員時團長）
       lineQuota: canManageAll_(who) ? lineQuota_() : null,
       placeholders: canShared_(who, '個資告知') || canShared_(who, '網站內容') ? placeholderPlaces_() : []
@@ -5807,25 +5810,34 @@ function apiEventPayReport_(req, who) {
   var ids = (Array.isArray(req.regIds) ? req.regIds : []).map(Logic.clean).filter(String).slice(0, 30);
   if (!ids.length) throw new ApiError(ERR.BAD_INPUT, '請選擇要回報的報名。');
   var note = Logic.clean(req.note).slice(0, 40);
-  if (/\d{6,}/.test(note)) throw new ApiError(ERR.BAD_INPUT, '備註請不要寫帳號等長串數字，寫日期或方式就好（例如「11/30 轉帳」）。');
+  // 全形數字先轉半形；6 位以上連續數字多半是帳號，擋掉（後五碼可以填）
+  var digits = note.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  if (/\d{6,}/.test(digits)) throw new ApiError(ERR.BAD_INPUT, '備註請不要寫帳號等長串數字，寫日期、方式或轉帳後五碼就好（例如「11/30 轉帳 後五碼 12345」）。');
   return afterSync_(withLock_(function () {
     var mine = loadRegs_().filter(function (r) { return ids.indexOf(r.id) >= 0 && r.accountId === who.account.accountId && r.active; });
     if (!mine.length) throw new ApiError(ERR.NOT_FOUND, '找不到這筆報名。');
     var evId = mine[0].eventId, now = new Date(), ups = [];
     mine.forEach(function (r) {
-      if (r.eventId !== evId || r.paid) return;
+      if (r.eventId !== evId || r.paid || r.wait) return;
       var row = r._raw.slice(0, HEADERS[SHEET.EVENT_REGS].length);
       while (row.length < HEADERS[SHEET.EVENT_REGS].length) row.push('');
       row[12] = req.cancel ? '' : now; row[13] = req.cancel ? '' : note;
       ups.push({ row: r._row, values: row });
     });
-    if (!ups.length) throw new ApiError(ERR.BAD_INPUT, '這些報名已經登記繳費了。');
+    if (!ups.length) throw new ApiError(ERR.BAD_INPUT, mine.some(function (r) { return r.wait; }) ? '候補還不用繳費，轉為正取後再繳。' : '這些報名已經登記繳費了。');
     updateRows_(SHEET.EVENT_REGS, ups);
     logOp_(who.account.accountId, req.cancel ? '取消繳費回報' : '家長回報已繳費', evId, '', ups.length + ' 筆');
     return { changed: ups.length, _ev: evId };
   }));
 }
 AUTHED_ACTIONS.eventPayReport = apiEventPayReport_;
+
+/** 家長回報已繳、團長還沒勾「已繳」的筆數（目前分團看得到、而且自己能管理的活動） */
+function payReportCount_(who) {
+  var ok = {};
+  loadEvents_().forEach(function (e) { if (!e.archived && Logic.targetsInclude(e.targets, curSec_()) && canManageEvent_(who, e)) ok[e.id] = true; });
+  return loadRegs_().filter(function (r) { return ok[r.eventId] && r.active && !r.wait && r.reported && !r.paid; }).length;
+}
 
 /** 某一天、某分團可以參加的活動，有效報名（不含候補）的姓名：{ titles:[…], names:{姓名:true} }；沒有活動回 null */
 function eventRegNamesOn_(date, section) {
@@ -6786,6 +6798,9 @@ var REPORT_MAX_PER_CUB = 30;
 /** 家長可不可以回報（設定「開放家長回報進程」，預設是） */
 function reportEnabled_() { return loadSettings_().values['開放家長回報進程'] !== false; }
 
+/** 這個分團「出席自動完成」的項目ID（只有小狼有；沒有回空字串） */
+function autoItemIdOf_(section) { return Logic.clean(Logic.progressParams(loadSettings_().values, section).autoItemId); }
+
 /** 某位團員「待確認」的回報：{ 項目ID: 完成紀錄 }；已經被簽核（算完成）的不列 */
 function pendingReportsOf_(cubId, comps) {
   comps = comps || loadCompletions_();
@@ -6818,6 +6833,9 @@ function apiItemReport_(req, who) {
     var note = Logic.clean(req.note).slice(0, 60);
     var okItem = {};
     sectionItems_(cub.section).forEach(function (i) { if (i.enabled) okItem[i.id] = true; });
+    // 出席自動完成的項目（羚羊第 7 項）由系統依出席計算，不能用回報繞過（附錄第 84 點）
+    var autoId = autoItemIdOf_(cub.section);
+    if (autoId && ids.indexOf(autoId) >= 0) throw new ApiError(ERR.BAD_INPUT, '這一項會依出席次數自動完成，不用回報。');
     var comps = loadCompletions_(), done = {};
     comps.forEach(function (c) { if (c.cubId === cub.cubId && (Logic.isCountedCompletion(c) || c.reportStatus === REPORT_PENDING)) done[c.itemId] = true; });
     var pendingCount = Object.keys(pendingReportsOf_(cub.cubId, comps)).length;
@@ -6894,7 +6912,7 @@ registerAdmin_('reportReview', 'signoff', function (req, who) {
     } else {
       deleteRows_(SHEET.COMPLETIONS, hit.map(function (x) { return x.c._row; }));
     }
-    logOp_(who.account.accountId, ok ? '確認家長回報' : '退回家長回報', hit.length + ' 筆', '', hit.slice(0, 20).map(function (x) { return x.cub.cubId + ' ' + x.item.id; }).join('、'));
+    logOp_(who.account.accountId, ok ? '確認家長回報' : '退回家長回報', hit.length + ' 筆', REPORT_PENDING + '（簽核人空白）', hit.slice(0, 20).map(function (x) { return x.cub.cubId + ' ' + x.item.id; }).join('、'));
     return { changed: hit.length };
   });
 });
