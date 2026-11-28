@@ -77,16 +77,20 @@ const PAGE = 'https://pages.test/web/';
   await page.evaluate(() => { state.seg = 'map'; state.view = 'progress'; renderParent(true); });
   await page.locator(`[data-rep="${newbie[0][0]}"]`).waitFor();
   await noHScroll('闖關');
-  answer = '在家背給爸爸聽';
   await page.locator(`[data-rep="${newbie[0][0]}"]`).click();
+  await page.fill('.sheet #askNote', '在家背給爸爸聽');
+  await page.locator('.sheet #askOk').click();
   await page.getByText('已回報，等服務員確認').first().waitFor();
+  assert.equal(await page.locator('.sheet').count(), 0, '送出後視窗關閉，留在原本的位置');
+  assert.equal(await page.locator(`[data-rep="${newbie[1][0]}"]`).count(), 1, '其他項目還在，可以接著回報');
   assert.equal(env.rows('完成紀錄')[0][6], '待確認');
   assert.equal(await page.locator(`[data-unrep="${newbie[0][0]}"]`).count(), 1);
   // 報名活動 → 繳費列
   await page.evaluate((id) => renderEventForm(id), evId);
   await page.locator('form#fev').waitFor();
-  await page.fill('[data-person] [data-f=name]', '測試小狼甲');
-  await page.selectOption('[data-person] [data-f=identity]', '小狼');
+  await page.locator('#kidChips [data-kid]').click(); // 一鍵帶入自己的孩子
+  assert.equal(await page.locator('[data-person] [data-f=name]').inputValue(), '測試小狼甲');
+  assert.equal(await page.locator('[data-person] [data-f=identity]').inputValue(), '小狼');
   await page.click('form#fev button[type=submit]');
   await page.locator('#payBar').waitFor();
   assert.match(await page.locator('#payBar').innerText(), /還沒繳費：1 位，共 500 元/);
@@ -96,8 +100,9 @@ const PAGE = 'https://pages.test/web/';
   assert.match(await page.locator('#payCard').innerText(), /冬季露營[\s\S]*1 位，共 500 元/);
   await noHScroll('家長首頁');
   await page.locator('[data-payev]').click();
-  answer = '11/15 轉帳';
   await page.locator('#payRep').click();
+  await page.fill('.sheet #askNote', '11/15 轉帳');
+  await page.locator('.sheet #askOk').click();
   await page.getByText('已經回報，等團長確認').waitFor();
   assert.equal(env.rows('活動報名')[0][13], '11/15 轉帳');
   await page.evaluate(() => { siteData = null; state.view = 'home'; renderParent(true); });
@@ -108,6 +113,7 @@ const PAGE = 'https://pages.test/web/';
   // ═════ 團長：首頁提醒 → 確認家長回報；名單看到家長說已繳、複製未繳名單；點名只列報名的人 ═════
   await login('leader01', 'leaderpass1');
   await page.locator('#toRep').waitFor();
+  assert.match(await page.locator('#toPay').locator('..').innerText(), /1 筆「家長說已繳費」/);
   await page.locator('#toRep').click();
   await page.locator('[data-ri]').first().waitFor();
   assert.match(await text(), /測試小狼甲[\s\S]*小甲媽媽回報：在家背給爸爸聽/);
@@ -132,6 +138,8 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('#allIn').click();
   await page.locator('#save').click();
   await page.getByText('已儲存 1 筆點名').waitFor();
+  await page.locator('#toSign').waitFor(); // 儲存後引導去簽核
+  assert.equal(await page.locator('#rollPlan').count(), 1, '點名頁也能預排項目');
 
   assert.deepEqual(errors, [], '網頁沒有錯誤');
   await browser.close();

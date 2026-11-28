@@ -5990,7 +5990,7 @@ registerAdmin_('eventRegPromote', 'manageEvents', function (req, who) {
 // 另開一個 Google 試算表檔案（只有擁有者＝團長看得到），每次報名、取消、登記繳費後整份重寫。
 // 主系統的「活動」「活動報名」分頁才是資料來源；存檔失敗不影響報名。
 
-var EVENT_FOLDER_NAME = '22團活動報名存檔';
+var EVENT_FOLDER_NAME = '幼童軍活動報名存檔';
 var EVENT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/';
 
 function eventFolder_() {

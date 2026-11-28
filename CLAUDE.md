@@ -83,6 +83,7 @@
 - **活動報名表設計再加強（SPEC 附錄第 81 點，2026-11-27）**：題目類型 `Logic.EVENT_Q_TYPES`（choice／multi／text）、選項加價 `q.fees`、`Logic.eventAmount`（身分費用 `identityFees` 或每人費用＋選項加價）、`Logic.eventSeats`；「活動」第 16、17 欄「人數上限」「身分費用」；報名狀態「候補」（`REG_WAIT`，`r.wait`；**算人數、應收一律排除候補**，`takenSeats_`）；`eventRegPromote`（團長轉正取）。前端 `feeText`、`optText`／`optEdit`／`parseOpt`、`[data-qm]` 複選、`[data-amt-est]` 預估金額。測試 `tests/eventform.test.js`、`tests/web/eventform.js`。
 - **活動報名放上首頁（SPEC 附錄第 82 點，2026-11-28）**：前端 `mountEvents(secs, {before|after}, showEmpty)`（`#evCard`，用 `siteInfo.events`；公開首頁全部、分團頁＝全團＋該分團、家長首頁＝`mySecs()`）；`afterSync_` 有活動ID 時 `clearPublicCache_()`（家長報名不經過 `registerAdmin_`）。
 - **大字版、家長回報與三項小功能（SPEC 附錄第 83 點，2026-11-28）**：CSS 字級放大（內文 19px、最小 16px；**新增畫面不要用小於 16px 的字**）、`.seg` 可左右滑、`.list-row` 可換行。`gas/ReportApi.js`：家長 `itemReport`／`itemReportCancel`（完成紀錄「待確認」列，`REPORT_PENDING`；`pendingReportsOf_`、`reportEnabled_`，設定「開放家長回報進程」）、後台 `reportList`／`reportReview`（權限 `signoff`）、`meetingPlanSave`／`meetingPlanItems_`（集會第 11 欄「預排項目」JSON，`signoffData.plan`、家長 `upcoming[].plan`）。EventApi：`eventPayReport`（活動報名第 13、14 欄）、`eventRegNamesOn_`（`attendanceSheet` 的 `registered`／`event`，依姓名比對）。前端 `reportBtnHtml`（`[data-rep]` 全域點擊）、`payBarHtml`／`wirePayBar`／`mountPayReminder`（`#payCard`）、`ADMIN_PAGES.reports`、行事曆 `[data-plan]`、點名 `#onlyReg`、簽核 `st.filter === 'plan'`。**完成紀錄只有「待確認」列可以刪**。測試 `tests/report.test.js`、`tests/web/report.js`。
+- **完整檢視與手機操作修正（SPEC 附錄第 84 點，2026-11-29）**：`autoItemIdOf_`（自動完成項目不能回報）、`payReportCount_`（`adminHome.alerts.payReports`）、`EVENT_IDENTITIES` 七種；前端 `askNote()`（**要使用者填一句話時用它，不要用 `prompt()`**，LINE 內建瀏覽器可能不顯示）、`openPlanSheet(m, onSaved)`（行事曆與點名頁共用）、報名表 `#kidChips`、`.seg` 換行。**SOP：`tools/sop-flows.js` 是流程的唯一來源**（`node tools/sop-flows.js` 產生 `docs/SOP.md`；白板「操作流程」區的元素 ID 為 `sop-*`，改流程後兩邊都要更新）。
 
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
@@ -98,6 +99,7 @@
 |---|---|
 | `docs/SPEC.md` | 規格，唯一需求來源；末尾「附錄」記錄與團長的澄清決議 |
 | `docs/MANUAL.md`、`MANUAL-parent.md`、`MANUAL-staff.md` | 操作手冊：完整版（團長）、家長版、服務員版；**改到使用者看得到的功能時三份都要同步更新** |
+| `docs/SOP.md` | 標準作業流程（14 個流程，每步標出誰來做）；由 `tools/sop-flows.js` 產生，不要直接改 |
 | `docs/HANDOVER.md` | 交接手冊：給下一任團長（帳號與服務清單、移交步驟、每年要做的事） |
 | `docs/SETUP.md` | 從零設定步驟（團長本人操作） |
 | `docs/TESTING.md` | 手動測試清單 |
