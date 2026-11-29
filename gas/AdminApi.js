@@ -1135,7 +1135,7 @@ registerAdmin_('handoverSummary', 'manageHandover', function (req, who) {
     var a = accById[r.accountId] || {};
     return {
       accountId: r.accountId, username: a.username || '', name: r.name || a.nickname || '',
-      title: r.title || '總團', isOwner: r.accountId === owner, lineLinked: !!r.lineUserId, status: a.status || ''
+      title: r.title || '總團', isOwner: isOwnerId_(r.accountId), lineLinked: !!r.lineUserId, status: a.status || ''
     };
   });
 
@@ -1162,7 +1162,7 @@ registerAdmin_('handoverSummary', 'manageHandover', function (req, who) {
   var seen = {};
   var candidates = [];
   allAdminRows.forEach(function (r) {
-    if (r.accountId === owner || seen[r.accountId]) return;
+    if (isOwnerId_(r.accountId) || seen[r.accountId]) return;
     if (r.role !== Logic.CENTRAL && r.role !== Logic.ROLE.LEADER) return;
     var a = accById[r.accountId];
     if (!a || a.status !== '啟用') return;

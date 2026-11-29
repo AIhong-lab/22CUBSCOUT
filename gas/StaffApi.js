@@ -80,7 +80,7 @@ AUTHED_ACTIONS.inviteCreate = function (req, who) {
     var role = Logic.clean(req.role), section = role === Logic.CENTRAL ? '' : Logic.clean(req.section);
     if (Logic.STAFF_ROLES.indexOf(role) < 0) throw new ApiError(ERR.BAD_INPUT, '身分只能是總團、團長或服務員。');
     if (role !== Logic.CENTRAL && Logic.SECTIONS.indexOf(section) < 0) throw new ApiError(ERR.BAD_INPUT, '請選擇分團。');
-    if (role !== Logic.ROLE.ASSISTANT && (actor.ownerId ? !actor.isOwner : !actor.isCentral)) throw new ApiError(ERR.BAD_INPUT, '只有管理員（admin）可以邀請總團、團長。');
+    if (role !== Logic.ROLE.ASSISTANT && ((actor.ownerId && actor.ownerId.length) ? !actor.isOwner : !actor.isCentral)) throw new ApiError(ERR.BAD_INPUT, '只有管理員（admin）可以邀請總團、團長。');
     var title = Logic.clean(req.title).slice(0, 20), name = Logic.clean(req.name).slice(0, 30);
     var hours = loadSettings_().values['管理員邀請碼有效小時數'];
     var code = Logic.generateCode(loadSettings_().values['綁定碼長度'] + 2, randInt_, allCodes_());
