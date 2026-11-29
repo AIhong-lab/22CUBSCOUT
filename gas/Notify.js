@@ -10,7 +10,7 @@
 var NOTIFY_AFTER = {
   // 補登頒章不在這裡：SPEC 7.6「補登不觸發任何推播」（附錄第 78 點）；之後的每日排程照常重算
   signoff: false, signoffRevoke: false, award: false, awardRevoke: false, awardEdit: false,
-  attendanceSave: false, cubLeave: false, cubJoin: false, itemSave: true, itemToggle: true, settingsSave: true
+  attendanceSave: false, cubLeave: false, cubJoin: false, reportReview: false, itemSave: true, itemToggle: true, settingsSave: true
 };
 
 /**

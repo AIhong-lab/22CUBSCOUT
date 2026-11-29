@@ -101,6 +101,16 @@ const PAGE = 'https://pages.test/web/';
   await page.getByText('新增 1 筆、略過 0 筆').waitFor();
   assert.match(await text(), /步驟 1／2/, '送出後回到第 1 步接著簽');
 
+  // ④ 服務員看團員頁：「⋯」裡的操作都是團長的，所以不顯示（附錄第 89 點）
+  call(O, 'permSettingsSave', { updates: [{ id: 'tab_home', level: '服務員' }, { id: 'tab_attendance', level: '服務員' }, { id: 'tab_signoff', level: '服務員' }] });
+  await logout();
+  await login('helper01', 'helper01pass');
+  await page.locator('nav.tabs button[data-v=more]').waitFor();
+  await page.evaluate((id) => goAdmin('cub', { cubId: id }), ka.cubId);
+  await page.locator('#cubQuick').waitFor();
+  assert.equal(await page.locator('#moreBtn').count(), 0, '服務員不該看到空的 ⋯');
+  assert.equal(await page.locator('#pr').count(), 1, '列印還在');
+
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('review2.js：第二次外部檢查的網頁測試通過');

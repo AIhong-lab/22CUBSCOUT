@@ -1427,3 +1427,16 @@ test('LINE 通知：簽核只重算這次異動的團員，其他人留給每日
   call(L, 'signoffRevoke', { entries: [{ cubId: c2, itemId: guide[0] }] });
   assert.deepEqual(env.rows('通知紀錄').map((r) => r[0]), [cubId]);
 });
+
+test('LINE 通知：確認家長回報後剛好達標，馬上通知（附錄第 89 點）', () => {
+  const { env, call, L, A, P, cubId } = world();
+  env.props.LINE_MESSAGING_TOKEN = 'test-token';
+  linkLine(env, call, L, 'Uleader');
+  const guide = itemsOf(env, '嚮導');
+  call(A, 'signoff', { cubIds: [cubId], itemIds: guide.slice(1), date: '2026-10-01' });
+  assert.equal(pushes(env).length, 0);
+  assert.equal(call(P, 'itemReport', { cubId, itemIds: [guide[0]], note: '' }).added, 1);
+  assert.equal(call(A, 'reportReview', { entries: [{ cubId, itemId: guide[0] }], ok: true }).changed, 1);
+  assert.equal(pushes(env).length, 1, '確認後達標要即時推播');
+  assert.match(JSON.stringify(pushes(env)[0].body.messages[0]), /測試小狼甲/);
+});
