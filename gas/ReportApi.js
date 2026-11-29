@@ -24,7 +24,7 @@ function pendingReportsOf_(cubId, comps) {
 function reportBinding_(who, cubId) {
   var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
   var cub = binding && loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
-  if (!binding || !cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位小狼的資料。');
+  if (!binding || !cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
   if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
   if (isMinorSelf_(binding, cub.section)) throw new ApiError(ERR.FORBIDDEN, '回報要由家長的帳號操作。');
   if (!resolveWhoPerms_(who, true, false, cub.section).tabs.member_progress) throw new ApiError(ERR.FORBIDDEN, '目前此身分或分團未開放進程功能。');
@@ -105,7 +105,9 @@ registerAdmin_('reportList', 'signoff', function () {
 registerAdmin_('reportReview', 'signoff', function (req, who) {
   var entries = Array.isArray(req.entries) ? req.entries.slice(0, 200) : [];
   if (!entries.length) throw new ApiError(ERR.BAD_INPUT, '請先勾選要處理的回報。');
-  var ok = req.ok !== false;
+  // 童軍以鼓勵為主：不退回（附錄第 86 點）。拿不準的先不確認，在團集會時和孩子聊聊；家長自己可以取消回報
+  if (req.ok === false) throw new ApiError(ERR.BAD_INPUT, '家長回報不退回。還不確定的先留著，在團集會時問問孩子再確認。');
+  var ok = true;
   return withLock_(function () {
     var map = {};
     pendingReports_().forEach(function (x) { map[x.c.cubId + '|' + x.c.itemId] = x; });

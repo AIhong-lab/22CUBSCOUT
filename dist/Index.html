@@ -125,6 +125,9 @@
   details.sub { margin-top: 6px; font-size: 17px; }
   details.sub > summary { cursor: pointer; color: var(--blue); font-weight: 700; padding: 10px 0; }
   details > summary { padding: 10px 0; cursor: pointer; }
+  /* 清單列裡的「⋯ 其他」：收起次要按鈕，避免按錯 */
+  details.rowmore { flex: 0 0 auto; } details.rowmore[open] { flex: 1 1 100%; }
+  details.rowmore > summary { list-style: none; display: inline-block; padding: 6px 14px; } details.rowmore > summary::-webkit-details-marker { display: none; }
   details.sub .g { margin: 6px 0 2px; font-weight: 900; }
   details.sub ul { margin: 2px 0 4px; padding-left: 1.4em; list-style: disc; }
   details.sub li { display: list-item; padding: 2px 0; border: 0; min-height: 0; font-size: 17px; }
@@ -437,7 +440,7 @@
 // ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-11-29b';
+const APP_VERSION = '2026-11-29c';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -993,7 +996,7 @@ function mountEvents(secs, where, showEmpty) {
     if ($('#evCard')) return;
     const ref = $(where.before || where.after);
     if (!ref) return; // 已經換頁了
-    const today = todayStr();
+    const today = site.today || todayStr(); // 以後端的日期為準（手機時間不準也不會誤判活動已結束）
     const okT = (t) => !secs || t === '全團' || secs.includes(t);
     const list = (site.events || []).filter((e) => e.state !== '已關閉' && (e.endDate || e.date) >= today && (!e.targets || !e.targets.length || e.targets.some(okT)))
       .sort((a, b) => ((a.state === '報名中') !== (b.state === '報名中') ? (a.state === '報名中' ? -1 : 1) : a.date < b.date ? -1 : 1));
@@ -1235,6 +1238,8 @@ function renderSignup2(ctx) {
     if (fd.get('password') !== fd.get('password2')) return msg(out, '兩次輸入的密碼不一樣。');
     if (!/^[A-Za-z0-9_]{4,20}$/.test(fd.get('username').trim())) return msg(out, '帳號需為 4～20 個英文字母、數字或底線。');
     if (fd.get('password').length < 8) return msg(out, '密碼至少 8 個字。');
+    const uc = await api('usernameCheck', { username: fd.get('username').trim() });
+    if (!uc.available) return msg(out, uc.message);
     const next = Object.assign({}, ctx, { withKids: !!fd.get('withKids'), childNames: kids, childSections: kids.length ? childSecsOf($('#f')) : [], staffSection: parent ? undefined : fd.get('staffSection'), username: fd.get('username').trim(), password: fd.get('password'), nickname: fd.get('nickname').trim(), remember: !!fd.get('remember') });
     if (!kids.length) return doSignup(next);
     if (!next.consent) next.consent = await api('consentText');
@@ -1265,6 +1270,8 @@ function renderSignupRover(ctx) {
     if (fd.get('password') !== fd.get('password2')) return msg(out, '兩次輸入的密碼不一樣。');
     if (!/^[A-Za-z0-9_]{4,20}$/.test(fd.get('username').trim())) return msg(out, '帳號需為 4～20 個英文字母、數字或底線。');
     if (fd.get('password').length < 8) return msg(out, '密碼至少 8 個字。');
+    const uc = await api('usernameCheck', { username: fd.get('username').trim() });
+    if (!uc.available) return msg(out, uc.message);
     const name = fd.get('selfName').trim();
     const next = Object.assign({}, ctx, { selfName: name, nickname: name, username: fd.get('username').trim(), password: fd.get('password'), remember: !!fd.get('remember') });
     if (!next.consent) next.consent = await api('consentText', { audience: '羅浮本人' });
@@ -1433,6 +1440,50 @@ const pendingRoll = {
   clear() { try { sessionStorage.removeItem('pendingRoll'); } catch (e) {} },
 };
 
+/**
+ * 離線點名（附錄第 86 點）：
+ * - 有網路時打開點名頁，會把「登入身分、集會清單、那一場的名單」記在這台手機（rollCache）。
+ * - 沒有網路時照常點名，按儲存先放進 rollQueue；有網路時自動上傳（只送「集會＋團員ID＋狀態」）。
+ * - 登出會清掉 rollCache（裡面有團員姓名）；還沒上傳的 rollQueue 會先提醒。
+ */
+const offlineRoll = {
+  read(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+  write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  cache() { return this.read('rollCache', null); },
+  queue() { return this.read('rollQueue', []); },
+  remember(list, mid, sheet) {
+    const c = this.cache() || {};
+    const sheets = c.section === state.section && c.sheets ? c.sheets : {};
+    sheets[mid] = sheet;
+    Object.keys(sheets).slice(0, -4).forEach((k) => { delete sheets[k]; }); // 最多留 4 場
+    this.write('rollCache', { at: Date.now(), section: state.section, me: state.me, list, sheets });
+  },
+  push(item) { const q = this.queue(); q.push(item); this.write('rollQueue', q); },
+  clearCache() { try { localStorage.removeItem('rollCache'); } catch (e) {} },
+  busy: false,
+  /** 把還沒上傳的點名送出去；回傳成功幾筆。網路還是不通就留著下次再送 */
+  async sync(quiet) {
+    if (this.busy || !store.get('token')) return 0;
+    this.busy = true;
+    let done = 0;
+    try {
+      let q = this.queue();
+      while (q.length) {
+        const it = q[0];
+        try { await api('attendanceSave', { meetingId: it.meetingId, marks: it.marks, _sec: it.sec || undefined }); done++; }
+        catch (e) {
+          if (e.code === 'NETWORK' || e.code === 'SESSION_EXPIRED') break;
+          if (e.code !== 'BAD_INPUT' || !/沒有要儲存/.test(e.message)) alert(`有一筆離線點名沒有上傳成功（${fmtTime(it.at)}）：${e.message}\n這一筆已經略過，請到點名頁重新確認。`);
+        }
+        q = this.queue().slice(1); this.write('rollQueue', q);
+      }
+    } finally { this.busy = false; }
+    if (done && !quiet) toast(`已上傳 ${done} 筆離線點名 🐾`);
+    return done;
+  },
+};
+window.addEventListener('online', () => { offlineRoll.sync().then((n) => { if (n && state.mode === 'admin' && state.admin.page && state.admin.page.name === 'roll') renderAdmin(); }); });
+
 async function start() {
   const h = IN_GAS ? gasHash : location.hash;
   const rm = /^#roll=(.+)$/.exec(h);
@@ -1470,10 +1521,18 @@ async function start() {
   }
   catch (e) {
     if (e.code === 'SESSION_EXPIRED') return;
+    const oc = e.code === 'NETWORK' ? offlineRoll.cache() : null;
+    if (oc && oc.me && oc.me.role) { // 沒有網路：用上次記下的資料進離線點名
+      state.me = oc.me; state.section = oc.section || null; state.mode = 'admin'; state.offline = true;
+      state.admin = { tab: 'roll', page: { name: 'roll', params: {} } };
+      return renderAdmin();
+    }
     $app.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div><button class="btn" id="re">再試一次</button></section>`;
     $('#re').onclick = start;
     return;
   }
+  state.offline = false;
+  offlineRoll.sync(); // 上次沒網路時存在手機的點名，現在補上傳
   state.section = state.me.section || null; // 以後端判斷的為準
   if (state.me.needsConsent) return renderReconsent();
   const back = state.returnTo; state.returnTo = null;
@@ -1516,7 +1575,12 @@ async function switchSection(sec) {
 }
 
 async function logout() {
+  if (offlineRoll.queue().length) {
+    await offlineRoll.sync(true);
+    if (offlineRoll.queue().length && !confirm('還有離線點名沒有上傳（現在沒有網路）。登出後這些點名會留在這台手機，下次登入有網路時再上傳。確定要登出嗎？')) return;
+  }
   try { await api('logout'); } catch (e) {}
+  offlineRoll.clearCache();
   store.del('token');
   Object.assign(state, { me: null, detail: null, cubId: null, section: null, admin: { tab: 'home', page: null } });
   renderLogin({ notice: '已登出，下次見！' });
@@ -1656,8 +1720,35 @@ function itemsHtml(u) {
     <ul class="items">${s.items.map((it) => `
       <li class="${it.done ? 'done' : 'todo'}"><span class="mark">${it.done ? '⭐' : it.pending ? '⏳' : ''}</span>
         <span>${esc(it.text)}<span class="when">${it.done ? `完成！${fmtDate(it.date)}${it.auto ? '（出席自動完成）' : ''}` : it.pending ? '已回報，等服務員確認' : '待挑戰'}</span>${reportBtnHtml(it)}${detailsHtml(it)}</span></li>`).join('')}
-    </ul>`).join('');
+    </ul>`).join('') + reportManyBtnHtml(u);
 }
+/** 這一級（章）還能回報的項目有兩項以上時，多一個「一次回報多項」（附錄第 86 點） */
+function reportManyBtnHtml(u) {
+  const d = state.detail;
+  if (!d || !d.canReport || (state.me && state.me.isScoutSelf)) return '';
+  return u.items.filter((it) => !it.done && it.id && !it.pending).length > 1 ? `<button type="button" class="btn ghost" data-repmany="${esc(u.category + '|' + u.unit)}">🙋 一次回報多項</button>` : '';
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-repmany]');
+  if (!b || !state.detail) return;
+  const u = state.detail.units.find((x) => x.category + '|' + x.unit === b.dataset.repmany);
+  if (!u) return;
+  const list = u.items.filter((it) => !it.done && it.id && !it.pending);
+  openSheet(`<h2>🙋 在家完成了哪些？</h2><p class="muted small">勾選孩子在家完成的項目，服務員確認後星星才會亮。</p>
+    ${list.map((it) => `<label class="check"><input type="checkbox" data-rm="${esc(it.id)}"><span>${esc(it.text)}</span></label>`).join('')}
+    <label for="rmNote">要告訴服務員什麼嗎？（可以不填）</label><input type="text" id="rmNote" maxlength="60" placeholder="例如：11/20 在家完成">
+    <button class="btn cta" id="rmOk">送出回報</button>`, (sh, close) => {
+    $('#rmOk', sh).onclick = (e) => {
+      const ids = $$('[data-rm]', sh).filter((x) => x.checked).map((x) => x.dataset.rm);
+      if (!ids.length) return alert('請先勾選。');
+      act(e.currentTarget, async () => {
+        const r = await api('itemReport', { cubId: state.detail.cub.cubId, itemIds: ids, note: $('#rmNote', sh).value.trim() });
+        close(); document.querySelectorAll('.sheet-bg').forEach((x) => x.remove());
+        toast(`已回報 ${r.added} 項，等服務員確認 ⏳`); state.detail = null; renderParent();
+      });
+    };
+  });
+});
 /** 家長回報（附錄第 83 點）：還沒完成的項目可以按「在家完成了」，服務員確認後才算；本人帳號（未成年）不顯示 */
 function reportBtnHtml(it) {
   const d = state.detail;
@@ -1721,13 +1812,48 @@ function viewHomeBasic(d) {
       <div class="stats3">${t ? `<div><b>🐾 ${t.count}／${t.need}</b>一般團集會</div>` : `<div><b>🐾 ${d.attendance.counts.attended}</b>出席</div>`}<div><b>🌙 ${d.attendance.counts.leave}</b>請假</div><div><b>${d.attendance.rate ? esc(d.attendance.rate.text) : '－'}</b>出席率</div></div></section>
     ${t ? `<section class="card"><h2>🧪 體驗者</h2><p>參加滿 <b>${t.need} 次一般團集會</b>就可以入團。${t.ready ? '<br>🎉 已經滿了！團長確認後會幫孩子轉為入團。' : ''}</p>
       <div class="bar ${t.ready ? 'full' : ''}"><span style="width:${Math.min(100, Math.round(t.count / t.need * 100))}%"></span></div></section>` : ''}
+    ${squadRollCardHtml(d)}
     <section class="card"><div class="row-flex"><span class="grow"><b>下次集會</b><br><span class="s">${nextMeet ? fmtDate(nextMeet.date) + '　' + esc(nextMeet.name) : '行事曆還沒有之後的集會'}</span></span><button class="btn ghost small" id="toAtt" style="margin-top:0">${hasTab('parent_leave', true) ? '🌙 請假／出席 ›' : '出席紀錄 ›'}</button></div></section>
     <section class="card"><p class="muted" style="margin:0">${esc(secFull(sec))}的進程與章準備中，完成後這裡會顯示孩子的進度。</p></section>`;
   mountNotices(3, '.hero', [sec]);
   mountEvents(mySecs(), { after: '.hero' }, false);
+  wireSquadRoll();
   if (hasTab('parent_events', true)) mountPayReminder('.hero');
   $('#toAtt').onclick = () => { state.seg = 'attendance'; state.view = 'progress'; renderParent(true); };
 }
+
+/** 小隊長（本人帳號）幫自己的小隊點今天的名（附錄第 86 點） */
+async function renderSquadRoll() {
+  loading();
+  const cubId = state.detail.cub.cubId, back = '<button class="back" id="sqBack">← 回首頁</button>';
+  const home = () => { state.view = 'home'; renderParent(true); };
+  let d;
+  try { d = await api('squadRoll', { cubId }); }
+  catch (e) { if (e.code === 'SESSION_EXPIRED') return; $app.innerHTML = `${back}<section class="card"><div class="msg info">${esc(e.message)}</div></section>`; $('#sqBack').onclick = home; return; }
+  const marks = {}, NEXT = { '': '出席', '出席': '遲到', '遲到': '請假', '請假': '' };
+  d.members.forEach((m) => { marks[m.cubId] = m.status; });
+  const orig = Object.assign({}, marks);
+  $app.innerHTML = `${back}<section class="card"><h2>📋 ${esc(d.squad)}點名</h2>
+    <p class="muted small">${fmtDate(d.meeting.date)}　${esc(d.meeting.name)}<br>點一下切換：空白 → 🐾 出席 → ⏰ 遲到 → 🌙 請假 → 空白</p>
+    <button class="btn alt small" id="sqAll">✅ 全部出席（請假的不變）</button><div id="sqRows"></div>
+    <div class="savebar"><div class="muted small" id="sqSum"></div><button class="btn green" id="sqSave">儲存點名</button></div></section>`;
+  const draw = () => {
+    $('#sqRows').innerHTML = d.members.map((m) => `<div class="list-row"><span class="grow"><span class="t">${esc(m.name)}</span></span><button class="roll-btn ${esc(marks[m.cubId])} ${marks[m.cubId] !== orig[m.cubId] ? 'changed' : ''}" data-id="${esc(m.cubId)}">${MARK_LABEL[marks[m.cubId]] || '　－　'}</button></div>`).join('') || '<p class="muted">小隊裡還沒有人。</p>';
+    const v = Object.values(marks);
+    $('#sqSum').textContent = `出席 ${v.filter((x) => x === '出席' || x === '遲到').length} 人・請假 ${v.filter((x) => x === '請假').length} 人`;
+    $$('#sqRows .roll-btn').forEach((b) => { b.onclick = () => { marks[b.dataset.id] = NEXT[marks[b.dataset.id]]; draw(); }; });
+  };
+  draw();
+  $('#sqBack').onclick = home;
+  $('#sqAll').onclick = () => { d.members.forEach((m) => { if (marks[m.cubId] === '') marks[m.cubId] = '出席'; }); draw(); };
+  $('#sqSave').onclick = (ev) => act(ev.currentTarget, async () => {
+    const ch = {}; Object.keys(marks).forEach((k) => { if (marks[k] !== orig[k]) ch[k] = marks[k]; });
+    if (!Object.keys(ch).length) return toast('沒有變更');
+    const r = await api('squadRoll', { cubId, marks: ch }); Object.assign(orig, ch); draw(); toast(`已儲存 ${r.changed} 筆點名 🐾`);
+  });
+}
+const squadRollCardHtml = (d) => (d.canSquadRoll ? `<section class="card"><div class="row-flex"><span class="grow"><b>📋 小隊長任務</b><br><span class="s">幫${esc(d.cub.squad || '小隊')}點今天的名</span></span><button class="btn cta small" id="toSquadRoll" style="margin-top:0">開始點名</button></div></section>` : '');
+const wireSquadRoll = () => { const b = $('#toSquadRoll'); if (b) b.onclick = () => renderSquadRoll(); };
 
 function viewHome(d) {
   if (d.hasProgress === false) return viewHomeBasic(d);
@@ -1773,6 +1899,7 @@ function viewHome(d) {
       <div class="stats3"><div><b>${nowLv ? nowLv.done + '／' + nowLv.total : '⭐ ' + stars}</b>${nowLv ? esc(lvName(nowLv.unit)) + '進度' : '收集的星星'}</div><div><b>${got.filter((u) => u.category === '技能章').length}</b>技能章</div><div><b>${d.attendance.rate ? esc(d.attendance.rate.text) : d.attendance.counts.attended + ' 次'}</b>${d.attendance.rate ? '出席率' : '出席'}</div></div>
     </section>
     <section class="card"><h2>下一步挑戰</h2>${next}</section>
+    ${squadRollCardHtml(d)}
     <section class="card"><div class="row-flex"><span class="grow"><b>下次集會</b><br><span class="s">${nextMeet ? fmtDate(nextMeet.date) + '　' + esc(nextMeet.name) : '行事曆還沒有之後的集會'}</span></span><button class="btn ghost small" id="toAtt" style="margin-top:0">${hasTab('parent_leave', true) ? '🌙 請假／出席 ›' : '出席紀錄 ›'}</button></div></section>
     <section class="card"><h2>正在挑戰的</h2>
       ${challenging.length ? challenging.map(unitCard).join('') : '<p class="muted">目前沒有進行中的關卡。</p>'}</section>
@@ -1783,6 +1910,7 @@ function viewHome(d) {
       ${notStarted.map(unitCard).join('')}</details></section>` : ''}`;
   mountNotices(3, '.hero', [c.section || '小狼']);
   mountEvents(mySecs(), { after: '.hero' }, false);
+  wireSquadRoll();
   if (hasTab('parent_events', true)) mountPayReminder('.hero');
   const tm = $('#toMap');
   if (tm) tm.onclick = () => { state.mapSel = tm.dataset.lv; state.seg = 'map'; state.view = 'progress'; renderParent(true); };
@@ -2983,8 +3111,18 @@ const ADMIN_PAGES = {
       </div>`;
     $app.innerHTML = `${backBtn()}<section class="card"><h2>📝 帳號申請 <span class="pill st-已完成待頒發">${d.items.length}</span></h2>
       <p class="muted small">這裡列出${esc(secFull(d.section))}的申請，以及家長不確定分團的申請（核准後就屬於${esc(secFull(d.section))}）。不是這個分團的，請用「改到這個分團」轉給該分團的團長。孩子核准時可以「新增團員（直接入團）」「新增為體驗者」或「連結到現有團員」（例如爸爸、媽媽各自申請同一個孩子）。</p>
+      ${d.items.length > 1 ? `<div class="msg info" id="batchBox"><b>一次核准多筆</b><br><span class="small">孩子會直接新增為團員（不分小隊，之後可以在團員名單改）；和現有團員同名的會跳過，留給你個別處理。</span>
+        <label>入團日</label><input type="date" id="batchDate" value="${esc(d.today)}" max="${esc(d.today)}">
+        <button class="btn green" id="batchOk">✅ 核准全部 ${d.items.length} 筆</button><div class="out" id="batchOut"></div></div>` : ''}
       ${d.items.length ? d.items.map(card).join('') : '<p class="muted">目前沒有待審核的申請。</p>'}</section>`;
     wireBack();
+    const bo = $('#batchOk');
+    if (bo) bo.onclick = (ev) => { if (confirm(`確定一次核准這 ${d.items.length} 筆申請？`)) act(ev.currentTarget, async () => {
+      const r = await api('requestApproveBatch', { requestIds: d.items.map((x) => x.requestId), joinDate: $('#batchDate').value });
+      toast(`已核准 ${r.approved} 筆`);
+      if (r.skipped.length) alert(`已核准 ${r.approved} 筆。\n下面 ${r.skipped.length} 筆沒有核准，請個別處理：\n` + r.skipped.map((x) => `・${x.name}：${x.reason}`).join('\n'));
+      goAdmin('requests');
+    }); };
     $$('[data-req]').forEach((box) => {
       const id = box.dataset.req;
       const val = (n) => { const el = box.querySelector(`[name=${n}]`); return el ? el.value : ''; };
@@ -3003,17 +3141,16 @@ const ADMIN_PAGES = {
         const to = box.querySelector('[data-to]').value;
         await api('requestAssign', { requestId: id, to }); toast('已指定為' + secFull(to)); goAdmin('requests');
       });
-      box.querySelector('[data-no]').onclick = (ev) => {
-        const note = prompt('退回原因（申請人看得到，可留空）：', '');
-        if (note === null) return;
-        act(ev.target, async () => { await api('requestReject', { requestId: id, note }); toast('已退回'); goAdmin('requests'); });
-      };
+      box.querySelector('[data-no]').onclick = () => askNote('退回這筆申請', '可以寫原因，申請人看得到；也可以不填。', '例如：請確認孩子的姓名', '退回',
+        async (note) => { await api('requestReject', { requestId: id, note }); toast('已退回'); goAdmin('requests'); });
     });
   },
 
   // ───── 點名 ─────
   async roll(params) {
-    const list = await api('meetingList');
+    let list, off = false;
+    try { list = await api('meetingList'); }
+    catch (e) { const oc = e.code === 'NETWORK' ? offlineRoll.cache() : null; if (!oc || oc.section !== state.section) throw e; list = oc.list; off = true; }
     const meetings = list.meetings.filter((m) => m.enabled);
     if (!meetings.length) {
       $app.innerHTML = `<section class="card"><h2>📋 點名</h2><p class="muted">行事曆裡還沒有集會。</p>
@@ -3021,8 +3158,19 @@ const ADMIN_PAGES = {
       const c = $('#cal'); if (c) c.onclick = () => goAdmin('calendar');
       return;
     }
-    const mid = params.meetingId || list.defaultId || meetings[meetings.length - 1].meetingId;
-    const sheet = await api('attendanceSheet', { meetingId: mid });
+    let mid = params.meetingId || list.defaultId || meetings[meetings.length - 1].meetingId;
+    let sheet;
+    if (!off) { try { sheet = await api('attendanceSheet', { meetingId: mid }); } catch (e) { if (e.code !== 'NETWORK') throw e; off = true; } }
+    if (off) {
+      const oc = offlineRoll.cache() || {}, sheets = (oc.section === state.section && oc.sheets) || {};
+      if (!sheets[mid] && !params.meetingId) mid = Object.keys(sheets).pop() || mid; // 沒指定哪一場：用手機裡有的那一場
+      sheet = sheets[mid];
+      if (!sheet) { $app.innerHTML = `<section class="card"><h2>📋 點名</h2><div class="msg warn">📴 現在沒有網路，而且這一場集會的名單還沒存在這台手機。請在有網路的地方先打開一次這一場的點名頁。</div><button class="btn" id="re">再試一次</button></section>`; $('#re').onclick = () => renderAdmin(); return; }
+      sheet = JSON.parse(JSON.stringify(sheet));
+    } else offlineRoll.remember(list, mid, sheet);
+    // 還沒上傳的離線點名先套在畫面上
+    const pend = offlineRoll.queue().filter((q) => q.meetingId === mid);
+    pend.forEach((q) => sheet.cubs.forEach((c) => { if (q.marks[c.cubId] !== undefined) c.status = q.marks[c.cubId]; }));
     let squad = params.squad || mySquad(sheet.squads) || '全團';
     let onlyReg = false; // 活動當天：只列有報名的人（附錄第 83 點）
     const marks = {};
@@ -3031,6 +3179,8 @@ const ADMIN_PAGES = {
     const NEXT = { '': '出席', '出席': '遲到', '遲到': '請假', '請假': '' };
     $app.innerHTML = `
       <section class="card"><h2>📋 點名</h2>
+        ${off ? '<div class="msg warn" id="offBanner">📴 現在沒有網路。可以照常點名，按「儲存」會先存在這台手機，有網路時自動上傳。</div>' : ''}
+        ${offlineRoll.queue().length ? `<div class="msg info" id="queueBanner">📤 有 ${offlineRoll.queue().length} 筆點名還沒上傳。<button type="button" class="linkbtn" id="syncNow">現在上傳</button></div>` : ''}
         <select class="full" id="mSel">${meetings.map((m) => `<option value="${esc(m.meetingId)}" ${m.meetingId === mid ? 'selected' : ''}>${fmtDate(m.date)}　${esc(m.name)}</option>`).join('')}</select>
         ${squadChips(sheet.squads, squad)}
         <p class="muted small">點一下切換：空白 → 🐾 出席 → ⏰ 遲到 → 🌙 請假 → 空白（遲到也算出席）${sheet.meeting.type === '大活動' ? '<br>🏕️ 這場是大活動：不列體驗者。' : ''}</p>
@@ -3069,12 +3219,23 @@ const ADMIN_PAGES = {
       const changed = {};
       Object.keys(marks).forEach((k) => { if (marks[k] !== orig[k]) changed[k] = marks[k]; });
       if (!Object.keys(changed).length) return toast('沒有變更');
-      const r = await api('attendanceSave', { meetingId: mid, marks: changed });
+      let r;
+      try { r = await api('attendanceSave', { meetingId: mid, marks: changed }); }
+      catch (e) {
+        if (e.code !== 'NETWORK') throw e;
+        // 沒有網路：先存在手機，有網路時自動上傳
+        offlineRoll.push({ meetingId: mid, marks: changed, sec: state.section, at: Date.now() });
+        Object.assign(orig, changed); draw();
+        toast('📴 沒有網路，已先存在這台手機');
+        $('#afterRoll').innerHTML = `<div class="msg info">📤 這次的點名（${Object.keys(changed).length} 位）已存在手機，有網路時會自動上傳；也可以回到有網路的地方再打開這一頁。</div>`;
+        return;
+      }
       Object.assign(orig, changed);
       draw();
       toast(`已儲存 ${r.changed} 筆點名 🐾`);
       if (pageOk('sign')) { $('#afterRoll').innerHTML = '<button class="btn cta" id="toSign">下一步：簽核今天完成的項目 ›</button>'; $('#toSign').onclick = () => goAdmin('sign', { squad: squad === '全團' ? undefined : squad }); }
     });
+    const sn = $('#syncNow'); if (sn) sn.onclick = () => act(sn, async () => { const n = await offlineRoll.sync(); if (!n && offlineRoll.queue().length) return alert('還是沒有網路，等一下再試。'); renderAdmin(); });
     const rp = $('#rollPlan'); if (rp) rp.onclick = () => act(rp, () => openPlanSheet(list.meetings.find((x) => x.meetingId === mid), () => toast('已儲存')));
     const c = $('#cal'); if (c) c.onclick = () => goAdmin('calendar');
   },
@@ -3593,22 +3754,20 @@ const ADMIN_PAGES = {
   async reports() {
     const d = await api('reportList');
     $app.innerHTML = `${backBtn()}<section class="card"><h2>🙋 家長回報 <span class="cnt-badge" ${d.reports.length ? '' : 'hidden'}>${d.reports.length}</span></h2>
-      <p class="muted small">家長回報孩子在家完成的項目。勾選後按「確認」才算完成；不對的按「退回」。${d.enabled ? '' : '<br><b>目前設定是不開放家長回報。</b>'}</p>
+      <p class="muted small">家長回報孩子在家完成的項目。勾選後按「確認完成」才算完成。童軍以鼓勵為主，這裡不退回；還不確定的先留著，團集會時和孩子聊聊再確認。${d.enabled ? '' : '<br><b>目前設定是不開放家長回報。</b>'}</p>
       ${d.reports.length ? `<label class="check"><input type="checkbox" id="repAll"> 全選</label>
         ${d.reports.map((r, i) => `<label class="check"><input type="checkbox" data-ri="${i}"><span><b>${esc(r.name)}</b> <span class="s">${esc(r.squad || '')}・${esc(r.category === '進程' ? lvName(r.unit) : r.unit)}</span><br>${esc(r.text)}<br>
           <span class="s">${fmtDate(r.date)}・${esc(r.by)}回報${r.note ? '：' + esc(r.note) : ''}</span></span></label>`).join('')}
-        <div class="savebar"><div class="row-flex" style="flex-wrap:nowrap"><button class="btn danger" id="repNo" style="margin-top:0;flex:0 0 auto;width:auto">退回</button><button class="btn green" id="repOk" style="margin-top:0">✅ 確認完成</button></div></div>`
+        <div class="savebar"><button class="btn green" id="repOk" style="margin-top:0">✅ 確認完成</button></div>`
         : '<p class="muted">目前沒有等待確認的回報。</p>'}</section>`;
     wireBack();
     if (!d.reports.length) return;
     $('#repAll').onchange = () => { $$('[data-ri]').forEach((x) => { x.checked = $('#repAll').checked; }); };
-    const go = (ok) => (ev) => {
+    $('#repOk').onclick = (ev) => {
       const entries = $$('[data-ri]').filter((x) => x.checked).map((x) => d.reports[Number(x.dataset.ri)]).map((r) => ({ cubId: r.cubId, itemId: r.itemId }));
       if (!entries.length) return alert('請先勾選。');
-      if (!ok && !confirm(`退回這 ${entries.length} 筆回報？（家長可以再回報）`)) return;
-      act(ev.currentTarget, async () => { const r = await api('reportReview', { entries, ok }); toast(ok ? `已確認 ${r.changed} 筆 ⭐` : `已退回 ${r.changed} 筆`); goAdmin('reports'); });
+      act(ev.currentTarget, async () => { const r = await api('reportReview', { entries }); toast(`已確認 ${r.changed} 筆 ⭐`); goAdmin('reports'); });
     };
-    $('#repOk').onclick = go(true); $('#repNo').onclick = go(false);
   },
 
   async overview() {
@@ -3664,9 +3823,10 @@ const ADMIN_PAGES = {
         ${targetSel(null, d.canManageAll)}
         <button class="btn" type="submit">新增</button><div class="out"></div></form></section>
       <section class="card"><h2>📋 全部集會</h2>${d.meetings.slice().reverse().map((m) => `<div class="list-row mrow"><span class="grow"><span class="t">${fmtDate(m.date)}</span> ${esc(m.name)}${m.target === '全團' ? ' ' + targetPill('全團') : ''}${m.type === '大活動' ? ' <span class="pill st-已頒發">🏕️ 大活動</span>' : ''}${m.counts === false ? ' <span class="pill st-未開始">🚫 不計入進程</span>' : ''}<br><span class="s">${m.enabled ? '出席 ' + m.attended + ' 人' : '已取消'}</span></span>
-        ${m.canEdit === false ? `<span class="s">由管理員／總團設定</span>${secHasProgress() && m.enabled ? `<button class="btn ghost small" data-plan="${esc(m.meetingId)}">📝 這次要做的項目${(m.plan || []).length ? '（' + m.plan.length + '）' : ''}</button>` : ''}` : `<button class="btn ghost small" data-ct="${esc(m.meetingId)}" data-to="${m.counts === false ? 1 : 0}">${m.counts === false ? '改為計入' : '不計入進程'}</button>
-        <button class="btn ghost small" data-ty="${esc(m.meetingId)}" data-to="${m.type === '大活動' ? '一般' : '大活動'}">${m.type === '大活動' ? '改為一般' : '設為大活動'}</button>
-        <button class="btn ghost small" data-ed="${esc(m.meetingId)}">修改</button>${secHasProgress() && m.enabled ? `<button class="btn ghost small" data-plan="${esc(m.meetingId)}">📝 這次要做的項目${(m.plan || []).length ? '（' + m.plan.length + '）' : ''}</button>` : ''}<button class="btn ${m.enabled ? 'danger' : 'green'} small" data-tg="${esc(m.meetingId)}" data-en="${m.enabled ? 0 : 1}">${m.enabled ? '取消' : '恢復'}</button>`}</div>`).join('') || '<p class="muted">還沒有集會。</p>'}</section>`;
+        ${m.canEdit === false ? `<span class="s">由管理員／總團設定</span>${secHasProgress() && m.enabled ? `<button class="btn ghost small" data-plan="${esc(m.meetingId)}">📝 這次要做的項目${(m.plan || []).length ? '（' + m.plan.length + '）' : ''}</button>` : ''}` : `<button class="btn ghost small" data-ed="${esc(m.meetingId)}">修改</button>${secHasProgress() && m.enabled ? `<button class="btn ghost small" data-plan="${esc(m.meetingId)}">📝 這次要做的項目${(m.plan || []).length ? '（' + m.plan.length + '）' : ''}</button>` : ''}<details class="rowmore"><summary class="btn ghost small">⋯ 其他</summary><div class="row-flex">
+          <button class="btn ghost small" data-ct="${esc(m.meetingId)}" data-to="${m.counts === false ? 1 : 0}">${m.counts === false ? '改為計入' : '不計入進程'}</button>
+          <button class="btn ghost small" data-ty="${esc(m.meetingId)}" data-to="${m.type === '大活動' ? '一般' : '大活動'}">${m.type === '大活動' ? '改為一般' : '設為大活動'}</button>
+          <button class="btn ${m.enabled ? 'danger' : 'green'} small" data-tg="${esc(m.meetingId)}" data-en="${m.enabled ? 0 : 1}">${m.enabled ? '取消這場集會' : '恢復'}</button></div></details>`}</div>`).join('') || '<p class="muted">還沒有集會。</p>'}</section>`;
     wireBack();
     bindForm($('#f'), async (fd) => {
       const r = await api('meetingSave', { lines: fd.get('lines'), target: fd.get('target') || undefined });

@@ -260,6 +260,22 @@ function requireConsentVersion_(agreedVersion, audience) {
 /** 保留的帳號名稱（團長預設帳號）：不開放註冊，訊息與「已有人使用」相同 */
 function isReservedUsername_(username) { return Logic.clean(username).toLowerCase() === DEFAULT_ADMIN_USERNAME; }
 
+/**
+ * 註冊第 2 步先問帳號能不能用（附錄第 86 點），不用等到最後一步才知道。
+ * 回答的內容和註冊最後一步的錯誤訊息一樣（不多透露什麼）；每分鐘全站最多 120 次，避免被拿來大量試帳號。
+ */
+function apiUsernameCheck_(req) {
+  var cache = CacheService.getScriptCache(), key = 'UCHK_' + Math.floor(Date.now() / 60000);
+  var n = Number(cache.get(key)) || 0;
+  if (n >= 120) throw new ApiError(ERR.BAD_INPUT, '系統忙碌，請稍後再試。');
+  cache.put(key, String(n + 1), 120);
+  var v = Logic.validateUsername(req.username);
+  if (!v.ok) return { available: false, message: v.error + '。' };
+  if (isReservedUsername_(req.username) || findAccountByName_(req.username)) return { available: false, message: '這個帳號名稱已經有人使用，請換一個。' };
+  return { available: true };
+}
+PUBLIC_ACTIONS.usernameCheck = apiUsernameCheck_;
+
 function apiRegister_(req) {
   // 沒有代碼：新的註冊方式（送出申請，團長審核）；有代碼：舊方式（第一位團長邀請碼、既有綁定碼仍可用）
   if (!Logic.clean(req.code)) return registerByRequest_(req);
@@ -635,9 +651,9 @@ function apiCubDetail_(req, who) {
   var cubId = Logic.clean(req.cubId);
   var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
   // 沒有綁定與小狼不存在回同一句話，不透露小狼是否存在
-  if (!binding) throw new ApiError(ERR.NOT_FOUND, '找不到這位小狼的資料。');
+  if (!binding) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
   var cub = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
-  if (!cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位小狼的資料。');
+  if (!cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
   if (bindingNeedsConsent_(binding, cub.section)) {
     throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
   }
@@ -645,6 +661,8 @@ function apiCubDetail_(req, who) {
   var pv = resolveWhoPerms_(who, !isSelf, isSelf, cub.section);
   var view = buildCubView_(cub, today_());
   view.relation = binding.relation || Logic.RELATION.PARENT;
+  // 小隊長用本人帳號可以幫小隊點名（附錄第 86 點）
+  view.canSquadRoll = canSquadRoll_(binding, cub);
   if (!pv.tabs.member_progress) { view.hasProgress = false; view.units = []; view.nextChallenge = null; view.progressDisabledByPerm = true; }
   if (!pv.tabs.member_attendance) { view.attendanceDisabledByPerm = true; view.attendance = { meetings: [], upcoming: [], counts: { attended: 0, late: 0, leave: 0 }, rate: null }; }
   return view;

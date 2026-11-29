@@ -398,8 +398,10 @@ function seed(env) {
   await page.getByText('露營').first().waitFor();
   assert.equal(env.rows('集會行事曆').length, 8);
   // 計入進程開關（附錄第 61 點）
+  await page.locator('details.rowmore summary').first().click();
   await page.locator('[data-ct]').first().click();
   await page.getByText('🚫 不計入進程').first().waitFor();
+  await page.locator('details.rowmore summary').first().click();
   await page.getByText('改為計入').first().click();
   await page.waitForFunction(() => !document.body.innerText.includes('🚫 不計入進程'));
 
