@@ -22,7 +22,11 @@ const PAGE = 'https://pages.test/web/';
   const inv = call(O, 'inviteCreate', { section: '童軍', role: '團長', title: '團長', name: '童軍團長' });
   const S = env.api({ action: 'register', code: inv.code, childName: '', username: 'scoutlead', password: 'scoutleadpass1', nickname: '童軍團長' }).token;
   const v = env.api({ action: 'consentText' }).version;
-  call(L, 'cubSave', { name: '測試小狼甲', squad: '', joinDate: '2025-01-01' });
+  const ka = call(L, 'cubSave', { name: '測試小狼甲', squad: '', joinDate: '2025-01-01' });
+  call(L, 'cubSave', { name: '測試小狼乙', squad: '', joinDate: '2025-01-01' });
+  call(L, 'meetingSave', { lines: '2026-11-14 團集會' });
+  const mid = call(L, 'meetingList').meetings.find((m) => m.date === '2026-11-14').meetingId;
+  call(L, 'attendanceSave', { meetingId: mid, marks: { [ka.cubId]: '遲到' } });
   const sa = call(S, 'cubSave', { name: '測試童軍甲', squad: '', joinDate: '2025-01-01' });
   env.api({ action: 'register', code: sa.code, childName: '測試童軍甲', username: 'smom01', password: 'smom01pass12', nickname: '童甲媽媽', consentVersion: v });
   // 服務員：不能看首頁、不能點名、不能簽核；列印還可以
@@ -74,6 +78,28 @@ const PAGE = 'https://pages.test/web/';
   assert.ok(/技能類/.test(t) && /興趣類/.test(t), '要有童軍的分類');
   assert.ok(!/其他 已收藏/.test(t.replace(/\s+/g, ' ')), '不應該有「其他」');
   assert.ok(!/技巧類/.test(t), '不是幼童軍的分類');
+
+  // ③ 團長：點名後簽核，預設只勾今天有來的人；簽核只有兩步（附錄第 88 點）
+  await logout();
+  await login('leader01', 'leaderpass1');
+  await page.locator('nav.tabs button[data-v=sign]').waitFor();
+  await page.evaluate(() => goAdmin('sign', { attended: true }));
+  await page.locator('#flt').waitFor();
+  assert.match(await text(), /步驟 1／2/);
+  assert.equal(await page.locator('#squads .chip').count() > 0, true, '小隊在同一頁選');
+  await page.selectOption('#flt', '進程|羚羊');
+  await page.locator('#items input').first().check();
+  await page.locator('#next').click();
+  assert.match(await text(), /步驟 2／2/);
+  assert.equal(await page.locator('#cubs input:checked').count(), 1, '只勾今天有來的（遲到也算）');
+  assert.match(await page.locator('#cubs').innerText(), /測試小狼甲[\s\S]{0,12}今天有來/);
+  await page.locator('#allCubs').click();
+  assert.equal(await page.locator('#cubs input:checked').count(), 2);
+  await page.locator('#onlyAtt').click();
+  assert.equal(await page.locator('#cubs input:checked').count(), 1);
+  await page.locator('#go').click();
+  await page.getByText('新增 1 筆、略過 0 筆').waitFor();
+  assert.match(await text(), /步驟 1／2/, '送出後回到第 1 步接著簽');
 
   assert.deepEqual(errors, []);
   await browser.close();

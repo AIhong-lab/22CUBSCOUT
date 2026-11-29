@@ -1952,7 +1952,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-29d';
+var APP_VERSION = '2026-11-29e';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3303,7 +3303,8 @@ function buildCubView_(cub, today) {
       attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
       items: u.items.map(function (i) {
         // 家長回報（附錄第 83 點）：還沒完成的項目帶項目ID 供回報；pending＝已回報、等服務員確認
-        return { id: i.done || i.id === autoId ? '' : i.id, pending: !i.done && !!pendingMap[i.id], section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
+        var pr = !i.done ? pendingMap[i.id] : null; // 回報的日期與說明讓家長自己看得到（附錄第 88 點）
+        return { id: i.done || i.id === autoId ? '' : i.id, pending: !!pr, pendingDate: pr ? pr.date : '', pendingNote: pr ? pr.note : '', section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
       })
     };
   }).sort(function (a, b) { return a.order - b.order; });
@@ -3603,7 +3604,7 @@ function registerAdmin_(name, permission, fn) {
     var out = fn(req, who);
     clearPublicCache_(); // 後台任何動作之後，公開資料（公佈欄、月曆、活動）重新讀取
     // 階段 5：會影響達標的動作完成後，重算並推播（失敗不影響主要操作；等待確認的不算）
-    if (Object.prototype.hasOwnProperty.call(NOTIFY_AFTER, name) && !(out && out.needConfirm)) notifySafely_(NOTIFY_AFTER[name]);
+    if (Object.prototype.hasOwnProperty.call(NOTIFY_AFTER, name) && !(out && out.needConfirm)) notifySafely_(NOTIFY_AFTER[name], NOTIFY_AFTER[name] ? null : touchedCubIds_(req));
     return out;
   };
 }
@@ -3963,7 +3964,15 @@ registerAdmin_('signoffData', 'signoff', function (req, who) {
       var ids = meetingPlanItems_(m, curSec_()).map(function (i) { return i.id; });
       if (ids.length) plan = { meetingId: m.meetingId, date: m.date, name: m.name, itemIds: ids };
     });
-  return { items: items, cubs: cubs, squads: squadsOf_(secCubs_()), recent: recent, done: done, today: today, plan: plan };
+  // 今天有來的人（已點名為出席或遲到）：簽核時可以一鍵只勾這些人（附錄第 88 點）
+  var todayIds = {}, inSec = {}, att = [];
+  loadMeetings_().forEach(function (m) { if (m.enabled && m.date === today && meetingVisible_(m)) todayIds[m.meetingId] = true; });
+  cubs.forEach(function (c) { inSec[c.cubId] = true; });
+  if (Object.keys(todayIds).length) {
+    var seenAtt = {};
+    loadAttendance_().forEach(function (a) { if (todayIds[a.meetingId] && inSec[a.cubId] && Logic.isPresent(a.status) && !seenAtt[a.cubId]) { seenAtt[a.cubId] = true; att.push(a.cubId); } });
+  }
+  return { items: items, cubs: cubs, squads: squadsOf_(secCubs_()), recent: recent, done: done, today: today, plan: plan, todayAttended: att };
 });
 
 registerAdmin_('signoff', 'signoff', function (req, who) {
@@ -4022,6 +4031,8 @@ registerAdmin_('cubAdminDetail', 'viewOverview', function (req, who) {
   var canRevAny = !!resolveWhoPerms_(who, false).actions.revokeAnySignoff;
   var signerOf = {};
   ctx.completions.forEach(function (c) { if (c.cubId === cub.cubId && Logic.isCountedCompletion(c)) signerOf[c.itemId] = c.signer; });
+  // 家長回報、還沒確認的項目：團員頁直接看得到、可以確認（附錄第 88 點）
+  var pendMap = hasProgress ? pendingReportsOf_(cub.cubId, ctx.completions) : {};
   var units = loadUnits_(cub.section);
   var byItem = loadDetails_().byItem;
   var att = ctx.attByCub[cub.cubId] || [];
@@ -4046,7 +4057,8 @@ registerAdmin_('cubAdminDetail', 'viewOverview', function (req, who) {
         lastCompletionDate: u.lastCompletionDate, awardDate: u.awardDate, awardOccasion: u.awardOccasion || '',
         items: u.items.map(function (i) {
           var s = signerOf[i.id];
-          return { id: i.id, section: i.section, text: i.text, done: i.done, date: i.date, auto: i.auto, signer: i.done ? (names[s] || (i.auto ? '出席自動計算' : s || '')) : '', canRevoke: !!(i.done && !i.auto && s && (canRevAny || s === who.account.accountId)), details: detailsView_(byItem, i.id) };
+          var pr = !i.done ? pendMap[i.id] : null;
+          return { id: i.id, section: i.section, text: i.text, done: i.done, date: i.date, auto: i.auto, report: pr ? { date: pr.date, note: pr.note } : null, signer: i.done ? (names[s] || (i.auto ? '出席自動計算' : s || '')) : '', canRevoke: !!(i.done && !i.auto && s && (canRevAny || s === who.account.accountId)), details: detailsView_(byItem, i.id) };
         })
       };
     }).sort(function (a, b) { return a.order - b.order; }),
@@ -7269,8 +7281,14 @@ var NOTIFY_AFTER = {
   attendanceSave: false, cubLeave: false, cubJoin: false, itemSave: true, itemToggle: true, settingsSave: true
 };
 
-function notifySafely_(summary) {
-  try { syncNotifications_({ summary: !!summary }); }
+/**
+ * @param summary 是否用「摘要」文字
+ * @param cubIds 只重算這幾位團員（附錄第 88 點：簽核、點名、頒章只影響這次異動的人，不用每次掃全團；
+ *               沒給＝全團。時間到了才達標的（晉級間隔）由每日排程處理）
+ */
+function notifySafely_(summary, cubIds) {
+  if (cubIds && !cubIds.length) return;
+  try { syncNotifications_({ summary: !!summary, cubIds: cubIds || null }); }
   catch (e) { try { console.error('通知失敗：' + (e && e.message ? e.message : e)); } catch (e2) { /* 忽略 */ } }
 }
 
@@ -7316,6 +7334,17 @@ function linkedLeaderLineIds_() {
   return ids;
 }
 /** 有進程模組的分團的在團團員（達標掃描用） */
+/** 從後台請求找出這次異動到的團員ID（cubId、cubIds、entries[].cubId、marks 的鍵）；找不到回 null（＝全團重算） */
+function touchedCubIds_(req) {
+  var seen = {}, ids = [];
+  var add = function (v) { v = Logic.clean(v); if (v && !seen[v]) { seen[v] = true; ids.push(v); } };
+  if (!req) return null;
+  add(req.cubId);
+  if (Array.isArray(req.cubIds)) req.cubIds.forEach(add);
+  if (Array.isArray(req.entries)) req.entries.forEach(function (e) { add(e && e.cubId); });
+  if (req.marks && typeof req.marks === 'object') Object.keys(req.marks).forEach(add);
+  return ids.length ? ids : null;
+}
 function progressCubs_() { return loadCubs_().filter(function (c) { return Logic.PROGRESS_SECTIONS.indexOf(c.section) >= 0; }); }
 
 /**
@@ -7327,10 +7356,13 @@ function syncNotifications_(opts) {
   opts = opts || {};
   return withLock_(function () {
     var ctx = progressCtx_();
-    var pending = scanCubs_(ctx, progressCubs_()).pending;
+    var only = null;
+    if (opts.cubIds) { only = {}; opts.cubIds.forEach(function (id) { only[id] = true; }); }
+    var pending = scanCubs_(ctx, progressCubs_().filter(function (c) { return !only || only[c.cubId]; })).pending;
     var byKey = {};
     pending.forEach(function (p) { byKey[p.cubId + '|' + p.unit] = p; });
-    var rows = readRows_(SHEET.NOTIFY).filter(function (r) { return Logic.clean(r[0]); });
+    // 只重算幾位團員時，通知紀錄也只看這幾位的（其他人的紀錄不動）
+    var rows = readRows_(SHEET.NOTIFY).filter(function (r) { return Logic.clean(r[0]) && (!only || only[Logic.clean(r[0])]); });
     var key = function (r) { return Logic.clean(r[0]) + '|' + Logic.clean(r[1]); };
     var notified = rows.filter(function (r) { return Logic.clean(r[2]) === '達標'; });
     var diff = Logic.diffNotifications(Object.keys(byKey), notified.map(key));

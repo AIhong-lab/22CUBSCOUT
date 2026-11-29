@@ -177,3 +177,33 @@ test('檢視後修正（附錄第 84 點）：出席自動完成的項目不能�
   const log = env.rows('操作日誌').find((x) => x[2] === '確認家長回報');
   assert.match(String(log[4]), /待確認/);
 });
+
+test('回報看得到日期與說明；團員頁直接看到家長回報並可確認（附錄第 88 點）', () => {
+  const { loadGas } = require('./gas-mock.js');
+  const env = loadGas();
+  const r = env.ctx.setupCore_();
+  const call = (token, action, data = {}) => env.api({ action, token, ...data });
+  const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' }).token;
+  const cub = call(L, 'cubSave', { name: '測試小狼甲', squad: '', joinDate: '2025-03-01' });
+  const v = env.api({ action: 'consentText' }).version;
+  const P = env.api({ action: 'register', code: cub.code, childName: '測試小狼甲', username: 'parent01', password: 'parentpass1', nickname: '甲媽媽', consentVersion: v }).token;
+  const item = env.rows('項目總表').find((x) => x[2] === '剛入團')[0];
+  assert.equal(call(P, 'itemReport', { cubId: cub.cubId, itemIds: [item], note: '在家練習過了' }).added, 1);
+  const mine = call(P, 'cubDetail', { cubId: cub.cubId }).units.find((u) => u.unit === '剛入團').items.find((i) => i.pending);
+  assert.equal(mine.pendingNote, '在家練習過了');
+  assert.equal(mine.pendingDate, '2026-11-14');
+  const it = call(L, 'cubAdminDetail', { cubId: cub.cubId }).units.find((u) => u.unit === '剛入團').items.find((i) => i.id === item);
+  assert.deepEqual({ ...it.report }, { date: '2026-11-14', note: '在家練習過了' });
+  assert.equal(it.done, false);
+  assert.equal(call(L, 'reportReview', { entries: [{ cubId: cub.cubId, itemId: item }], ok: true }).changed, 1);
+  const after = call(L, 'cubAdminDetail', { cubId: cub.cubId }).units.find((u) => u.unit === '剛入團').items.find((i) => i.id === item);
+  assert.equal(after.done, true);
+  assert.equal(after.report, null);
+  // 簽核資料帶出今天有來的人（遲到也算）
+  call(L, 'meetingSave', { lines: '2026-11-14 團集會' });
+  const mid = call(L, 'meetingList').meetings.find((m) => m.date === '2026-11-14').meetingId;
+  call(L, 'attendanceSave', { meetingId: mid, marks: { [cub.cubId]: '遲到' } });
+  assert.deepEqual([...call(L, 'signoffData').todayAttended], [cub.cubId]);
+  call(L, 'attendanceSave', { meetingId: mid, marks: { [cub.cubId]: '請假' } });
+  assert.deepEqual([...call(L, 'signoffData').todayAttended], []);
+});

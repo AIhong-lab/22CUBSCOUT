@@ -124,7 +124,7 @@ const PAGE = 'https://pages.test/web/';
   await page.goto('about:blank'); await page.goto(PAGE);
   await page.locator('#offBanner').waitFor();
   assert.match(await page.locator('#queueBanner').innerText(), /有 1 筆點名還沒上傳/);
-  assert.equal(await page.locator('.roll-btn.出席').count(), await page.locator('.roll-btn').count(), '畫面上是剛才點的結果');
+  assert.equal(await page.locator('.roll-btn.on.出席').count(), await page.locator('.roll3').count(), '畫面上是剛才點的結果');
   await noHScroll('離線點名');
   // 恢復網路
   down = false;
@@ -141,7 +141,7 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('#sqAll').waitFor();
   assert.match(await text(), /老鷹小隊點名[\s\S]*測試童軍甲[\s\S]*測試童軍乙/);
   await page.locator('#sqAll').click();
-  await page.locator(`#sqRows [data-id="${sb.cubId}"]`).click(); // 乙：出席 → 遲到
+  await page.locator(`#sqRows [data-id="${sb.cubId}"] .roll-btn[data-m=遲到]`).click(); // 乙：改成遲到（三顆按鈕）
   await page.locator('#sqSave').click();
   await page.getByText('已儲存 2 筆點名').waitFor();
   const att = env.rows('出席紀錄').filter((x) => x[1] === sa.cubId || x[1] === sb.cubId).map((x) => [x[1], x[2]]).sort();

@@ -409,12 +409,13 @@ function seed(env) {
   await tab('roll');
   await page.locator('.roll-btn').first().waitFor();
   assert.match(await page.locator('#mSel option:checked').innerText(), /2026\/11\/14/, '預設今天的集會');
-  await page.locator('.roll-btn[data-id=C1]').click();
-  await page.locator('.roll-btn[data-id=C2]').click();
-  await page.locator('.roll-btn[data-id=C2]').click();
-  assert.equal(await page.locator('.roll-btn[data-id=C2]').innerText(), '⏰ 遲到', '出席之後是遲到（附錄第 61 點）');
+  // 三顆按鈕：一次點到位（附錄第 88 點）
+  await page.locator('.roll3[data-id=C1] .roll-btn[data-m=出席]').click();
+  await page.locator('.roll3[data-id=C2] .roll-btn[data-m=遲到]').click();
+  assert.equal(await page.locator('.roll3[data-id=C2] .roll-btn.on').getAttribute('data-m'), '遲到');
   assert.match(await page.locator('#sum').innerText(), /出席 2 人（遲到 1）・請假 0 人/);
-  await page.locator('.roll-btn[data-id=C2]').click();
+  await page.locator('.roll3[data-id=C2] .roll-btn[data-m=請假]').click();
+  assert.equal(await page.locator('.roll3[data-id=C2] .roll-btn.on').count(), 1, '同一位只會亮一顆');
   assert.match(await page.locator('#sum').innerText(), /出席 1 人・請假 1 人・尚未儲存 2 筆/);
   await shot('11-roll'); await noHScroll('點名');
   // 未儲存就要離開：選「留下」會停在點名頁
@@ -427,12 +428,12 @@ function seed(env) {
   await page.waitForFunction(() => !/尚未儲存/.test(document.querySelector('#sum').textContent));
   assert.equal(env.rows('出席紀錄').length, 6);
   // 全部出席：空白的變出席、請假的不變
-  await page.locator('.roll-btn[data-id=C1]').click(); // 出席 → 遲到
-  await page.locator('.roll-btn[data-id=C1]').click(); // 遲到 → 請假
-  await page.locator('.roll-btn[data-id=C1]').click(); // 請假 → 空白
+  await page.locator('.roll3[data-id=C1] .roll-btn[data-m=出席]').click(); // 再點一下亮著的那顆＝取消
+  assert.equal(await page.locator('.roll3[data-id=C1] .roll-btn.on').count(), 0);
+  assert.match(await page.locator('#sum').innerText(), /尚未儲存 1 筆/);
   await page.locator('#allIn').click();
-  assert.equal(await page.locator('.roll-btn[data-id=C1]').innerText(), '🐾 出席');
-  assert.equal(await page.locator('.roll-btn[data-id=C2]').innerText(), '🌙 請假');
+  assert.equal(await page.locator('.roll3[data-id=C1] .roll-btn.on').getAttribute('data-m'), '出席');
+  assert.equal(await page.locator('.roll3[data-id=C2] .roll-btn.on').getAttribute('data-m'), '請假');
   await tab('home');
   await page.getByText('已點名出席 1 人').waitFor();
   assert.match(await text(), /今天：團集會/, '後台首頁顯示今天的集會');
@@ -458,10 +459,9 @@ function seed(env) {
 
   // 簽核：小隊批次（選二小隊 → 進程・羚羊級 → 兩項）→ 復原
   await tab('sign');
-  // 三步驟：① 小隊 → ② 項目 → ③ 小狼與日期
+  // 兩步驟（附錄第 88 點）：① 小隊與項目 → ② 團員與日期
   await page.locator('#squads .chip[data-s=二小隊]').click();
-  assert.match(await page.locator('#sqInfo').innerText(), /共 2 位團員/);
-  await page.locator('#next').click();
+  assert.match(await page.locator('#sqInfo').innerText(), /二小隊共 2 位團員/);
   await page.locator('#next').click();
   assert.match(dialogs[dialogs.length - 1], /請至少選一個項目/, '沒選項目不能往下');
   await page.selectOption('#flt', '進程|羚羊');
@@ -469,7 +469,7 @@ function seed(env) {
   await page.locator('#items input').nth(1).check();
   assert.match(await page.locator('#sum').innerText(), /2 個項目 × 2 位團員：將新增 4 筆/);
   assert.match(await page.locator('#items').innerText(), /已完成 0／2 位/, '每個項目顯示已完成幾位');
-  await shot('13-sign'); await noHScroll('簽核第 2 步');
+  await shot('13-sign'); await noHScroll('簽核第 1 步');
   await page.locator('#next').click();
   assert.equal(await page.locator('#cubs input:checked').count(), 2, '預設全選該小隊');
   await page.locator('#prev').click();
@@ -575,8 +575,9 @@ function seed(env) {
   await page.locator('#app section').first().waitFor();
 
   // 切換到家長畫面
-  await page.locator('#toParent').click();
-  await page.getByText('還沒有綁定孩子').waitFor();
+  // 沒有孩子的團長：右上角是「公開網站」而不是空的家長畫面（附錄第 88 點）
+  assert.equal(await page.locator('#toParent').count(), 0);
+  await page.locator('#toPublic').waitFor();
 
   // ═════ LINE 通知的「前往頒章」連結：登入中直接到頒章表單 ═════
   await page.goto('about:blank'); await page.goto(PAGE + '#award=' + encodeURIComponent('C1,狼'));
@@ -584,20 +585,22 @@ function seed(env) {
   assert.equal(new URL(page.url()).hash, '', '用過就清掉');
   await page.locator('[data-back]').click();
   await page.locator('#adminQuick').waitFor();
-  await page.locator('#toParent').click();
-  await page.getByText('還沒有綁定孩子').waitFor();
+  // 沒有孩子的團長：右上角是「公開網站」而不是空的家長畫面（附錄第 88 點）
+  assert.equal(await page.locator('#toParent').count(), 0);
+  await page.locator('#toPublic').waitFor();
 
   // ═════ LINE 關鍵字「點名」的連結 #roll=集會ID：直接打開那一場的點名（附錄第 63 點） ═════
   await page.goto('about:blank'); await page.goto(PAGE + '#roll=M1');
   await page.locator('#mSel').waitFor();
   assert.equal(await page.locator('#mSel').inputValue(), 'M1');
   assert.equal(new URL(page.url()).hash, '', '用過就清掉');
-  await page.locator('#toParent').click();
-  await page.getByText('還沒有綁定孩子').waitFor();
+  // 沒有孩子的團長：右上角是「公開網站」而不是空的家長畫面（附錄第 88 點）
+  assert.equal(await page.locator('#toParent').count(), 0);
+  await page.locator('#toPublic').waitFor();
 
   // ═════ 電腦寬螢幕：上方導覽列、後台左側選單、四級橫排 ═════
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.locator('#toAdmin').click();
+  await page.evaluate(() => { state.admin = { tab: 'home', page: null }; renderAdmin(); });
   await page.getByText('今天').first().waitFor().catch(() => {});
   const side = await page.locator('nav.tabs').boundingBox();
   assert.ok(side.x < 5 && side.width < 260 && side.height > 500, '後台在寬螢幕是左側選單：' + JSON.stringify(side));
