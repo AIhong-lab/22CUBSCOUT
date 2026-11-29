@@ -1952,7 +1952,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-29e';
+var APP_VERSION = '2026-11-29f';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -7278,7 +7278,7 @@ registerAdmin_('cubExport', 'viewOverview', function (req) {
 var NOTIFY_AFTER = {
   // 補登頒章不在這裡：SPEC 7.6「補登不觸發任何推播」（附錄第 78 點）；之後的每日排程照常重算
   signoff: false, signoffRevoke: false, award: false, awardRevoke: false, awardEdit: false,
-  attendanceSave: false, cubLeave: false, cubJoin: false, itemSave: true, itemToggle: true, settingsSave: true
+  attendanceSave: false, cubLeave: false, cubJoin: false, reportReview: false, itemSave: true, itemToggle: true, settingsSave: true
 };
 
 /**

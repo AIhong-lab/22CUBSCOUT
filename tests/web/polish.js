@@ -33,6 +33,8 @@ const PAGE = 'https://pages.test/web/';
   call(SP, 'parentCreateScoutAccount', { cubId: sa.cubId, username: 'kid_scout', password: 'kidpass12' });
   env.sheet('小狼名單').data.find((x) => x[0] === sa.cubId)[10] = '小隊長';
   call(S, 'meetingSave', { lines: '2026-11-14 團集會' });
+  const evr = call(O, 'eventSave', { title: '冬季露營', desc: '兩天一夜', date: '2026-12-12', endDate: '2026-12-13', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 0, questions: [], targets: ['全團'] });
+  assert.equal(evr.ok, true, JSON.stringify(evr));
   env.ctx.clearAllCaches_();
 
   const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(/^const GAS_URL = '[^']*';/m, `const GAS_URL = '${GAS}';`);
@@ -137,6 +139,15 @@ const PAGE = 'https://pages.test/web/';
   await login('kid_scout', 'kidpass12');
   await page.locator('#toSquadRoll').waitFor();
   await noHScroll('童軍本人首頁');
+  // 本人帳號不能線上報名：首頁卡片與活動頁都沒有報名鈕（附錄第 88、89 點）
+  await page.locator('#evCard [data-evgo]').first().waitFor();
+  assert.match(await page.locator('#evCard').innerText(), /看說明[\s\S]*請由家長的帳號報名/);
+  await page.locator('#evCard [data-evgo]').first().click();
+  await page.getByText('冬季露營').first().waitFor();
+  await page.getByText('請由家長的帳號報名').first().waitFor();
+  assert.equal(await page.locator('[data-reg]').count(), 0, '活動頁也不能有「我要報名」');
+  await page.locator('#title').click();
+  await page.locator('#toSquadRoll').waitFor();
   await page.locator('#toSquadRoll').click();
   await page.locator('#sqAll').waitFor();
   assert.match(await text(), /老鷹小隊點名[\s\S]*測試童軍甲[\s\S]*測試童軍乙/);

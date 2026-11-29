@@ -446,7 +446,7 @@
 // ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-11-29e';
+const APP_VERSION = '2026-11-29f';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -880,7 +880,7 @@ async function renderInfo(kind) {
     } else if (kind === 'events') {
       const evs = data.events || [];
       $app.innerHTML = back + (evs.length ? evs.map((e) => `<section class="card" data-ev="${esc(e.id)}">${eventCardHtml(e)}
-        ${e.state === '報名中' ? `<button class="btn cta" data-reg="${esc(e.id)}">✍️ 我要報名${state.me ? '' : '（先登入）'}</button>` : `<p class="muted small" style="margin-bottom:0">${e.state === '尚未開始' ? '還沒開始報名。' : '報名已經截止，有問題請聯絡團長。'}${state.me ? ' <button class="linkbtn" data-reg="' + esc(e.id) + '">看我的報名</button>' : ''}</p>`}</section>`).join('')
+        ${e.state === '報名中' && state.me && !hasTab('parent_events', true) ? '<p class="muted small" style="margin-bottom:0">這個帳號不能線上報名，請由家長的帳號報名。</p>' : e.state === '報名中' ? `<button class="btn cta" data-reg="${esc(e.id)}">✍️ 我要報名${state.me ? '' : '（先登入）'}</button>` : `<p class="muted small" style="margin-bottom:0">${e.state === '尚未開始' ? '還沒開始報名。' : '報名已經截止，有問題請聯絡團長。'}${state.me ? ' <button class="linkbtn" data-reg="' + esc(e.id) + '">看我的報名</button>' : ''}</p>`}</section>`).join('')
         : '<section class="card"><h2>🎪 活動報名</h2><p class="muted">目前沒有開放報名的活動。</p></section>');
       $$('[data-reg]').forEach((b) => { b.onclick = () => { if (state.me) return renderEventForm(b.dataset.reg); pendingEvent.set(b.dataset.reg);
         if (store.get('token')) { setHash(''); return start(); } // 瀏覽器裡還有登入憑證：直接帶進報名表
@@ -961,7 +961,7 @@ async function renderEventForm(eventId) {
   catch (e) { if (e.code === 'SESSION_EXPIRED') return; $app.innerHTML = `${back}<section class="card"><div class="msg err">${esc(e.message)}</div></section>`; $('#infoBack').onclick = () => renderInfo('events'); return; }
   const ev = d.events.find((x) => x.id === eventId);
   if (!ev) { $app.innerHTML = `${back}<section class="card"><p class="muted">找不到這個活動，可能已經結束或關閉。</p></section>`; $('#infoBack').onclick = () => renderInfo('events'); return; }
-  const open = ev.state === '報名中' && d.eligible;
+  const open = ev.state === '報名中' && d.eligible && hasTab('parent_events', true);
   // 自己綁定的孩子（姓名和名單一樣，活動當天點名才對得上；附錄第 84 點）
   const myKids = ((state.me && state.me.cubs) || []).filter((c) => !ev.mine.some((r) => r.name === c.name));
   const kidChips = myKids.map((c, i) => `<button type="button" class="chip" data-kid="${i}">＋ ${esc(c.name)}</button>`).join('');
@@ -2664,9 +2664,9 @@ function adminSideTabs() {
   const of = (g) => more.filter((x) => x[4] === g).map(([k, ic, t]) => [k, ic, t]);
   const mainItems = [
     pageOk('home') && ['home', '🏠', '首頁'],
-    firstPageOf(['roll', 'calendar', 'periods']) && [firstPageOf(['roll', 'calendar', 'periods']), '📋', '集會與點名'],
-    firstPageOf(['sign', 'award', 'overview', 'print']) && [firstPageOf(['sign', 'award', 'overview', 'print']), '✅', '進程與頒章'],
-    firstPageOf(['cubs', 'requests', 'squads', 'attOverview']) && [firstPageOf(['cubs', 'requests', 'squads', 'attOverview']), '👥', '團員管理'],
+    firstPageOf(groupKeys('roll')) && [firstPageOf(groupKeys('roll')), '📋', '集會與點名'],
+    firstPageOf(groupKeys('sign')) && [firstPageOf(groupKeys('sign')), '✅', '進程與頒章'],
+    firstPageOf(groupKeys('cubs')) && [firstPageOf(groupKeys('cubs')), '👥', '團員管理'],
   ].filter(Boolean);
   const comm = of('團務互動'), sys = of('系統與權限'), personal = of('個人');
   return [['#', '', '日常作業']].concat(mainItems, comm, sys.length ? [['#', '', '管理與設定']] : [], sys, [['#', '', '個人']], personal);
@@ -3349,7 +3349,7 @@ const ADMIN_PAGES = {
       let body = '', bar = '';
       if (st.step === 1) {
         body = `${squadChips(d.squads, st.squad)}<p class="muted small"><span id="sqInfo"></span>・照團集會實際完成的內容選，可以跨級。</p>
-          <select class="full" id="flt">${d.plan ? `<option value="plan">📅 ${fmtDate(d.plan.date)} ${esc(d.plan.name)}預排的項目</option>` : ''}<option value="recent">⭐ 最近簽過的項目</option>${unitsList.map((k) => { const [c, u] = k.split('|'); return `<option value="${esc(k)}">${c === '進程' ? '進程・' + esc(lvName(u)) : '技能章・' + esc(u)}</option>`; }).join('')}</select>
+          <select class="full" id="flt">${d.plan ? `<option value="plan">📅 ${fmtDate(d.plan.date)} ${esc(d.plan.name)}預排的項目</option>` : ''}<option value="recent">⭐ 最近簽過的項目</option>${unitsList.map((k) => { const [c, u] = k.split('|'); return `<option value="${esc(k)}">${c === '進程' ? '進程・' + esc(lvName(u)) : esc(BL()) + '・' + esc(u)}</option>`; }).join('')}</select>
           <div id="secs" class="chips"></div><div id="items"></div>`;
         bar = `<div class="savebar"><div class="muted small" id="sum"></div><button class="btn cta" id="next" style="margin-top:6px">下一步：選團員</button></div>`;
       } else {
@@ -3569,11 +3569,11 @@ const ADMIN_PAGES = {
       ${L || P ? `<div class="row-flex" id="cubQuick" style="margin-bottom:10px">${L ? '<button class="btn ghost small" id="edit" style="margin-top:0">✏️ 編輯資料</button>' : ''}${P ? '<button class="btn ghost small" id="pr" style="margin-top:0">🖨️ 列印簽核單</button>' : ''}${L && P ? '<button class="btn ghost small" id="bf" style="margin-top:0">📥 補登頒章</button>' : ''}</div>` : ''}
       <div class="row-flex" style="margin-bottom:14px">
         <div class="seg grow" id="cseg" style="margin:0">${tabs.map(([k, t]) => `<button data-seg="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>
-        <div class="more-menu"><button class="btn ghost small" id="moreBtn" style="margin-top:0" aria-label="更多操作">⋯</button>
+        ${L ? `<div class="more-menu"><button class="btn ghost small" id="moreBtn" style="margin-top:0" aria-label="更多操作">⋯</button>
           <div class="pop" id="morePop" hidden>
             ${L && c.status === '在團' ? '<button id="role">🎗️ 設定職務</button>' : ''}
             ${L && c.status === '在團' && SECTIONS[SECTIONS.indexOf(c.section || '小狼') + 1] ? `<button id="promote">⬆️ 升團到${esc(secFull(SECTIONS[SECTIONS.indexOf(c.section || '小狼') + 1]))}</button>` : ''}
-            ${L && (c.status === '在團' || c.status === '體驗') ? '<button class="dg" id="leave">標記離團</button>' : ''}${L && c.status !== '已匿名' ? '<button class="dg" id="priv">個資處理</button>' : ''}</div></div></div>
+            ${L && (c.status === '在團' || c.status === '體驗') ? '<button class="dg" id="leave">標記離團</button>' : ''}${L && c.status !== '已匿名' ? '<button class="dg" id="priv">個資處理</button>' : ''}</div></div>` : ''}</div>
       ${c.status === '體驗' && d.trial ? `<section class="card"><h2>🧪 體驗者</h2>
         <p>一般團集會出席 <b>${d.trial.count}／${d.trial.need}</b> 次${d.trial.ready ? '（✅ 已滿，可以入團）' : ''}。大活動不算。</p>
         <div class="bar ${d.trial.ready ? 'full' : ''}"><span style="width:${Math.min(100, Math.round(d.trial.count / d.trial.need * 100))}%"></span></div>
@@ -3593,7 +3593,7 @@ const ADMIN_PAGES = {
       $$('#cseg button').forEach((x) => x.classList.toggle('on', x === b2));
       $$('[data-tabp]').forEach((x) => { x.hidden = x.dataset.tabp !== tab; });
     }; });
-    $('#moreBtn').onclick = (ev) => { ev.stopPropagation(); $('#morePop').hidden = !$('#morePop').hidden; };
+    if ($('#moreBtn')) $('#moreBtn').onclick = (ev) => { ev.stopPropagation(); $('#morePop').hidden = !$('#morePop').hidden; };
     if (!window.__closePopOn) { window.__closePopOn = true; document.addEventListener('click', () => { const pp = $('#morePop'); if (pp) pp.hidden = true; }); } // 只掛一次，不會越掛越多
     const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = (ev) => fn(ev.currentTarget); };
     on('#edit', () => goAdmin('cubEdit', { cubId: c.cubId }));
