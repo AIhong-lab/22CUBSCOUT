@@ -1,0 +1,81 @@
+// 第二次外部檢查的網頁測試（SPEC 附錄第 87 點）：手機後台分頁跟著權限設定走、童軍的專科章分類。測試資料一律虛構。
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium, devices } = require('playwright');
+const { loadGas } = require('../gas-mock.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const GAS = 'https://script.google.com/macros/s/TEST/exec';
+const PAGE = 'https://pages.test/web/';
+
+(async () => {
+  const env = loadGas();
+  const r = env.ctx.setupCore_();
+  const call = (token, action, data = {}) => env.api({ action, token, ...data });
+  const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '小狼團長' }).token;
+  const made = env.ctx.ensureDefaultAdmin_();
+  const O = env.api({ action: 'login', username: made.username, password: made.password }).token;
+  const ia = call(O, 'inviteCreate', { section: '小狼', role: '服務員', title: '服務員', name: '測試服務員' });
+  env.api({ action: 'register', code: ia.code, childName: '', username: 'helper01', password: 'helper01pass', nickname: '測試服務員' });
+  const inv = call(O, 'inviteCreate', { section: '童軍', role: '團長', title: '團長', name: '童軍團長' });
+  const S = env.api({ action: 'register', code: inv.code, childName: '', username: 'scoutlead', password: 'scoutleadpass1', nickname: '童軍團長' }).token;
+  const v = env.api({ action: 'consentText' }).version;
+  call(L, 'cubSave', { name: '測試小狼甲', squad: '', joinDate: '2025-01-01' });
+  const sa = call(S, 'cubSave', { name: '測試童軍甲', squad: '', joinDate: '2025-01-01' });
+  env.api({ action: 'register', code: sa.code, childName: '測試童軍甲', username: 'smom01', password: 'smom01pass12', nickname: '童甲媽媽', consentVersion: v });
+  // 服務員：不能看首頁、不能點名、不能簽核；列印還可以
+  assert.equal(call(O, 'permSettingsSave', { updates: [{ id: 'tab_home', level: '團長' }, { id: 'tab_attendance', level: '團長' }, { id: 'tab_signoff', level: '團長' }] }).changed, 3);
+  env.ctx.clearAllCaches_();
+
+  const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(/^const GAS_URL = '[^']*';/m, `const GAS_URL = '${GAS}';`);
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('dialog', (d) => d.accept());
+  await page.route('https://pages.test/**', (rt) => rt.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+  await page.route(GAS, (rt) => {
+    const body = env.ctx.doPost({ parameter: {}, postData: { contents: rt.request().postData() } }).t;
+    rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
+  });
+  const text = () => page.locator('#app').innerText();
+  const login = async (u, p) => {
+    await page.locator('nav.tabs button[data-v=login]').click();
+    await page.fill('input[name=username]', u); await page.fill('input[name=password]', p);
+    await page.click('button[type=submit]');
+  };
+  const logout = async () => { await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await page.goto('about:blank'); await page.goto(PAGE); await page.locator('nav.tabs button[data-v=login]').waitFor(); };
+  const tabKeys = () => page.locator('nav.tabs button').evaluateAll((bs) => bs.map((b) => b.dataset.v));
+
+  // ① 服務員（手機）：首頁關掉了 → 不會停在被擋下的首頁；「進程」分頁進去的是有權限的頁面
+  await page.goto(PAGE);
+  await page.waitForTimeout(1500); if (errors.length) throw new Error(errors.join());
+  await login('helper01', 'helper01pass');
+  await page.locator('nav.tabs button[data-v=more]').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#app .loading') && document.querySelector('#app').innerText.trim().length > 10);
+  const keys = await tabKeys();
+  assert.ok(!keys.includes('home') && !keys.includes('roll') && !keys.includes('sign'), '沒有權限的分頁不顯示：' + keys.join(','));
+  assert.ok(keys.includes('print'), '進程那一格改進「列印」：' + keys.join(','));
+  assert.equal(await page.locator('#app .msg.err').count(), 0, '一進後台不可以是錯誤畫面：' + (await text()).slice(0, 80));
+  await page.locator('nav.tabs button[data-v=print]').click();
+  await page.waitForFunction(() => /列印/.test(document.querySelector('#app').innerText));
+  assert.equal(await page.locator('#app .msg.err').count(), 0);
+
+  // ② 童軍家長：章的分類是童軍的四類，不會全部掉進「其他」
+  await logout();
+  await login('smom01', 'smom01pass12');
+  await page.locator('nav.tabs button[data-v=progress]').click();
+  await page.locator('#pseg button[data-seg=badges]').click();
+  await page.waitForFunction(() => /收藏冊/.test(document.querySelector('#app').innerText));
+  const t = await text();
+  assert.ok(/技能類/.test(t) && /興趣類/.test(t), '要有童軍的分類');
+  assert.ok(!/其他 已收藏/.test(t.replace(/\s+/g, ' ')), '不應該有「其他」');
+  assert.ok(!/技巧類/.test(t), '不是幼童軍的分類');
+
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log('review2.js：第二次外部檢查的網頁測試通過');
+})().catch((e) => { console.error(e); process.exit(1); });

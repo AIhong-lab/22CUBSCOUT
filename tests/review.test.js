@@ -149,3 +149,30 @@ test('管理員姓名也設成純文字', () => {
   assert.ok(env.ctx.TEXT_COLUMNS[env.ctx.SHEET.ADMINS].includes(2));
 });
 
+
+test('第二次外部檢查（附錄第 87 點）：沒有最高管理員時總團能邀請團長；移交中心標出每一位最高管理員', () => {
+  const { loadGas } = require('./gas-mock.js');
+  // ① 沒有 admin、沒有最高管理員設定：第一位團長把自己升成總團後，可以產生團長邀請碼
+  const env = loadGas();
+  const r = env.ctx.setupCore_();
+  const call = (token, action, data = {}) => env.api({ action, token, ...data });
+  const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' }).token;
+  const row = env.sheet('管理員').data.find((x) => x[1] === '團長');
+  row[2] = '總團'; row[7] = '';
+  env.ctx.clearAllCaches_();
+  assert.equal(call(L, 'me').isCentral, true);
+  const inv = call(L, 'inviteCreate', { section: '童軍', role: '團長', title: '團長', name: '童軍團長' });
+  assert.equal(inv.ok, true, JSON.stringify(inv));
+  // ② 兩位最高管理員：移交中心的總團名單兩位都標 isOwner
+  const env2 = loadGas();
+  const r2 = env2.ctx.setupCore_();
+  const call2 = (token, action, data = {}) => env2.api({ action, token, ...data });
+  env2.api({ action: 'register', code: r2.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' });
+  const made = env2.ctx.ensureDefaultAdmin_();
+  const O = env2.api({ action: 'login', username: made.username, password: made.password }).token;
+  assert.equal(env2.ctx.addOwnerByUsername_('leader01').ok, true);
+  const sum = call2(O, 'handoverSummary');
+  const owners = sum.central.filter((c) => c.isOwner).map((c) => c.username).sort();
+  assert.deepEqual(owners, ['admin', 'leader01'].filter((u) => sum.central.some((c) => c.username === u)).sort());
+  assert.ok(sum.central.find((c) => c.username === 'leader01').isOwner, '第二位最高管理員也要標出來');
+});

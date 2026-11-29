@@ -1952,7 +1952,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-29c';
+var APP_VERSION = '2026-11-29d';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -4656,7 +4656,7 @@ registerAdmin_('handoverSummary', 'manageHandover', function (req, who) {
     var a = accById[r.accountId] || {};
     return {
       accountId: r.accountId, username: a.username || '', name: r.name || a.nickname || '',
-      title: r.title || '總團', isOwner: r.accountId === owner, lineLinked: !!r.lineUserId, status: a.status || ''
+      title: r.title || '總團', isOwner: isOwnerId_(r.accountId), lineLinked: !!r.lineUserId, status: a.status || ''
     };
   });
 
@@ -4683,7 +4683,7 @@ registerAdmin_('handoverSummary', 'manageHandover', function (req, who) {
   var seen = {};
   var candidates = [];
   allAdminRows.forEach(function (r) {
-    if (r.accountId === owner || seen[r.accountId]) return;
+    if (isOwnerId_(r.accountId) || seen[r.accountId]) return;
     if (r.role !== Logic.CENTRAL && r.role !== Logic.ROLE.LEADER) return;
     var a = accById[r.accountId];
     if (!a || a.status !== '啟用') return;
@@ -6656,7 +6656,7 @@ AUTHED_ACTIONS.inviteCreate = function (req, who) {
     var role = Logic.clean(req.role), section = role === Logic.CENTRAL ? '' : Logic.clean(req.section);
     if (Logic.STAFF_ROLES.indexOf(role) < 0) throw new ApiError(ERR.BAD_INPUT, '身分只能是總團、團長或服務員。');
     if (role !== Logic.CENTRAL && Logic.SECTIONS.indexOf(section) < 0) throw new ApiError(ERR.BAD_INPUT, '請選擇分團。');
-    if (role !== Logic.ROLE.ASSISTANT && (actor.ownerId ? !actor.isOwner : !actor.isCentral)) throw new ApiError(ERR.BAD_INPUT, '只有管理員（admin）可以邀請總團、團長。');
+    if (role !== Logic.ROLE.ASSISTANT && ((actor.ownerId && actor.ownerId.length) ? !actor.isOwner : !actor.isCentral)) throw new ApiError(ERR.BAD_INPUT, '只有管理員（admin）可以邀請總團、團長。');
     var title = Logic.clean(req.title).slice(0, 20), name = Logic.clean(req.name).slice(0, 30);
     var hours = loadSettings_().values['管理員邀請碼有效小時數'];
     var code = Logic.generateCode(loadSettings_().values['綁定碼長度'] + 2, randInt_, allCodes_());
