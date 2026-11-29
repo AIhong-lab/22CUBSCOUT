@@ -1952,7 +1952,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-29f';
+var APP_VERSION = '2026-11-30a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3741,6 +3741,58 @@ function allSectionsSummary_() {
   });
   return { sections: out, unassigned: reqs.filter(function (r) { return r.section === Logic.UNASSIGNED; }).length };
 }
+
+/**
+ * 全團總覽頁（附錄第 90 點）：最高管理員、總團一頁看完五個分團。只回數字、集會與活動名稱、各分團團長的稱呼；
+ * 不回任何團員姓名。要處理事情仍然切到該分團的後台。
+ */
+registerAdmin_('allOverview', 'viewOverview', function (req, who) {
+  if (!who.isOwner && !who.isCentral) throw new ApiError(ERR.FORBIDDEN, '你沒有權限執行這個操作。');
+  var base = allSectionsSummary_();
+  var today = today_(), cubs = loadCubs_(), secOf = {};
+  cubs.forEach(function (c) { secOf[c.cubId] = c.section; });
+  // 達標待頒章
+  var awards = {};
+  scanCubs_(progressCtx_(), progressCubs_()).pending.forEach(function (p) { awards[p.section] = (awards[p.section] || 0) + 1; });
+  // 家長回報待確認（已經簽核完成的不算）
+  var comps = loadCompletions_(), done = {}, reports = {};
+  comps.forEach(function (c) { if (Logic.isCountedCompletion(c)) done[c.cubId + '|' + c.itemId] = true; });
+  comps.forEach(function (c) { if (c.reportStatus === REPORT_PENDING && !done[c.cubId + '|' + c.itemId] && secOf[c.cubId]) reports[secOf[c.cubId]] = (reports[secOf[c.cubId]] || 0) + 1; });
+  // 集會：最近一場（含今天）的出席人數、下一場
+  var meetings = loadMeetings_().filter(function (m) { return m.enabled && Logic.isDateStr(m.date); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var att = loadAttendance_();
+  var adminRows = loadAdminRows_().filter(function (r) { return r.role !== Logic.CENTRAL; });
+  var sections = base.sections.map(function (x) {
+    var mine = meetings.filter(function (m) { return Logic.targetIncludes(m.target, x.section); });
+    var past = mine.filter(function (m) { return m.date <= today; }), last = past[past.length - 1] || null;
+    var next = mine.filter(function (m) { return m.date > today; })[0] || null;
+    var present = last ? att.filter(function (a) { return a.meetingId === last.meetingId && secOf[a.cubId] === x.section && Logic.isPresent(a.status); }).length : 0;
+    return {
+      section: x.section, active: x.active, trial: x.trial, staff: x.staff, requests: x.requests,
+      leaders: adminRows.filter(function (a) { return a.section === x.section && a.role === Logic.ROLE.LEADER && !isOwnerId_(a.accountId); }).map(function (a) { return a.name; }),
+      hasProgress: Logic.PROGRESS_SECTIONS.indexOf(x.section) >= 0,
+      pendingAwards: awards[x.section] || 0, pendingReports: reports[x.section] || 0,
+      lastMeeting: last ? { date: last.date, name: last.name, present: present } : null,
+      nextMeeting: next ? { date: next.date, name: next.name } : null
+    };
+  });
+  var sum = function (k) { return sections.reduce(function (s, x) { return s + x[k]; }, 0); };
+  // 還沒結束的活動：報名、候補、已繳、家長回報已繳
+  var regs = loadRegs_(), now = nowStamp_();
+  var events = loadEvents_().filter(function (e) { return e.enabled && !e.archived && (e.endDate || e.date) >= today; })
+    .sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 20).map(function (e) {
+      var mineR = regs.filter(function (r) { return r.eventId === e.id && r.active; }), ok = mineR.filter(function (r) { return !r.wait; });
+      return { id: e.id, title: e.title, date: e.date, targets: e.targets.slice(), state: regState_(e, now), capacity: e.capacity || 0,
+        regs: ok.length, waits: mineR.length - ok.length, paid: ok.filter(function (r) { return r.paid; }).length,
+        payReports: ok.filter(function (r) { return r.reported && !r.paid; }).length };
+    });
+  return {
+    today: today, sections: sections, unassigned: base.unassigned,
+    totals: { active: sum('active'), trial: sum('trial'), requests: sum('requests') + base.unassigned, pendingAwards: sum('pendingAwards'), pendingReports: sum('pendingReports') },
+    meetings: meetings.filter(function (m) { return m.date >= today; }).slice(0, 12).map(function (m) { return { date: m.date, name: m.name, target: m.target, type: m.type }; }),
+    events: events
+  };
+});
 
 /** 上線前要改的範本文字還留著「【請填寫】」的地方（SPEC 附錄第 65 點）：最新版個資告知、認識 22 團 */
 function placeholderPlaces_() {

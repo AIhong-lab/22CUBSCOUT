@@ -256,3 +256,53 @@ test('LINE（附錄第 73 點⑳）：達標通知只推給小狼已連結 LINE 
   assert.match(reply, /童軍團集會/);
   assert.doesNotMatch(reply, /小狼團集會/);
 });
+
+test('全團總覽頁（附錄第 90 點）：只有最高管理員與總團；各分團人數、待辦、集會、活動', () => {
+  const { loadGas } = require('./gas-mock.js');
+  const env = loadGas(); // 2026-11-14
+  const r = env.ctx.setupCore_();
+  const call = (token, action, data = {}) => env.api({ action, token, ...data });
+  const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '小狼團長' }).token;
+  const made = env.ctx.ensureDefaultAdmin_();
+  const O = env.api({ action: 'login', username: made.username, password: made.password }).token;
+  assert.equal(call(L, 'allOverview').code, 'FORBIDDEN', '分團團長看不到全團總覽');
+  const inv = call(O, 'inviteCreate', { section: '童軍', role: '團長', title: '團長', name: '童軍團長' });
+  const S = env.api({ action: 'register', code: inv.code, childName: '', username: 'scoutlead', password: 'scoutleadpass1', nickname: '童軍團長' }).token;
+  const a = call(L, 'cubSave', { name: '測試小狼甲', squad: '', joinDate: '2025-03-01' });
+  call(L, 'cubSave', { name: '測試小狼乙', squad: '', joinDate: '2025-03-01' });
+  call(S, 'cubSave', { name: '測試童軍甲', squad: '', joinDate: '2025-03-01' });
+  const v = env.api({ action: 'consentText' }).version;
+  const P = env.api({ action: 'register', code: a.code, childName: '測試小狼甲', username: 'parent01', password: 'parentpass1', nickname: '甲媽媽', consentVersion: v }).token;
+  // 小狼：一筆家長回報、一個達標待頒章、今天的集會點名 1 人；全團集會一場；一個活動一筆報名
+  const newbie = env.rows('項目總表').filter((x) => x[2] === '剛入團' && !x[7]).map((x) => x[0]);
+  call(P, 'itemReport', { cubId: a.cubId, itemIds: [newbie[0]], note: '' });
+  const guide = env.rows('項目總表').filter((x) => x[2] === '嚮導' && !x[7]).map((x) => x[0]);
+  call(L, 'signoff', { cubIds: [a.cubId], itemIds: guide, date: '2026-11-01' });
+  call(L, 'meetingSave', { lines: '2026-11-14 團集會' });
+  const mid = call(L, 'meetingList').meetings.find((m) => m.date === '2026-11-14').meetingId;
+  call(L, 'attendanceSave', { meetingId: mid, marks: { [a.cubId]: '出席' } });
+  call(O, 'meetingSave', { lines: '2026-12-05 全團大露營', target: '全團' });
+  const ev = call(O, 'eventSave', { title: '冬季露營', desc: '', date: '2026-12-12', endDate: '2026-12-13', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 500, questions: [], targets: ['全團'] });
+  assert.equal(ev.ok, true, JSON.stringify(ev));
+  const d = call(O, 'allOverview');
+  assert.equal(d.ok, true, JSON.stringify(d));
+  const by = {}; d.sections.forEach((x) => { by[x.section] = x; });
+  assert.equal(by['小狼'].active, 2);
+  assert.equal(by['童軍'].active, 1);
+  assert.equal(by['小狼'].pendingReports, 1);
+  assert.equal(by['小狼'].pendingAwards, 1);
+  assert.equal(by['童軍'].pendingAwards, 0);
+  assert.equal(by['小狼'].leaders.length, 1, '只列這個分團自己的團長，不含最高管理員');
+  assert.equal(by['稚齡'].leaders.length, 0);
+  assert.deepEqual([...by['童軍'].leaders], ['童軍團長']);
+  assert.deepEqual({ ...by['小狼'].lastMeeting }, { date: '2026-11-14', name: '團集會', present: 1 });
+  assert.equal(by['稚齡'].lastMeeting, null);
+  assert.equal(by['童軍'].nextMeeting.name, '全團大露營', '全團集會每個分團都算');
+  assert.equal(d.totals.active, 3);
+  assert.equal(d.events.length, 1);
+  assert.equal(d.events[0].title, '冬季露營');
+  assert.equal(d.events[0].regs, 0);
+  assert.ok(d.meetings.some((m) => m.name === '全團大露營' && m.target === '全團'));
+  const json = JSON.stringify(d);
+  assert.doesNotMatch(json, /測試小狼甲|accountId|ACC/, '只有數字與團長稱呼，沒有團員姓名與帳號ID');
+});

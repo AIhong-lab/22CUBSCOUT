@@ -784,6 +784,7 @@ function seed(env) {
   await page.getByText('圖片已更新').waitFor();
   await page.locator('#uimgDel').waitFor();
   assert.equal(env.rows('章圖').length, 1);
+  await page.locator('.uic.has img').first().waitFor({ timeout: 5000 }); // 章圖在下一格畫面套上（附錄第 88 點）
   assert.ok(await page.locator('.uic.has img').count() >= 1, '上傳後圖示換成圖片');
   await shot('53-unit-image');
 

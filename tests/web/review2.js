@@ -111,6 +111,26 @@ const PAGE = 'https://pages.test/web/';
   assert.equal(await page.locator('#moreBtn').count(), 0, '服務員不該看到空的 ⋯');
   assert.equal(await page.locator('#pr').count(), 1, '列印還在');
 
+  // ⑤ 最高管理員：分團選單最上面有「全團總覽」（附錄第 90 點）
+  env.api({ action: 'register', identity: '家長', childNames: ['測試童軍乙'], childSections: ['童軍'], username: 'newmom01', password: 'newmom01pass', nickname: '新家長', consentVersion: v });
+  await logout();
+  await login(made.username, made.password);
+  await page.locator('#secSel').waitFor();
+  assert.equal(await page.locator('#secSel option').first().getAttribute('value'), '__all');
+  await page.selectOption('#secSel', '__all');
+  await page.locator('#allGrid').waitFor();
+  assert.equal(await page.locator('#title').innerText(), '🐾 22團 全團總覽');
+  assert.equal(await page.locator('#secSel').inputValue(), '__all');
+  assert.equal(await page.locator('[data-allsec]').count(), 5);
+  assert.match(await page.locator('[data-allsec=小狼]').innerText(), /在團[\s\S]*最近一場集會[\s\S]*團集會・出席 1 人/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '全團總覽不可以左右捲動');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: require('node:path').join(process.env.SHOT_DIR, 'allview.png'), fullPage: true });
+  // 點童軍的「待審核」直接到童軍的帳號申請
+  await page.locator('[data-allsec=童軍] [data-jump="童軍|requests"]').click();
+  await page.getByText('測試童軍乙').first().waitFor();
+  assert.match(await page.locator('#title').innerText(), /童軍後台/);
+  assert.equal(await page.locator('#secSel').inputValue(), '童軍');
+
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('review2.js：第二次外部檢查的網頁測試通過');
