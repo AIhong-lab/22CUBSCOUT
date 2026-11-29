@@ -571,13 +571,18 @@ function seed(env) {
   await page.getByText('已儲存 1 項設定').waitFor();
   assert.equal(env.ctx.loadSettings_().values['晉級所需出席次數'], 6);
   await shot('41-settings'); await noHScroll('設定');
-  await page.locator('[data-back]').click();
+  assert.equal(await page.locator('[data-back]').count(), 0, '選單到得了的頁面不放「← 返回」（附錄第 91 點）');
+  await page.locator('nav.tabs button[data-v=home]').click();
   await page.locator('#app section').first().waitFor();
 
   // 切換到家長畫面
   // 沒有孩子的團長：右上角是「公開網站」而不是空的家長畫面（附錄第 88 點）
   assert.equal(await page.locator('#toParent').count(), 0);
-  await page.locator('#toPublic').waitFor();
+  assert.equal(await page.locator('#toPublic').count(), 0, '手機標題列只有切換鈕（附錄第 91 點）');
+  await page.locator('nav.tabs button[data-v=more]').click();
+  await page.locator('.more-list').first().waitFor();
+  assert.match(await page.locator('#app').innerText(), /查看公開網站/);
+  assert.doesNotMatch(await page.locator('#app').innerText(), /家長畫面/, '沒有孩子就沒有家長畫面');
 
   // ═════ LINE 通知的「前往頒章」連結：登入中直接到頒章表單 ═════
   await page.goto('about:blank'); await page.goto(PAGE + '#award=' + encodeURIComponent('C1,狼'));
@@ -587,7 +592,6 @@ function seed(env) {
   await page.locator('#adminQuick').waitFor();
   // 沒有孩子的團長：右上角是「公開網站」而不是空的家長畫面（附錄第 88 點）
   assert.equal(await page.locator('#toParent').count(), 0);
-  await page.locator('#toPublic').waitFor();
 
   // ═════ LINE 關鍵字「點名」的連結 #roll=集會ID：直接打開那一場的點名（附錄第 63 點） ═════
   await page.goto('about:blank'); await page.goto(PAGE + '#roll=M1');
@@ -596,7 +600,6 @@ function seed(env) {
   assert.equal(new URL(page.url()).hash, '', '用過就清掉');
   // 沒有孩子的團長：右上角是「公開網站」而不是空的家長畫面（附錄第 88 點）
   assert.equal(await page.locator('#toParent').count(), 0);
-  await page.locator('#toPublic').waitFor();
 
   // ═════ 電腦寬螢幕：上方導覽列、後台左側選單、四級橫排 ═════
   await page.setViewportSize({ width: 1280, height: 800 });

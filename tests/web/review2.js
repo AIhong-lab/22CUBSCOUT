@@ -115,12 +115,21 @@ const PAGE = 'https://pages.test/web/';
   env.api({ action: 'register', identity: '家長', childNames: ['測試童軍乙'], childSections: ['童軍'], username: 'newmom01', password: 'newmom01pass', nickname: '新家長', consentVersion: v });
   await logout();
   await login(made.username, made.password);
-  await page.locator('#secSel').waitFor();
-  assert.equal(await page.locator('#secSel option').first().getAttribute('value'), '__all');
-  await page.selectOption('#secSel', '__all');
+  // 登入就在全團總覽（附錄第 91 點）；手機標題列只有一顆切換鈕
   await page.locator('#allGrid').waitFor();
-  assert.equal(await page.locator('#title').innerText(), '🐾 22團 全團總覽');
-  assert.equal(await page.locator('#secSel').inputValue(), '__all');
+  assert.equal(await page.locator('#title').innerText(), '🐾 22團');
+  assert.match(await page.locator('#secBtn').innerText(), /全團/);
+  assert.equal(await page.locator('#toPublic').count(), 0, '手機上「公開網站」收在「更多」');
+  const navAll = await page.locator('nav.tabs button').evaluateAll((bs) => bs.map((b) => b.dataset.v));
+  assert.deepEqual(navAll.slice(0, 1), ['allview']);
+  assert.ok(!navAll.includes('roll') && !navAll.includes('cubs'), '全團模式不放分團的點名、名單：' + navAll);
+  await page.locator('nav.tabs button[data-v=more]').click();
+  await page.locator('.more-list').first().waitFor();
+  assert.match(await page.locator('#app').innerText(), /我的帳號與 LINE[\s\S]*查看公開網站[\s\S]*登出/);
+  await page.locator('#secBtn').click();
+  assert.equal(await page.locator('.sheet [data-ctx]').count(), 6, '全團＋五個分團');
+  await page.locator('.sheet [data-ctx="__all"]').click();
+  await page.locator('#allGrid').waitFor();
   assert.equal(await page.locator('[data-allsec]').count(), 5);
   assert.match(await page.locator('[data-allsec=小狼]').innerText(), /在團[\s\S]*最近一場集會[\s\S]*團集會・出席 1 人/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '全團總覽不可以左右捲動');
@@ -128,8 +137,42 @@ const PAGE = 'https://pages.test/web/';
   // 點童軍的「待審核」直接到童軍的帳號申請
   await page.locator('[data-allsec=童軍] [data-jump="童軍|requests"]').click();
   await page.getByText('測試童軍乙').first().waitFor();
-  assert.match(await page.locator('#title').innerText(), /童軍後台/);
-  assert.equal(await page.locator('#secSel').inputValue(), '童軍');
+  assert.match(await page.locator('#secBtn').innerText(), /童軍/);
+  assert.ok(await page.locator('nav.tabs button[data-v=cubs]').count() === 1, '進了分團就是分團的選單');
+
+  // ⑥ 報名表的獨立網址（附錄第 92 點）
+  const evr = call(O, 'eventSave', { title: '冬季露營', desc: '兩天一夜', date: '2026-12-12', endDate: '2026-12-13', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 0, questions: [], targets: ['全團'] });
+  call(O, 'eventSave', { title: '另一個活動', desc: '', date: '2026-12-20', endDate: '2026-12-20', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 0, questions: [], targets: ['全團'] });
+  const evId = env.rows('活動').find((x) => x[1] === '冬季露營')[0];
+  env.ctx.clearAllCaches_();
+  // 後台活動名單頁有網址、可以複製
+  await page.evaluate((id) => goAdmin('events', { regs: id }), evId);
+  await page.locator('#evLinkBox').waitFor();
+  assert.match(await page.locator('#evLinkBox').innerText(), new RegExp('https://pages\\.test/web/#event=' + evId));
+  await page.evaluate(() => { window.__copied = ''; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
+  await page.locator('#evLink').click();
+  await page.waitForFunction(() => window.__copied);
+  assert.match(await page.evaluate(() => window.__copied), /【冬季露營】報名表[\s\S]*#event=/);
+  // 沒登入打開網址：只看到這個活動，按「我要報名」→ 登入 → 直接是這個活動的報名表
+  await logout();
+  await page.goto('about:blank'); await page.goto(PAGE + '#event=' + evId);
+  await page.locator('[data-reg]').waitFor();
+  assert.equal(await page.locator('[data-ev]').count(), 1, '只顯示這一個活動');
+  assert.match(await text(), /冬季露營/);
+  assert.doesNotMatch(await text(), /另一個活動/);
+  await page.locator('[data-reg]').click();
+  await page.fill('input[name=username]', 'smom01'); await page.fill('input[name=password]', 'smom01pass12');
+  await page.click('button[type=submit]');
+  await page.locator('[data-person]').first().waitFor();
+  assert.match(await text(), /冬季露營/);
+  assert.equal(new URL(page.url()).hash, '#event=' + evId, '網址列就是這個活動的報名網址');
+  // 已登入時直接打開網址：直接是報名表
+  await page.goto('about:blank'); await page.goto(PAGE + '#event=' + evId);
+  await page.locator('[data-person]').first().waitFor();
+  // 找不到的活動
+  await page.goto('about:blank'); await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
+  await page.goto(PAGE + '#event=E-NOPE');
+  await page.getByText('找不到這個活動').waitFor();
 
   assert.deepEqual(errors, []);
   await browser.close();

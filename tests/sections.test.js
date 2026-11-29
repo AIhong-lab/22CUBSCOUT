@@ -306,3 +306,31 @@ test('全團總覽頁（附錄第 90 點）：只有最高管理員與總團；�
   const json = JSON.stringify(d);
   assert.doesNotMatch(json, /測試小狼甲|accountId|ACC/, '只有數字與團長稱呼，沒有團員姓名與帳號ID');
 });
+
+test('全團模式（附錄第 91 點）：公告、活動清單只看全團的；分團團長要全團範圍也只會拿到自己分團的', () => {
+  const { loadGas } = require('./gas-mock.js');
+  const env = loadGas();
+  const r = env.ctx.setupCore_();
+  const call = (token, action, data = {}) => env.api({ action, token, ...data });
+  const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '小狼團長' }).token;
+  const made = env.ctx.ensureDefaultAdmin_();
+  const O = env.api({ action: 'login', username: made.username, password: made.password }).token;
+  call(O, 'noticeSave', { title: '全團公告', content: 'x', target: '全團' });
+  call(L, 'noticeSave', { title: '小狼公告', content: 'x', target: '小狼' });
+  const base = { desc: '', date: '2026-12-12', endDate: '2026-12-12', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 0, questions: [] };
+  call(O, 'eventSave', { ...base, title: '全團活動', targets: ['全團'] });
+  const se = call(O, 'eventSave', { ...base, title: '童軍活動', targets: ['童軍'], _sec: '童軍' });
+  assert.equal(se.ok, true, JSON.stringify(se));
+  const titles = (x) => x.notices.map((n) => n.title).sort();
+  assert.deepEqual(titles(call(O, 'noticeList', { scope: 'all' })), ['全團公告']);
+  assert.deepEqual(titles(call(O, 'noticeList')), ['全團公告', '小狼公告']);
+  assert.equal(call(O, 'noticeList', { scope: 'all' }).allScope, true);
+  assert.deepEqual(call(O, 'eventAdminList', { scope: 'all' }).events.map((e) => e.title), ['全團活動']);
+  // 分團團長送 scope:'all' 沒有用
+  assert.equal(call(L, 'noticeList', { scope: 'all' }).allScope, false);
+  assert.deepEqual(titles(call(L, 'noticeList', { scope: 'all' })), ['全團公告', '小狼公告']);
+  // 最高管理員在小狼也能打開童軍活動的名單（從全團總覽點進去）；分團團長不行
+  const id = env.rows('活動').find((x) => x[1] === '童軍活動')[0];
+  assert.equal(call(O, 'eventRegs', { eventId: id }).ok, true);
+  assert.equal(call(L, 'eventRegs', { eventId: id }).code, 'NOT_FOUND');
+});
