@@ -1952,7 +1952,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-30a';
+var APP_VERSION = '2026-11-30b';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -5516,12 +5516,15 @@ function canEditNotice_(who, n) { return n.target === Logic.ALL ? canManageAll_(
 
 registerAdmin_('noticeList', 'postNotice', function (req, who) {
   var meetings = noticeMeetings_(), names = adminNames_(), today = today_();
+  // 全團模式（附錄第 91 點）：最高管理員、總團只看全團公告與全團集會
+  var all = req.scope === 'all' && (who.isOwner || who.isCentral);
+  var inScope = function (t) { return all ? t === Logic.ALL : Logic.targetIncludes(t, curSec_()); };
   return {
-    section: curSec_(), canManageAll: canManageAll_(who),
-    notices: loadNotices_().filter(function (n) { return Logic.targetIncludes(n.target, curSec_()); }).sort(function (a, b) { return b.at - a.at; }).map(function (n) {
+    section: curSec_(), canManageAll: canManageAll_(who), allScope: all,
+    notices: loadNotices_().filter(function (n) { return inScope(n.target); }).sort(function (a, b) { return b.at - a.at; }).map(function (n) {
       var o = noticeView_(n, meetings, names); o.canEdit = canEditNotice_(who, n); return o;
     }),
-    meetings: Object.keys(meetings).map(function (k) { return meetings[k]; }).filter(function (m) { return m.date >= today && Logic.targetIncludes(m.target, curSec_()); })
+    meetings: Object.keys(meetings).map(function (k) { return meetings[k]; }).filter(function (m) { return m.date >= today && inScope(m.target); })
       .sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 30).map(function (m) { return { meetingId: m.meetingId, date: m.date, name: m.name }; })
   };
 });
@@ -6024,7 +6027,7 @@ function canManageEvent_(who, ev) {
 }
 function findManagedEvent_(who, eventId) {
   var ev = loadEvents_().filter(function (e) { return e.id === Logic.clean(eventId); })[0];
-  if (!ev || !Logic.targetsInclude(ev.targets, curSec_())) throw new ApiError(ERR.NOT_FOUND, '找不到這個活動。');
+  if (!ev || (!Logic.targetsInclude(ev.targets, curSec_()) && !canManageAll_(who))) throw new ApiError(ERR.NOT_FOUND, '找不到這個活動。');
   if (!canManageEvent_(who, ev)) throw new ApiError(ERR.FORBIDDEN, '全團活動由管理員或總團管理。');
   return ev;
 }
@@ -6043,10 +6046,12 @@ function eventTargets_(who, v) {
 }
 
 registerAdmin_('eventAdminList', 'manageEvents', function (req, who) {
+  // 全團模式（附錄第 91 點）：最高管理員、總團只看全團活動
+  var allScope = req.scope === 'all' && (who.isOwner || who.isCentral);
   var now = nowStamp_(), regs = loadRegs_().filter(function (r) { return r.active; }), taken = takenSeats_(regs);
   return {
-    identities: Logic.EVENT_IDENTITIES, section: curSec_(), sections: Logic.SECTIONS, canManageAll: canManageAll_(who),
-    events: loadEvents_().filter(function (e) { return Logic.targetsInclude(e.targets, curSec_()); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (e) {
+    identities: Logic.EVENT_IDENTITIES, section: curSec_(), sections: Logic.SECTIONS, canManageAll: canManageAll_(who), allScope: allScope,
+    events: loadEvents_().filter(function (e) { return allScope ? e.targets.indexOf(Logic.ALL) >= 0 : Logic.targetsInclude(e.targets, curSec_()); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (e) {
       var all = regs.filter(function (r) { return r.eventId === e.id; }), mine = all.filter(function (r) { return !r.wait; });
       var v = eventView_(e, now, taken);
       v.questions = e.questions; v.enabled = e.enabled; v.archived = e.archived; v.canEdit = canManageEvent_(who, e);

@@ -36,6 +36,7 @@ const PAGE = 'https://pages.test/web/';
     const body = env.ctx.doPost({ parameter: {}, postData: { contents: rt.request().postData() } }).t;
     rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
   });
+const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page.locator(`.sheet [data-ctx="${k}"]`).click(); }; // 全團／分團切換（附錄第 91 點）
   const text = () => page.locator('#app').innerText();
   const login = async (u, p) => {
     await page.locator('nav.tabs button[data-v=login]').click();
@@ -89,7 +90,7 @@ const PAGE = 'https://pages.test/web/';
 
   // ═════ admin：三項登記 ═════
   await login(made.username, made.password);
-  await page.locator('#adminQuick').waitFor();
+  await page.locator('#allGrid').waitFor(); // 最高管理員登入先到全團總覽；三項登記屬於全團模式（附錄第 91 點）
   await page.evaluate(() => goAdmin('regis'));
   await page.getByText('2027 年度三項登記').waitFor();
   await page.fill('#ff input[name=scout]', '300'); await page.fill('#ff input[name=staff]', '400'); await page.fill('#ff input[name=troop]', '1000');
@@ -108,7 +109,7 @@ const PAGE = 'https://pages.test/web/';
   assert.match(csvText, /姓名,分團,身分,續團,是否已登記,應繳,已繳/);
   assert.match(csvText, /測試小狼乙,幼童軍,童軍,是,是,300,否/);
   // 升到童軍的孩子：童軍後台看得到之前的紀錄、專科章的稱呼
-  await page.selectOption('#secSel', '童軍');
+  await pickCtx('童軍');
   await page.locator('#title', { hasText: '童軍後台' }).waitFor();
   await page.evaluate((id) => goAdmin('cub', { cubId: id }), kid.cubId);
   await page.getByText('之前分團的紀錄').waitFor();

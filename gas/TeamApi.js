@@ -161,12 +161,15 @@ function canEditNotice_(who, n) { return n.target === Logic.ALL ? canManageAll_(
 
 registerAdmin_('noticeList', 'postNotice', function (req, who) {
   var meetings = noticeMeetings_(), names = adminNames_(), today = today_();
+  // 全團模式（附錄第 91 點）：最高管理員、總團只看全團公告與全團集會
+  var all = req.scope === 'all' && (who.isOwner || who.isCentral);
+  var inScope = function (t) { return all ? t === Logic.ALL : Logic.targetIncludes(t, curSec_()); };
   return {
-    section: curSec_(), canManageAll: canManageAll_(who),
-    notices: loadNotices_().filter(function (n) { return Logic.targetIncludes(n.target, curSec_()); }).sort(function (a, b) { return b.at - a.at; }).map(function (n) {
+    section: curSec_(), canManageAll: canManageAll_(who), allScope: all,
+    notices: loadNotices_().filter(function (n) { return inScope(n.target); }).sort(function (a, b) { return b.at - a.at; }).map(function (n) {
       var o = noticeView_(n, meetings, names); o.canEdit = canEditNotice_(who, n); return o;
     }),
-    meetings: Object.keys(meetings).map(function (k) { return meetings[k]; }).filter(function (m) { return m.date >= today && Logic.targetIncludes(m.target, curSec_()); })
+    meetings: Object.keys(meetings).map(function (k) { return meetings[k]; }).filter(function (m) { return m.date >= today && inScope(m.target); })
       .sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 30).map(function (m) { return { meetingId: m.meetingId, date: m.date, name: m.name }; })
   };
 });

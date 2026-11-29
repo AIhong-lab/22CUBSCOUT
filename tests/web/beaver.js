@@ -88,7 +88,7 @@ const PAGE = 'https://pages.test/web/';
   // ═════ 稚齡團長：首頁期限提醒、團員頁期限、簽核、總覽、項目管理 ═════
   await login('beaverlead', 'beaverpass1');
   await page.locator('#adminQuick').waitFor();
-  assert.match(await page.locator('#title').innerText(), /稚齡童軍後台/);
+  assert.match(await page.locator('#secBtn').innerText(), /稚齡童軍/); // 手機標題列只放切換鈕（附錄第 91 點）
   assert.match(await text(), /地球級 完成期限 2026\/11\/20（已完成 2／6）/);
   assert.match(await text(), /快到期/);
   await page.locator('[data-cub]').first().click();
@@ -118,7 +118,7 @@ const PAGE = 'https://pages.test/web/';
   await page.goto(PAGE + '#award=' + encodeURIComponent(kid.cubId + ',種植,稚齡'));
   await page.fill('input[name=username]', made.username); await page.fill('input[name=password]', made.password);
   await page.click('button[type=submit]');
-  await page.locator('#title', { hasText: '稚齡童軍後台' }).waitFor();
+  await page.locator('#secBtn', { hasText: '稚齡童軍' }).waitFor();
   await page.getByText('🏅 頒章').first().waitFor();
   assert.match(await text(), /測試稚齡甲/);
 

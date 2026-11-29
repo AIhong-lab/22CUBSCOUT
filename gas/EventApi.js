@@ -219,7 +219,7 @@ function canManageEvent_(who, ev) {
 }
 function findManagedEvent_(who, eventId) {
   var ev = loadEvents_().filter(function (e) { return e.id === Logic.clean(eventId); })[0];
-  if (!ev || !Logic.targetsInclude(ev.targets, curSec_())) throw new ApiError(ERR.NOT_FOUND, '找不到這個活動。');
+  if (!ev || (!Logic.targetsInclude(ev.targets, curSec_()) && !canManageAll_(who))) throw new ApiError(ERR.NOT_FOUND, '找不到這個活動。');
   if (!canManageEvent_(who, ev)) throw new ApiError(ERR.FORBIDDEN, '全團活動由管理員或總團管理。');
   return ev;
 }
@@ -238,10 +238,12 @@ function eventTargets_(who, v) {
 }
 
 registerAdmin_('eventAdminList', 'manageEvents', function (req, who) {
+  // 全團模式（附錄第 91 點）：最高管理員、總團只看全團活動
+  var allScope = req.scope === 'all' && (who.isOwner || who.isCentral);
   var now = nowStamp_(), regs = loadRegs_().filter(function (r) { return r.active; }), taken = takenSeats_(regs);
   return {
-    identities: Logic.EVENT_IDENTITIES, section: curSec_(), sections: Logic.SECTIONS, canManageAll: canManageAll_(who),
-    events: loadEvents_().filter(function (e) { return Logic.targetsInclude(e.targets, curSec_()); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (e) {
+    identities: Logic.EVENT_IDENTITIES, section: curSec_(), sections: Logic.SECTIONS, canManageAll: canManageAll_(who), allScope: allScope,
+    events: loadEvents_().filter(function (e) { return allScope ? e.targets.indexOf(Logic.ALL) >= 0 : Logic.targetsInclude(e.targets, curSec_()); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (e) {
       var all = regs.filter(function (r) { return r.eventId === e.id; }), mine = all.filter(function (r) { return !r.wait; });
       var v = eventView_(e, now, taken);
       v.questions = e.questions; v.enabled = e.enabled; v.archived = e.archived; v.canEdit = canManageEvent_(who, e);

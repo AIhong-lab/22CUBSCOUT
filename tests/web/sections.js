@@ -28,6 +28,7 @@ const PAGE = 'https://pages.test/web/';
     const body = env.ctx.doPost({ parameter: {}, postData: { contents: r.request().postData() } }).t;
     r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
   });
+const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page.locator(`.sheet [data-ctx="${k}"]`).click(); }; // 全團／分團切換（附錄第 91 點）
   const text = () => page.locator('#app').innerText();
   const login = async (u, p) => {
     await page.locator('nav.tabs button[data-v=login]').click();
@@ -60,7 +61,7 @@ const PAGE = 'https://pages.test/web/';
 
   // ═════ admin：產生童軍服務員的邀請碼 ═════
   await login(made.username, made.password);
-  await page.locator('nav.tabs button[data-v=admins]').click(); // 「帳號與權限」入口（附錄第 76 點）
+  await page.locator('nav.tabs button[data-v=accounts]').click(); // 全團模式的「帳號權限」入口（附錄第 76、91 點）
   await page.locator('#gseg button[data-g=staff]').click();
   await page.getByText('🎟️ 產生邀請碼').waitFor();
   assert.match(await text(), /小狼[\s\S]*團長/, '列出小狼的團長');
@@ -81,31 +82,49 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('#adminQuick').waitFor();
   assert.match(await page.locator('#title').innerText(), /22團 童軍後台/);
   assert.equal(await page.locator('nav.tabs button[data-v=sign]').count(), 1, '童軍也有簽核（附錄第 80 點）');
-  assert.equal(await page.locator('#secSel').count(), 0, '只有一個分團時沒有分團切換');
+  assert.ok(await page.locator('#secBtn.static').count() === 1, '只有一個分團時只顯示分團名稱、不能切換');
   await page.locator('#hdrLogout').click();
   await page.getByText('已登出').waitFor();
 
   // ═════ admin：分團切換、全團總覽、在童軍發全團公告 ═════
   await login(made.username, made.password);
-  await page.locator('#allSecs').waitFor();
-  assert.match(await page.locator('#allSecs').innerText(), /稚齡童軍[\s\S]*幼童軍[\s\S]*羅浮童軍/);
-  await page.selectOption('#secSel', '童軍');
-  await page.locator('#title', { hasText: '童軍後台' }).waitFor();
+  // 最高管理員登入先到全團模式的總覽（附錄第 91 點）
+  await page.locator('#allGrid').waitFor();
+  assert.match(await page.locator('#allGrid').innerText(), /稚齡童軍[\s\S]*幼童軍[\s\S]*羅浮童軍/);
+  assert.match(await page.locator('#secBtn').innerText(), /全團/);
+  assert.equal(await page.locator('nav.tabs button[data-v=roll]').count(), 0, '全團模式沒有點名（點名屬於分團）');
+  // 全團模式的公告只發全團
   await page.locator('nav.tabs button[data-v=notices]').click();
-  await page.locator('form#fn select[name=target]').waitFor();
+  await page.locator('form#fn input[name=target][value=全團]').waitFor({ state: 'attached' });
   await page.fill('form#fn input[name=title]', '全團團慶通知');
-  await page.selectOption('form#fn select[name=target]', '全團');
   await page.click('form#fn button[type=submit]');
   await page.getByText('全團團慶通知').waitFor();
   assert.equal(env.rows('公告').find((r) => r[1] === '全團團慶通知')[8], '全團');
+  // 切到童軍：選單換成分團的事，標題列換顏色
+  await pickCtx('童軍');
+  await page.locator('#title', { hasText: '童軍後台' }).waitFor();
+  assert.match(await page.locator('#secBtn').innerText(), /童軍/);
+  assert.equal(await page.locator('nav.tabs button[data-v=roll]').count(), 1);
+  assert.equal(await page.locator('nav.tabs button[data-v=allview]').count(), 0);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ctx').trim()), '#15803d');
+  // 分團首頁最上面可以回全團
+  await page.locator('nav.tabs button[data-v=home]').click();
+  await page.locator('#backAll').click();
+  await page.locator('#allGrid').waitFor();
+  await pickCtx('童軍');
+  await page.locator('#title', { hasText: '童軍後台' }).waitFor();
   await page.locator('nav.tabs button[data-v=cubs]').click();
   await page.getByText('＋ 新增團員').click();
   await page.fill('input[name=name]', '測試童軍甲');
   await page.click('button[type=submit]');
   await page.getByText('測試童軍甲').first().waitFor();
   assert.equal(env.rows('小狼名單').find((r) => r[1] === '測試童軍甲')[11], '童軍');
-  // 權限設定與移交中心（附錄第 76 點）：admin 在「帳號與權限」「團務設定」裡
+  // 分團模式的「管理員」只有這個分團的管理員；權限設定、移交中心在全團模式（附錄第 76、91 點）
   await page.locator('nav.tabs button[data-v=admins]').click();
+  assert.equal(await page.locator('#gseg').count(), 0, '分團模式沒有所有帳號、權限設定');
+  await pickCtx('__all');
+  await page.locator('#allGrid').waitFor();
+  await page.locator('nav.tabs button[data-v=accounts]').click();
   await page.locator('#gseg button[data-g=perms]').click();
   await page.getByText('權限與分頁設定').first().waitFor();
   await page.locator('[data-pf=tab_events] [data-lv]').selectOption('服務員');
