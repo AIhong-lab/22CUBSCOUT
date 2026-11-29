@@ -616,7 +616,29 @@ if (!IN_GAS && window.top !== window.self) {
 }
 let gasHash = '';  // 由 GAS 提供時，網址的 # 與 ?p= 要透過 google.script.url 取得
 let gasBase = '';  // 由 GAS 提供時的網站網址（給「複製給家長的說明」用）
+/**
+ * 後台讀取的短時快取（附錄第 88 點）：切換分頁時，30 秒內看過的清單直接用，不用再等後端。
+ * - 只快取 CACHE_READS 裡的「讀清單」動作；只放在記憶體（重新整理、登出就沒有）。
+ * - 只要送出任何「不是單純讀取」的動作（儲存、簽核、核准……），整個快取立刻清掉，所以自己改的東西一定馬上看得到。
+ * - 新增的動作預設會清快取（安全的那一邊）；確定只是讀取的才加進 PURE_READS。
+ */
+const CACHE_MS = 30000;
+const CACHE_READS = new Set(['adminHome', 'meetingList', 'cubList', 'squadList', 'signoffData', 'overview', 'attendanceOverview', 'noticeList', 'eventAdminList', 'requestList', 'reportList', 'periodList']);
+const PURE_READS = new Set(['attendanceSheet', 'cubAdminDetail', 'cubBindings', 'cubDetail', 'me', 'catalog', 'consentText', 'eventList', 'eventRegs', 'notices', 'siteInfo', 'unitImages', 'ping', 'printData',
+  'permSettingsGet', 'permCheck', 'privacyPreview', 'regisList', 'renewList', 'settingsGet', 'siteContentGet', 'staffList', 'itemsTree', 'itemsExport', 'inviteList', 'handoverSummary', 'adminList', 'accountList',
+  'adminCandidates', 'usernameCheck', 'checkCode', 'cubExport', 'regisExport']);
+const pageCache = new Map();
 async function api(action, data) {
+  const ck = CACHE_READS.has(action) ? [store.get('token') || '', state.section || '', action, JSON.stringify(data || {})].join('|') : '';
+  if (ck) {
+    const hit = pageCache.get(ck);
+    if (hit && Date.now() - hit.at < CACHE_MS) return JSON.parse(hit.json);
+  } else if (!PURE_READS.has(action)) pageCache.clear();
+  const json = await apiRaw(action, data);
+  if (ck) pageCache.set(ck, { at: Date.now(), json: JSON.stringify(json) });
+  return json;
+}
+async function apiRaw(action, data) {
   // _sec：後台目前的分團（後端只當作「想看哪個分團」，權限仍由後端判斷）
   const body = JSON.stringify(Object.assign({ action, token: store.get('token') || undefined, _sec: state.section || undefined }, data || {}));
   let json;
@@ -3457,12 +3479,13 @@ const ADMIN_PAGES = {
 
   // ───── 單一團員 ─────
   async cub(params) {
-    const [d, list] = await Promise.all([api('cubAdminDetail', { cubId: params.cubId }), api('cubList')]);
+    const L = isLeader();
+    // 三支請求同時送（名單有快取）；綁定資料只有團長拿得到，拿不到就當作沒有
+    const [d, list, b] = await Promise.all([api('cubAdminDetail', { cubId: params.cubId }), api('cubList'), L ? api('cubBindings', { cubId: params.cubId }).catch(() => null) : null]);
     const info = list.cubs.find((c) => c.cubId === params.cubId) || {};
-    const c = d.cub, L = isLeader();
+    const c = d.cub;
     let bindHtml = '';
-    if (L && (c.status === '在團' || c.status === '體驗')) {
-      const b = await api('cubBindings', { cubId: c.cubId });
+    if (L && b && (c.status === '在團' || c.status === '體驗')) {
       bindHtml = `<section class="card"><h2>🔑 綁定碼</h2>
         <div class="codebox">${esc(info.code || '（無）')}</div><p class="muted small center">還可以使用 ${esc(info.codeUsesLeft)} 次</p>
         <button class="btn alt" id="copyCode">📋 複製給家長的說明文字</button>
@@ -3491,7 +3514,7 @@ const ADMIN_PAGES = {
     const P = d.hasProgress !== false;
     const tabs = (P ? [['prog', '進程']].concat(hasBadges(c.section) ? [['badges', BL(c.section)]] : []) : []).concat(L ? [['bind', '家長帳號']] : []);
     // 剛新增的團員先看綁定碼；其餘預設看進程
-    const tab = tabs.some((x) => x[0] === params.tab) ? params.tab : (P && !(c.status === '體驗' && L) ? 'prog' : 'bind');
+    let tab = tabs.some((x) => x[0] === params.tab) ? params.tab : (P && !(c.status === '體驗' && L) ? 'prog' : 'bind');
     const att = d.attendance;
     $app.innerHTML = `${backBtn('團員名單')}
       <section class="card hero"><div class="top"><div class="avatar">${P ? (c.currentLevel ? lvIcon(c.currentLevel) : '🌱') : SEC_INFO[c.section || '小狼'].icon}</div>
@@ -3514,12 +3537,17 @@ const ADMIN_PAGES = {
       ${historyHtml(d.history)}
       ${(d.roles || []).length ? `<section class="card"><details><summary class="fold">🎗️ 職務紀錄（${d.roles.length}）</summary>${d.roles.map((x) => `<div class="list-row"><span class="grow"><span class="t">${esc(x.role)}</span> <span class="s">${esc(x.squad)}</span></span><span class="s">${fmtDate(x.start)} ～ ${x.end ? fmtDate(x.end) : '現在'}</span></div>`).join('')}</details></section>` : ''}
       ${!P ? `<section class="card"><p class="muted" style="margin:0">${esc(secFull(c.section))}的進程與章準備中。</p></section>` : ''}
-      ${tab === 'bind' ? (bindHtml || '<section class="card"><p class="muted">只有團長可以管理綁定碼與家長帳號。</p></section>') : ''}
-      ${tab === 'prog' ? (c.status === '體驗' ? '<section class="card"><p class="muted">體驗者入團後才開始進程。</p></section>' : `<section class="card"><h2>🗺️ 進程</h2>${prog.map(unitRow).join('')}</section>`) : ''}
-      ${tab === 'badges' ? `<section class="card"><h2>🎖️ ${esc(BL(c.section))}</h2>${badges.map(unitRow).join('')}</section>` : ''}`;
+      <div data-tabp="bind" ${tab === 'bind' ? '' : 'hidden'}>${bindHtml || '<section class="card"><p class="muted">只有團長可以管理綁定碼與家長帳號。</p></section>'}</div>
+      ${P ? `<div data-tabp="prog" ${tab === 'prog' ? '' : 'hidden'}>${c.status === '體驗' ? '<section class="card"><p class="muted">體驗者入團後才開始進程。</p></section>' : `<section class="card"><h2>🗺️ 進程</h2>${prog.map(unitRow).join('')}</section>`}</div>` : ''}
+      ${P && hasBadges(c.section) ? `<div data-tabp="badges" ${tab === 'badges' ? '' : 'hidden'}><section class="card"><h2>🎖️ ${esc(BL(c.section))}</h2>${badges.map(unitRow).join('')}</section></div>` : ''}`;
     wireBack();
     const reload = () => goAdmin('cub', { cubId: c.cubId, tab });
-    $$('#cseg button').forEach((b2) => { b2.onclick = () => goAdmin('cub', { cubId: c.cubId, tab: b2.dataset.seg }); });
+    // 切頁籤只是換顯示哪一塊，不重新載入（附錄第 88 點）
+    $$('#cseg button').forEach((b2) => { b2.onclick = () => {
+      tab = b2.dataset.seg; params.tab = tab;
+      $$('#cseg button').forEach((x) => x.classList.toggle('on', x === b2));
+      $$('[data-tabp]').forEach((x) => { x.hidden = x.dataset.tabp !== tab; });
+    }; });
     $('#moreBtn').onclick = (ev) => { ev.stopPropagation(); $('#morePop').hidden = !$('#morePop').hidden; };
     if (!window.__closePopOn) { window.__closePopOn = true; document.addEventListener('click', () => { const pp = $('#morePop'); if (pp) pp.hidden = true; }); } // 只掛一次，不會越掛越多
     const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = (ev) => fn(ev.currentTarget); };
@@ -4319,7 +4347,8 @@ const ADMIN_PAGES = {
   },
 };
 
-new MutationObserver(applyUnitImages).observe($app, { childList: true, subtree: true });
+let uicRaf = 0; // 同一個畫面的多次變動合併成一次處理（點名、勾選時不用每動一下就掃整頁）
+new MutationObserver(() => { if (uicRaf || !unitImgs) return; uicRaf = requestAnimationFrame(() => { uicRaf = 0; applyUnitImages(); }); }).observe($app, { childList: true, subtree: true });
 const BOOT = (typeof window.__BOOT === 'object' && window.__BOOT) || null;
 if (BOOT) {
   // 由 GAS 提供時，首頁要用的公開資料已經放在網頁裡（SPEC 附錄第 57 點）

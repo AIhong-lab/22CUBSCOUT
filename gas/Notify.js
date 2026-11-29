@@ -13,8 +13,14 @@ var NOTIFY_AFTER = {
   attendanceSave: false, cubLeave: false, cubJoin: false, itemSave: true, itemToggle: true, settingsSave: true
 };
 
-function notifySafely_(summary) {
-  try { syncNotifications_({ summary: !!summary }); }
+/**
+ * @param summary 是否用「摘要」文字
+ * @param cubIds 只重算這幾位團員（附錄第 88 點：簽核、點名、頒章只影響這次異動的人，不用每次掃全團；
+ *               沒給＝全團。時間到了才達標的（晉級間隔）由每日排程處理）
+ */
+function notifySafely_(summary, cubIds) {
+  if (cubIds && !cubIds.length) return;
+  try { syncNotifications_({ summary: !!summary, cubIds: cubIds || null }); }
   catch (e) { try { console.error('通知失敗：' + (e && e.message ? e.message : e)); } catch (e2) { /* 忽略 */ } }
 }
 
@@ -60,6 +66,17 @@ function linkedLeaderLineIds_() {
   return ids;
 }
 /** 有進程模組的分團的在團團員（達標掃描用） */
+/** 從後台請求找出這次異動到的團員ID（cubId、cubIds、entries[].cubId、marks 的鍵）；找不到回 null（＝全團重算） */
+function touchedCubIds_(req) {
+  var seen = {}, ids = [];
+  var add = function (v) { v = Logic.clean(v); if (v && !seen[v]) { seen[v] = true; ids.push(v); } };
+  if (!req) return null;
+  add(req.cubId);
+  if (Array.isArray(req.cubIds)) req.cubIds.forEach(add);
+  if (Array.isArray(req.entries)) req.entries.forEach(function (e) { add(e && e.cubId); });
+  if (req.marks && typeof req.marks === 'object') Object.keys(req.marks).forEach(add);
+  return ids.length ? ids : null;
+}
 function progressCubs_() { return loadCubs_().filter(function (c) { return Logic.PROGRESS_SECTIONS.indexOf(c.section) >= 0; }); }
 
 /**
@@ -71,10 +88,13 @@ function syncNotifications_(opts) {
   opts = opts || {};
   return withLock_(function () {
     var ctx = progressCtx_();
-    var pending = scanCubs_(ctx, progressCubs_()).pending;
+    var only = null;
+    if (opts.cubIds) { only = {}; opts.cubIds.forEach(function (id) { only[id] = true; }); }
+    var pending = scanCubs_(ctx, progressCubs_().filter(function (c) { return !only || only[c.cubId]; })).pending;
     var byKey = {};
     pending.forEach(function (p) { byKey[p.cubId + '|' + p.unit] = p; });
-    var rows = readRows_(SHEET.NOTIFY).filter(function (r) { return Logic.clean(r[0]); });
+    // 只重算幾位團員時，通知紀錄也只看這幾位的（其他人的紀錄不動）
+    var rows = readRows_(SHEET.NOTIFY).filter(function (r) { return Logic.clean(r[0]) && (!only || only[Logic.clean(r[0])]); });
     var key = function (r) { return Logic.clean(r[0]) + '|' + Logic.clean(r[1]); };
     var notified = rows.filter(function (r) { return Logic.clean(r[2]) === '達標'; });
     var diff = Logic.diffNotifications(Object.keys(byKey), notified.map(key));

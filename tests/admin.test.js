@@ -1401,3 +1401,29 @@ test('後端版本檢查（SPEC 附錄第 72 點）：網頁與後端版本號�
   assert.equal(call(L, 'me').serverVersion, gas[1]);
   assert.equal(env.api({ action: 'ping' }).version, gas[1]);
 });
+
+test('LINE 通知：簽核只重算這次異動的團員，其他人留給每日排程（附錄第 88 點）', () => {
+  const { env, call, L, A, cubId } = world();
+  env.props.LINE_MESSAGING_TOKEN = 'test-token';
+  linkLine(env, call, L, 'Uleader');
+  const c2 = call(L, 'cubSave', { name: '測試小狼乙', squad: '一小隊', joinDate: '2025-03-01' }).cubId;
+  const guide = itemsOf(env, '嚮導');
+  // 乙的完成紀錄不是經由這次操作寫入（模擬別的原因造成的達標）
+  const sh = env.sheet('完成紀錄');
+  guide.forEach((id) => sh.data.push([c2, id, '2026-10-01', 'x', '', '', '']));
+  env.ctx.clearAllCaches_();
+  call(A, 'signoff', { cubIds: [cubId], itemIds: guide, date: '2026-10-01' });
+  assert.equal(pushes(env).length, 1);
+  const j = JSON.stringify(pushes(env)[0].body.messages[0]);
+  assert.match(j, /測試小狼甲/);
+  assert.doesNotMatch(j, /測試小狼乙/, '這次沒動到乙，不重算乙');
+  assert.deepEqual(env.rows('通知紀錄').map((r) => r[0]), [cubId]);
+  // 每日排程補上乙；甲的紀錄不受影響、不重複通知
+  env.ctx.runDaily_();
+  assert.equal(pushes(env).length, 2);
+  assert.match(JSON.stringify(pushes(env)[1].body.messages[0]), /測試小狼乙/);
+  assert.deepEqual(env.rows('通知紀錄').map((r) => r[0]).sort(), [cubId, c2].sort());
+  // 動到乙（撤銷）只清乙的紀錄
+  call(L, 'signoffRevoke', { entries: [{ cubId: c2, itemId: guide[0] }] });
+  assert.deepEqual(env.rows('通知紀錄').map((r) => r[0]), [cubId]);
+});
