@@ -151,6 +151,9 @@
   .hero .name { font-size: 26px; font-weight: 900; line-height: 1.2; }
   .hero .sub { opacity: .92; font-size: 18px; }
   .levelchip { display: inline-block; margin-top: 6px; background: var(--yellow); color: var(--text); font-weight: 900; border-radius: 999px; padding: 2px 12px; font-size: 17px; }
+  /* 全團總覽：寬螢幕兩欄、白底卡片裡的數字格 */
+  @media (min-width: 1000px) { #allGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; } }
+  .stats3 .statbox { background: var(--blue-soft, #eef3fc); border-radius: 14px; padding: 10px 6px; text-align: center; }
   .stats3 { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 16px; position: relative; z-index: 1; }
   .stats3 div { background: rgba(255,255,255,.14); border-radius: 16px; padding: 8px 4px; text-align: center; font-size: 16px; }
   .stats3 b { display: block; font-size: 24px; line-height: 1.3; }
@@ -447,7 +450,7 @@
 // ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-11-29f';
+const APP_VERSION = '2026-11-30a';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -645,7 +648,7 @@ let gasBase = '';  // 由 GAS 提供時的網站網址（給「複製給家長�
  * - 新增的動作預設會清快取（安全的那一邊）；確定只是讀取的才加進 PURE_READS。
  */
 const CACHE_MS = 30000;
-const CACHE_READS = new Set(['adminHome', 'meetingList', 'cubList', 'squadList', 'signoffData', 'overview', 'attendanceOverview', 'noticeList', 'eventAdminList', 'requestList', 'reportList', 'periodList']);
+const CACHE_READS = new Set(['adminHome', 'meetingList', 'cubList', 'squadList', 'signoffData', 'overview', 'attendanceOverview', 'noticeList', 'eventAdminList', 'requestList', 'reportList', 'periodList', 'allOverview']);
 const PURE_READS = new Set(['attendanceSheet', 'cubAdminDetail', 'cubBindings', 'cubDetail', 'me', 'catalog', 'consentText', 'eventList', 'eventRegs', 'notices', 'siteInfo', 'unitImages', 'ping', 'printData',
   'permSettingsGet', 'permCheck', 'privacyPreview', 'regisList', 'renewList', 'settingsGet', 'siteContentGet', 'staffList', 'itemsTree', 'itemsExport', 'inviteList', 'handoverSummary', 'adminList', 'accountList',
   'adminCandidates', 'usernameCheck', 'checkCode', 'cubExport', 'regisExport']);
@@ -2619,6 +2622,7 @@ function pageOk(k) {
     case 'privacy': return hasTab('tab_privacy', L);
     case 'io': return L; // 匯入匯出：各分團團長（每一項後端各自再檢查權限）
     case 'backup': return hasTab('tab_backup', canShared('備份'));
+    case 'allview': return isTopAdmin();
     case 'mine':
     case 'line':
     case 'pub': return true;
@@ -2687,12 +2691,16 @@ const isWide = () => !!(window.matchMedia && matchMedia('(min-width: 1000px)').m
 function renderAdmin() {
   const sec = state.me.section, secs = state.me.sections || [];
   setProgSec(sec);
-  document.getElementById('title').textContent = `🐾 22團 ${secFull(sec)}後台`;
+  document.getElementById('title').textContent = state.admin.page && state.admin.page.name === 'allview' ? '🐾 22團 全團總覽' : `🐾 22團 ${secFull(sec)}後台`;
   // 兼任多個分團（或 admin、總團）：上方「分團切換」（附錄第 73 點⑬）
-  const sw = secs.length > 1 ? `<select id="secSel" class="chip-btn" aria-label="切換分團">${secs.map((x) => `<option value="${esc(x.section)}" ${x.section === sec ? 'selected' : ''}>${esc(SEC_INFO[x.section].icon + ' ' + secFull(x.section))}</option>`).join('')}</select> ` : '';
+  const onAll = !!state.admin.page && state.admin.page.name === 'allview';
+  const sw = secs.length > 1 ? `<select id="secSel" class="chip-btn" aria-label="切換分團">${isTopAdmin() ? `<option value="__all" ${onAll ? 'selected' : ''}>🏕️ 全團總覽</option>` : ''}${secs.map((x) => `<option value="${esc(x.section)}" ${x.section === sec && !onAll ? 'selected' : ''}>${esc(SEC_INFO[x.section].icon + ' ' + secFull(x.section))}</option>`).join('')}</select> ` : '';
   const hasKids = (state.me.cubs || []).length > 0 || (state.me.requests || []).some((x) => x.status === '待審核'); // 沒有孩子的管理員不用「家長畫面」（附錄第 88 點）
   setHeader(`${sw}${hasKids ? '<button class="chip-btn" id="toParent">家長畫面</button>' : '<button class="chip-btn" id="toPublic">公開網站</button>'}${isWide() ? ' <button class="chip-btn" id="hdrLogout">登出</button>' : ''}`);
-  if ($('#secSel')) $('#secSel').onchange = (e) => { const pg = state.admin.page ? state.admin.page.name : state.admin.tab; switchSection(e.target.value, SEC_KEEP_PAGES.includes(pg) ? pg : ''); };
+  if ($('#secSel')) $('#secSel').onchange = (e) => {
+    if (e.target.value === '__all') return goAdmin('allview');
+    if (onAll && e.target.value === state.section) { if (canLeave()) { state.admin = { tab: 'home', page: null }; renderAdmin(); } return; }
+    const pg = state.admin.page ? state.admin.page.name : state.admin.tab; switchSection(e.target.value, SEC_KEEP_PAGES.includes(pg) ? pg : ''); };
   if ($('#hdrLogout')) $('#hdrLogout').onclick = () => { if (canLeave()) logout(); };
   if ($('#toParent')) $('#toParent').onclick = () => { if (canLeave()) { leaveGuard = null; state.mode = 'parent'; route(); } };
   if ($('#toPublic')) $('#toPublic').onclick = () => goAdmin('pub');
@@ -2770,7 +2778,7 @@ const ADMIN_PAGES = {
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>分團</th><th>在團</th><th>體驗</th><th>服務員</th><th>待審核</th></tr></thead><tbody>
       ${h.allSections.sections.map((x) => `<tr class="tap" data-sw="${esc(x.section)}"><td>${SEC_INFO[x.section].icon} ${esc(secFull(x.section))}${x.section === sec ? ' ◀' : ''}</td><td>${x.active}</td><td>${x.trial}</td><td>${x.staff}</td><td>${x.requests ? `<button type="button" class="btn alt small" data-swreq="${esc(x.section)}" style="margin-top:0">${x.requests} 筆 ›</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
       ${h.allSections.unassigned ? `<p class="small" style="margin-bottom:0">📝 還沒指定分團的申請 ${h.allSections.unassigned} 筆（在任一分團的「帳號申請」都看得到）</p>` : ''}
-      <p class="muted small" style="margin-bottom:0">點一列切換到該分團；點「待審核」的數字直接去審核。</p></section>` : '';
+      <p class="muted small">點一列切換到該分團；點「待審核」的數字直接去審核。</p><button class="btn alt small" id="toAllView" style="margin-top:0">🏕️ 看完整的全團總覽 ›</button></section>` : '';
     // [簡化後台] 登入後台直接顯示今日儀表板，不再於上方塞入整頁公開介紹（可由選單「查看公開網站」前往）
     $app.innerHTML = `
       ${allCard}
@@ -2801,6 +2809,7 @@ const ADMIN_PAGES = {
     on('#goRoll', () => tabTo('roll')); on('#goSign', () => tabTo('sign'));
     on('#qCubs', () => tabTo('cubs')); on('#qOver', () => goAdmin(P ? 'overview' : 'attOverview')); on('#qNotice', () => goAdmin('notices'));
     $$('[data-sw]').forEach((r) => { r.onclick = () => switchSection(r.dataset.sw); });
+    if ($('#toAllView')) $('#toAllView').onclick = () => goAdmin('allview');
     $$('[data-swreq]').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); b.dataset.swreq === state.section ? goAdmin('requests') : switchSection(b.dataset.swreq, 'requests'); }; });
     on('#goCal', () => goAdmin('calendar'));
     $$('[data-cub]').forEach((r) => { r.onclick = () => goAdmin('cub', { cubId: r.dataset.cub }); });
@@ -3718,6 +3727,36 @@ const ADMIN_PAGES = {
 
   // ───── 更多 ─────
   pub() { renderSectionPage(state.me.section || '小狼'); },
+
+  // ───── 全團總覽（最高管理員、總團；附錄第 90 點）：一頁看完五個分團，點數字跳到該分團處理 ─────
+  async allview() {
+    const d = await api('allOverview');
+    const T = d.totals;
+    const jump = (sec, pg, n, label) => (n ? `<button type="button" class="btn alt small" data-jump="${esc(sec)}|${pg}" style="margin-top:0">${n} ${label} ›</button>` : '<span class="muted">－</span>');
+    const secCard = (x) => `<section class="card" data-allsec="${esc(x.section)}">
+        <h2>${SEC_INFO[x.section].icon} ${esc(secFull(x.section))} <span class="s">${x.leaders.length ? '團長：' + esc(x.leaders.join('、')) : '<span style="color:var(--red)">還沒有團長</span>'}</span></h2>
+        <div class="stats3" style="margin-top:0"><div class="statbox"><b>${x.active}</b>在團</div><div class="statbox"><b>${x.trial}</b>體驗</div><div class="statbox"><b>${x.staff}</b>服務員</div></div>
+        <div class="list-row"><span class="grow">📝 帳號申請待審核</span>${jump(x.section, 'requests', x.requests, '筆')}</div>
+        ${x.hasProgress ? `<div class="list-row"><span class="grow">🏅 達標、等頒章</span>${jump(x.section, 'award', x.pendingAwards, '筆')}</div>
+        <div class="list-row"><span class="grow">🙋 家長回報待確認</span>${jump(x.section, 'reports', x.pendingReports, '筆')}</div>` : ''}
+        <div class="list-row"><span class="grow">📋 最近一場集會<br><span class="s">${x.lastMeeting ? `${fmtDate(x.lastMeeting.date)} ${esc(x.lastMeeting.name)}・出席 ${x.lastMeeting.present} 人` : '還沒有集會'}</span></span></div>
+        <div class="list-row"><span class="grow">📅 下一場集會<br><span class="s">${x.nextMeeting ? `${fmtDate(x.nextMeeting.date)} ${esc(x.nextMeeting.name)}` : '行事曆還沒有之後的集會'}</span></span></div>
+        <button class="btn ghost small" data-jump="${esc(x.section)}|">進入${esc(secFull(x.section))}後台 ›</button></section>`;
+    $app.innerHTML = `<section class="card"><h2>🏕️ 全團總覽 <span class="s">${fmtDate(d.today)}</span></h2>
+        <div class="stats3" style="margin-top:0"><div class="statbox"><b>${T.active}</b>在團</div><div class="statbox"><b>${T.trial}</b>體驗</div><div class="statbox"><b>${T.requests + T.pendingAwards + T.pendingReports}</b>待處理</div></div>
+        <p class="muted small" style="margin-bottom:0">這一頁只有數字，要處理請點數字或「進入後台」，會切到那個分團。${d.unassigned ? `<br>📝 還沒指定分團的申請 ${d.unassigned} 筆（在任一分團的「帳號申請」都看得到）。` : ''}</p></section>
+      <div id="allGrid">${d.sections.map(secCard).join('')}</div>
+      <section class="card"><h2>📅 接下來的集會</h2>${d.meetings.map((m) => `<div class="list-row"><span class="grow"><span class="t">${fmtDate(m.date)}　${esc(m.name)}</span> ${targetPill(m.target)}${m.type === '大活動' ? ' <span class="pill st-進行中">大活動</span>' : ''}</span></div>`).join('') || '<p class="muted" style="margin:0">行事曆還沒有之後的集會。</p>'}</section>
+      <section class="card"><h2>🎪 活動報名</h2>${d.events.map((e) => `<div class="list-row"><span class="grow"><span class="t">${esc(e.title)}</span> <span class="pill ${EV_PILL[e.state]}">${e.state}</span> ${(e.targets || []).map(targetPill).join(' ')}<br>
+        <span class="s">📅 ${fmtDate(e.date)}・報名 ${e.regs} 位${e.capacity ? '／名額 ' + e.capacity : ''}${e.waits ? '・候補 ' + e.waits : ''}・已繳 ${e.paid} 位${e.payReports ? `・<b style="color:var(--red)">家長回報已繳待確認 ${e.payReports} 筆</b>` : ''}</span></span>
+        ${pageOk('events') ? `<button class="btn ghost small" data-evregs="${esc(e.id)}" style="margin-top:0">名單</button>` : ''}</div>`).join('') || '<p class="muted" style="margin:0">目前沒有進行中的活動。</p>'}</section>`;
+    $$('[data-jump]').forEach((b) => { b.onclick = () => {
+      const [sec, pg] = b.dataset.jump.split('|');
+      if (sec === state.section) { if (!canLeave()) return; state.admin = pg && pageOk(pg) ? { tab: pg, page: { name: pg, params: {} } } : { tab: 'home', page: null }; return renderAdmin(); }
+      switchSection(sec, pg || '');
+    }; });
+    $$('[data-evregs]').forEach((b) => { b.onclick = () => goAdmin('events', { regs: b.dataset.evregs }); });
+  },
 
   async more() {
     const items = adminMoreItems();

@@ -89,6 +89,7 @@
 - **第二次外部檢查修正（SPEC 附錄第 87 點，2026-11-29）**：手機 `adminTabs()` 每格的鍵是該組（`groupKeys`）第一個有權限的頁面，`renderAdmin` 在分頁沒權限時改到第一個看得到的；前端 `SEC_BADGE_GROUPS`／`badgeGroupsOf(sec)`（**新增分團進程時和後端 `badgeGroups` 一起加**）；`renderMine` 的 `own`（自己的告知）與 `consent`（加孩子用，一律家長版）；`actor.ownerId` 是陣列，判斷有沒有要看 `.length`。測試 `tests/web/review2.js`。
 - **操作速度與高頻畫面（SPEC 附錄第 88 點，2026-11-29）**：前端 `api()` 有 30 秒讀取快取（`CACHE_READS` 會快取、`PURE_READS` 是不清快取的讀取，**其他動作一律清快取；新增「只讀」的動作要加進 `PURE_READS`，否則每次呼叫都會清掉快取**；實際送出在 `apiRaw`）；`NOTIFY_AFTER` 值為 false 的動作只重算 `touchedCubIds_(req)` 的團員（`syncNotifications_({ cubIds })`），時間到才達標的靠每日排程。點名用 `roll3Html`／`wireRoll3`（`.roll3[data-id] .roll-btn[data-m]`，亮著的有 `.on`）；簽核是 `st.step` 1～2（小隊與項目同頁），`signoffData.todayAttended`、`goAdmin('sign', { attended: true })`。團員頁 `[data-tabp]` 前端切換、`#cubQuick`、`[data-repok]`。`switchSection(sec, keepPage)`／`SEC_KEEP_PAGES`；沒有孩子的管理員是 `#toPublic`（沒有 `#toParent`）。字級沒有改（等團長決定）。
 - **複檢修正（SPEC 附錄第 89 點）**：`NOTIFY_AFTER` 含 `reportReview`；團員頁 `.more-menu` 只有團長有（取 `#moreBtn` 前先判斷存在）；`renderInfo('events')`／`renderEventForm` 也看 `hasTab('parent_events', true)`；`adminSideTabs()` 用 `groupKeys()`。
+- **全團總覽頁（SPEC 附錄第 90 點，2026-11-30）**：API `allOverview`（AdminApi.js，`registerAdmin_` 後再擋非 `isOwner`／`isCentral`；只回數字與名稱）；前端 `ADMIN_PAGES.allview`（`pageOk('allview')`＝`isTopAdmin()`），入口是 `#secSel` 的 `__all` 選項與首頁 `#toAllView`；卡片 `[data-allsec]`、跳轉 `[data-jump="分團|頁面"]`。
 
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
