@@ -94,13 +94,13 @@ registerAdmin_('cubRoleSave', 'manageRoles', function (req, who) {
   var date = Logic.clean(req.date) ? requireDate_(Logic.clean(req.date), '開始日') : today_();
   return withLock_(function () {
     var cub = findCub_(req.cubId);
-    if (cub.status !== '在團') throw new ApiError(ERR.BAD_INPUT, '只有在團的小狼可以擔任職務。');
+    if (cub.status !== '在團') throw new ApiError(ERR.BAD_INPUT, '只有在團的團員可以擔任職務。');
     var row = cubRow_(cub);
     var cur = Logic.clean(row[10]);
     if (cur === role) return { changed: 0 };
     var ups = [];
     if (role) {
-      if (!cub.squad) throw new ApiError(ERR.BAD_INPUT, '請先幫這位小狼設定小隊。');
+      if (!cub.squad) throw new ApiError(ERR.BAD_INPUT, '請先幫這位團員設定小隊。');
       var can = canLeadSquad_(cub);
       if (!can.ok) throw new ApiError(ERR.BAD_INPUT, '不能擔任' + role + '：' + can.reason + '。');
       var holder = secCubs_().filter(function (c) { return c.cubId !== cub.cubId && c.status === '在團' && c.squad === cub.squad && c.role === role; })[0];
@@ -252,7 +252,7 @@ function apiParentLeave_(req, who) {
   return withLock_(function () {
     var cubId = Logic.clean(req.cubId);
     var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
-    if (!binding) throw new ApiError(ERR.NOT_FOUND, '找不到這位小狼的資料。');
+    if (!binding) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
     var cubObj = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
     var isSelf = isMinorSelf_(binding, cubObj ? cubObj.section : '');
     if (!resolveWhoPerms_(who, !isSelf, isSelf, cubObj ? cubObj.section : '').tabs.parent_leave) {
@@ -275,6 +275,54 @@ function apiParentLeave_(req, who) {
   });
 }
 AUTHED_ACTIONS.parentLeave = apiParentLeave_;
+
+// ───────────── 小隊長點名（附錄第 86 點）：正副小隊長用自己的「本人帳號」，只能點今天、只能點自己的小隊 ─────────────
+
+function canSquadRoll_(binding, cub) {
+  return !!binding && binding.relation === Logic.RELATION.SELF && cub.status === '在團' && Logic.CUB_ROLES.indexOf(cub.role) >= 0 && !!cub.squad &&
+    loadSettings_().values['開放小隊長點名'] !== false;
+}
+
+/** { cubId }＝取得今天的點名單；{ cubId, marks:{ 團員ID: 狀態 } }＝儲存 */
+function apiSquadRoll_(req, who) {
+  var run = function () {
+    var cubId = Logic.clean(req.cubId);
+    var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
+    var cub = binding && loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
+    if (!cub || !canSquadRoll_(binding, cub)) throw new ApiError(ERR.FORBIDDEN, '只有正副小隊長本人可以幫小隊點名。');
+    var today = today_();
+    var m = loadMeetings_().filter(function (x) { return x.enabled && x.date === today && Logic.targetIncludes(x.target, cub.section); })
+      .sort(function (a, b) { return (a.target === cub.section ? 0 : 1) - (b.target === cub.section ? 0 : 1); })[0];
+    if (!m) throw new ApiError(ERR.NOT_FOUND, '今天沒有集會，不用點名。');
+    var members = cubsOnDate_(m.date, m.type, cub.section).filter(function (c) { return c.squad === cub.squad; });
+    var existing = {};
+    loadAttendance_().forEach(function (a) { if (a.meetingId === m.meetingId) existing[a.cubId] = a; });
+    if (req.marks === undefined || req.marks === null) {
+      return { meeting: { meetingId: m.meetingId, date: m.date, name: m.name }, squad: cub.squad,
+        members: members.map(function (c) { return { cubId: c.cubId, name: c.name, status: (existing[c.cubId] || {}).status || '' }; }) };
+    }
+    var marks = req.marks || {}, valid = {};
+    members.forEach(function (c) { valid[c.cubId] = true; });
+    var add = [], upd = [], del = [], now = new Date(), changed = 0;
+    Object.keys(marks).slice(0, 100).forEach(function (id) {
+      if (!valid[id]) return;
+      var want = marks[id], cur = existing[id];
+      if (want !== '' && Logic.ATTEND_MARKS.indexOf(want) < 0) throw new ApiError(ERR.BAD_INPUT, '點名狀態只能是出席、遲到、請假或空白。');
+      if (cur && cur.status === want) return;
+      changed++;
+      if (!want) { if (cur) del.push(cur._row); return; }
+      if (cur) upd.push({ row: cur._row, values: [m.meetingId, id, want, who.account.accountId, now] });
+      else add.push([m.meetingId, id, want, who.account.accountId, now]);
+    });
+    updateRows_(SHEET.ATTENDANCE, upd);
+    appendRows_(SHEET.ATTENDANCE, add);
+    deleteRows_(SHEET.ATTENDANCE, del);
+    if (changed) logOp_(who.account.accountId, '小隊長點名', m.meetingId, '', cub.squad + ' ' + m.date + ' 變更 ' + changed + ' 人');
+    return { changed: changed };
+  };
+  return req.marks === undefined || req.marks === null ? run() : withLock_(run);
+}
+AUTHED_ACTIONS.squadRoll = apiSquadRoll_;
 
 /**
  * 家長為「童軍／行義／羅浮」孩子建立「本人帳號」（有手機時使用）：

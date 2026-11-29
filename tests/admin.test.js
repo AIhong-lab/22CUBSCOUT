@@ -670,7 +670,7 @@ test('體驗者：團長新增 → 只算一般團集會 → 滿 4 次提醒 →
   assert.equal(call(L, 'cubJoin', { cubId: cub[0], joinDate: '2026-10-12' }).joinDate, '2026-10-12');
   const joined = env.rows('小狼名單').find((r) => r[0] === cub[0]);
   assert.deepEqual([joined[3], joined[7]], ['2026-10-12', '在團']);
-  assert.equal(call(L, 'cubJoin', { cubId: cub[0] }).message, '這位小狼不是體驗者。');
+  assert.equal(call(L, 'cubJoin', { cubId: cub[0] }).message, '這位團員不是體驗者。');
   // 剛入團：體驗期間的出席不算，入團後要再出席 4 次
   call(L, 'signoff', { cubIds: [cub[0]], itemIds: itemsOf(env, '剛入團'), date: '2026-10-18' });
   call(A, 'attendanceSave', { meetingId: ms[6].meetingId, marks: { [cub[0]]: '出席' } });

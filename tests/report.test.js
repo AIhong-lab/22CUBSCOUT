@@ -25,7 +25,7 @@ function world() {
   return { env, call, L, O, A, a, b, items };
 }
 
-test('家長回報進程：待確認不算完成；服務員確認後才算；可以取消、退回', () => {
+test('家長回報進程：待確認不算完成；服務員確認後才算；家長可以取消', () => {
   const { env, call, L, O, A, a, b, items } = world();
   const ids = items('剛入團');
   const view = () => call(a.P, 'cubDetail', { cubId: a.id });
@@ -64,10 +64,10 @@ test('家長回報進程：待確認不算完成；服務員確認後才算；�
   assert.equal(u.done, 1);
   assert.equal(u.items.find((i) => i.done).signer, '小狼服務員');
   assert.equal(call(A, 'reportReview', { entries: [{ cubId: a.id, itemId: ids[0] }] }).code, 'NOT_FOUND', '已經處理過');
-  // 退回 → 那一筆待確認不見，家長可以再回報
+  // 不退回（附錄第 86 點）：家長自己取消
   call(a.P, 'itemReport', { cubId: a.id, itemIds: [ids[2]] });
-  assert.equal(call(L, 'reportReview', { entries: [{ cubId: a.id, itemId: ids[2] }], ok: false }).changed, 1);
-  assert.equal(env.rows('完成紀錄').some((x) => x[1] === ids[2]), false);
+  assert.equal(call(L, 'reportReview', { entries: [{ cubId: a.id, itemId: ids[2] }], ok: false }).code, 'BAD_INPUT');
+  assert.equal(call(a.P, 'itemReportCancel', { cubId: a.id, itemId: ids[2] }).removed, 1);
   assert.equal(unit().items.some((i) => i.pending), false);
   // 回報後服務員直接簽核：待確認那筆不再出現在清單
   call(a.P, 'itemReport', { cubId: a.id, itemIds: [ids[3]] });

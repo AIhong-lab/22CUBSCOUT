@@ -296,7 +296,7 @@ registerAdmin_('cubJoin', 'manageCubs', function (req, who) {
   var d = requireDate_(Logic.clean(req.joinDate) || today_(), '入團日');
   return withLock_(function () {
     var cub = findCub_(req.cubId);
-    if (cub.status !== Logic.TRIAL) throw new ApiError(ERR.BAD_INPUT, '這位小狼不是體驗者。');
+    if (cub.status !== Logic.TRIAL) throw new ApiError(ERR.BAD_INPUT, '這位團員不是體驗者。');
     if (cub.trialStart && d < cub.trialStart) throw new ApiError(ERR.BAD_INPUT, '入團日不可早於體驗開始日（' + cub.trialStart + '）。');
     var ctx = progressCtx_();
     var t = Logic.trialProgress(ctx.attByCub[cub.cubId] || [], sectionSettingOf_('體驗所需出席次數'));
@@ -365,7 +365,7 @@ registerAdmin_('cubLeave', 'manageCubs', function (req, who) {
   var d = requireDate_(Logic.clean(req.leftDate), '離團日');
   return withLock_(function () {
     var cub = findCub_(req.cubId);
-    if (cub.status !== '在團' && cub.status !== Logic.TRIAL) throw new ApiError(ERR.BAD_INPUT, '這位小狼目前不是在團狀態。');
+    if (cub.status !== '在團' && cub.status !== Logic.TRIAL) throw new ApiError(ERR.BAD_INPUT, '這位團員目前不是在團狀態。');
     // reason='升團'：升上童軍團（畢業），和中途離團分開統計
     var status = Logic.clean(req.reason) === Logic.GRADUATED && cub.status === '在團' ? Logic.GRADUATED : '離團';
     var reason = Logic.clean(req.leaveReason);
@@ -383,7 +383,7 @@ registerAdmin_('cubLeave', 'manageCubs', function (req, who) {
 registerAdmin_('cubNewCode', 'manageBindCodes', function (req, who) {
   return withLock_(function () {
     var cub = findCub_(req.cubId);
-    if (cub.status !== '在團' && cub.status !== Logic.TRIAL) throw new ApiError(ERR.BAD_INPUT, '只有在團的小狼可以產生綁定碼。');
+    if (cub.status !== '在團' && cub.status !== Logic.TRIAL) throw new ApiError(ERR.BAD_INPUT, '只有在團的團員可以產生綁定碼。');
     var settings = loadSettings_().values;
     var code = Logic.generateCode(settings['綁定碼長度'], randInt_, allCodes_());
     var row = cubRow_(cub);
@@ -450,14 +450,14 @@ registerAdmin_('signoff', 'signoff', function (req, who) {
   if (date > today_()) throw new ApiError(ERR.BAD_INPUT, '完成日期不可以是未來的日期。');
   var cubIds = (req.cubIds || []).map(Logic.clean).filter(String);
   var itemIds = (req.itemIds || []).map(Logic.clean).filter(String);
-  if (!cubIds.length || !itemIds.length) throw new ApiError(ERR.BAD_INPUT, '請至少選一位小狼和一個項目。');
+  if (!cubIds.length || !itemIds.length) throw new ApiError(ERR.BAD_INPUT, '請至少選一位團員和一個項目。');
   if (cubIds.length * itemIds.length > 2000) throw new ApiError(ERR.BAD_INPUT, '一次簽太多筆了，請分批送出。');
   return withLock_(function () {
     var active = {};
     secCubs_().forEach(function (c) { if (c.status === '在團') active[c.cubId] = true; });
     var enabled = {};
     sectionItems_(curSec_()).forEach(function (i) { if (i.enabled) enabled[i.id] = true; });
-    if (cubIds.some(function (c) { return !active[c]; })) throw new ApiError(ERR.BAD_INPUT, '名單中有不在團的小狼，請重新整理後再試。');
+    if (cubIds.some(function (c) { return !active[c]; })) throw new ApiError(ERR.BAD_INPUT, '名單中有不在團的團員，請重新整理後再試。');
     if (itemIds.some(function (i) { return !enabled[i]; })) throw new ApiError(ERR.BAD_INPUT, '項目中有已停用的項目，請重新整理後再試。');
     var plan = Logic.planBatchSignoff(loadCompletions_(), cubIds, itemIds, date, who.account.accountId, Logic.clean(req.note).slice(0, 100));
     appendRows_(SHEET.COMPLETIONS, plan.toAdd.map(Logic.completionToRow));
@@ -560,7 +560,7 @@ registerAdmin_('award', 'award', function (req, who) {
   var date = requireDate_(Logic.clean(req.date), '頒發日期');
   var occasion = Logic.clean(req.occasion).slice(0, 50), note = Logic.clean(req.note).slice(0, 200);
   var entries = (req.entries || []).slice(0, 500);
-  if (!entries.length) throw new ApiError(ERR.BAD_INPUT, '請選擇要頒發的小狼與級別或技能章。');
+  if (!entries.length) throw new ApiError(ERR.BAD_INPUT, '請選擇要頒發的團員與級別或技能章。');
   return withLock_(function () {
     var ctx = progressCtx_();
     var cubs = {};
@@ -1302,7 +1302,39 @@ function closeRequest_(r, status, who, cubId, note) {
  * - 服務員：把申請人設為服務員（姓名可修正）。
  */
 registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
+  return withLock_(function () { return approveRequest_(req, who); });
+});
+
+/**
+ * 批次核准（附錄第 86 點）：{ requestIds:[…], joinDate }。孩子一律「新增團員（直接入團）」、不分小隊；服務員直接核准。
+ * 和現有團員同名、或同一批裡同名的孩子（多半是爸媽各自申請）跳過，留給團長個別決定要新增還是連結。
+ */
+registerAdmin_('requestApproveBatch', 'reviewRequests', function (req, who) {
+  var ids = (Array.isArray(req.requestIds) ? req.requestIds : []).map(Logic.clean).filter(String).slice(0, 100);
+  if (!ids.length) throw new ApiError(ERR.BAD_INPUT, '請先勾選要核准的申請。');
+  var joinDate = requireDate_(Logic.clean(req.joinDate) || today_(), '入團日');
   return withLock_(function () {
+    var names = {}, approved = 0, skipped = [];
+    secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) names[c.name] = true; });
+    ids.forEach(function (id) {
+      var r = loadRequests_().filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
+      if (!r) return;
+      if (r.type !== '服務員') {
+        if (!r.name) { skipped.push({ name: '（沒有姓名）', reason: '請個別處理' }); return; }
+        if (names[r.name]) { skipped.push({ name: r.name, reason: '已經有同名的團員，請個別處理（新增或連結）' }); return; }
+        if (r.type === '本人' && Logic.ADULT_SELF_SECTIONS.indexOf(curSec_()) < 0) { skipped.push({ name: r.name, reason: '本人申請要切到羅浮後台核准' }); return; }
+        names[r.name] = true;
+      }
+      try { approveRequest_({ requestId: id, mode: 'new', squad: '', joinDate: joinDate }, who); approved++; DB_CACHE_ = {}; }
+      catch (e) { skipped.push({ name: r.name || '', reason: e && e.message ? e.message : '請個別處理' }); }
+    });
+    return { approved: approved, skipped: skipped };
+  });
+});
+
+/** 核准一筆申請（呼叫端已持有鎖） */
+function approveRequest_(req, who) {
+  {
     var p = pendingRequest_(req.requestId), r = p.req;
     if (r.type === '服務員') {
       var name = Logic.clean(req.name).slice(0, 30) || r.name;
@@ -1343,8 +1375,8 @@ registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
     closeRequest_(r, '已核准', who, cub.cubId, '');
     logOp_(who.account.accountId, selfReq ? '核准羅浮本人申請' : '核准孩子申請', cub.cubId, '', '綁定帳號 ' + p.acc.username);
     return { type: selfReq ? '本人' : '孩子', cubId: cub.cubId };
-  });
-});
+  }
+}
 
 registerAdmin_('requestReject', 'reviewRequests', function (req, who) {
   return withLock_(function () {
