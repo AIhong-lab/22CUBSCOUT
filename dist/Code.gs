@@ -1952,7 +1952,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-29d';
+var APP_VERSION = '2026-11-29e';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3303,7 +3303,8 @@ function buildCubView_(cub, today) {
       attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
       items: u.items.map(function (i) {
         // 家長回報（附錄第 83 點）：還沒完成的項目帶項目ID 供回報；pending＝已回報、等服務員確認
-        return { id: i.done || i.id === autoId ? '' : i.id, pending: !i.done && !!pendingMap[i.id], section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
+        var pr = !i.done ? pendingMap[i.id] : null; // 回報的日期與說明讓家長自己看得到（附錄第 88 點）
+        return { id: i.done || i.id === autoId ? '' : i.id, pending: !!pr, pendingDate: pr ? pr.date : '', pendingNote: pr ? pr.note : '', section: i.section, text: i.text, done: i.done, date: i.date, signer: i.done ? (names[i.signer] || (i.auto ? '出席自動計算' : '')) : '', auto: i.auto, details: detailsView_(byItem, i.id) };
       })
     };
   }).sort(function (a, b) { return a.order - b.order; });
@@ -3963,7 +3964,15 @@ registerAdmin_('signoffData', 'signoff', function (req, who) {
       var ids = meetingPlanItems_(m, curSec_()).map(function (i) { return i.id; });
       if (ids.length) plan = { meetingId: m.meetingId, date: m.date, name: m.name, itemIds: ids };
     });
-  return { items: items, cubs: cubs, squads: squadsOf_(secCubs_()), recent: recent, done: done, today: today, plan: plan };
+  // 今天有來的人（已點名為出席或遲到）：簽核時可以一鍵只勾這些人（附錄第 88 點）
+  var todayIds = {}, inSec = {}, att = [];
+  loadMeetings_().forEach(function (m) { if (m.enabled && m.date === today && meetingVisible_(m)) todayIds[m.meetingId] = true; });
+  cubs.forEach(function (c) { inSec[c.cubId] = true; });
+  if (Object.keys(todayIds).length) {
+    var seenAtt = {};
+    loadAttendance_().forEach(function (a) { if (todayIds[a.meetingId] && inSec[a.cubId] && Logic.isPresent(a.status) && !seenAtt[a.cubId]) { seenAtt[a.cubId] = true; att.push(a.cubId); } });
+  }
+  return { items: items, cubs: cubs, squads: squadsOf_(secCubs_()), recent: recent, done: done, today: today, plan: plan, todayAttended: att };
 });
 
 registerAdmin_('signoff', 'signoff', function (req, who) {
@@ -4022,6 +4031,8 @@ registerAdmin_('cubAdminDetail', 'viewOverview', function (req, who) {
   var canRevAny = !!resolveWhoPerms_(who, false).actions.revokeAnySignoff;
   var signerOf = {};
   ctx.completions.forEach(function (c) { if (c.cubId === cub.cubId && Logic.isCountedCompletion(c)) signerOf[c.itemId] = c.signer; });
+  // 家長回報、還沒確認的項目：團員頁直接看得到、可以確認（附錄第 88 點）
+  var pendMap = hasProgress ? pendingReportsOf_(cub.cubId, ctx.completions) : {};
   var units = loadUnits_(cub.section);
   var byItem = loadDetails_().byItem;
   var att = ctx.attByCub[cub.cubId] || [];
@@ -4046,7 +4057,8 @@ registerAdmin_('cubAdminDetail', 'viewOverview', function (req, who) {
         lastCompletionDate: u.lastCompletionDate, awardDate: u.awardDate, awardOccasion: u.awardOccasion || '',
         items: u.items.map(function (i) {
           var s = signerOf[i.id];
-          return { id: i.id, section: i.section, text: i.text, done: i.done, date: i.date, auto: i.auto, signer: i.done ? (names[s] || (i.auto ? '出席自動計算' : s || '')) : '', canRevoke: !!(i.done && !i.auto && s && (canRevAny || s === who.account.accountId)), details: detailsView_(byItem, i.id) };
+          var pr = !i.done ? pendMap[i.id] : null;
+          return { id: i.id, section: i.section, text: i.text, done: i.done, date: i.date, auto: i.auto, report: pr ? { date: pr.date, note: pr.note } : null, signer: i.done ? (names[s] || (i.auto ? '出席自動計算' : s || '')) : '', canRevoke: !!(i.done && !i.auto && s && (canRevAny || s === who.account.accountId)), details: detailsView_(byItem, i.id) };
         })
       };
     }).sort(function (a, b) { return a.order - b.order; }),
