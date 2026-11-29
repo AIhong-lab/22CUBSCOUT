@@ -2722,7 +2722,9 @@ function renderAdmin() {
   loading();
   Promise.resolve().then(() => fn(page ? page.params : {})).then(() => { if (state.admin === snap && state.admin.page === page) mountPageSeg(page ? page.name : snap.tab); }).catch((e) => {
     if (e.code === 'SESSION_EXPIRED') return;
-    $app.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div><button class="btn" id="re">再試一次</button></section>`;
+    // 網頁已經更新、後端還是舊版時，新功能會被後端回「不支援的操作」：直接講原因與怎麼做（附錄第 90 點）
+    const old = state.me && state.me.serverVersion !== APP_VERSION && /不支援的操作/.test(e.message || '');
+    $app.innerHTML = `<section class="card">${old ? `<div class="msg warn">🔄 這是新功能，但<b>後端（Apps Script）還是舊版</b>（後端 ${esc(state.me.serverVersion || '舊版')}／網站 ${APP_VERSION}），所以還不能用。<br>請到 Apps Script：① 把最新的 Code.gs 整份貼上並儲存 ② 部署 → 管理部署作業 → 選目前網站用的那一個 → ✏️ 編輯 → 版本選「新版本」→ 部署。完成後重新整理這一頁。</div>` : `<div class="msg err">${esc(e.message)}</div>`}<button class="btn" id="re">再試一次</button></section>`;
     $('#re').onclick = renderAdmin;
   });
 }

@@ -47,6 +47,13 @@ const PAGE = 'https://pages.test/web/';
   await login('leader01', 'leaderpass1');
   await page.getByText('後端還是舊版').waitFor();
   assert.match(await text(), /不要按「新增部署作業」/);
+  // 後端舊版時打開新功能：講清楚是後端沒更新，不是只寫「不支援的操作」（附錄第 90 點）
+  const realAction = env.ctx.AUTHED_ACTIONS.adminHome;
+  delete env.ctx.AUTHED_ACTIONS.adminHome;
+  await page.evaluate(() => goAdmin('home'));
+  await page.getByText('後端（Apps Script）還是舊版').waitFor();
+  assert.doesNotMatch(await page.locator('#app').innerText(), /^不支援的操作/);
+  env.ctx.AUTHED_ACTIONS.adminHome = realAction;
   env.ctx.APP_VERSION = realVersion;
   await page.locator('#hdrLogout').click();
   await page.getByText('已登出').waitFor();
