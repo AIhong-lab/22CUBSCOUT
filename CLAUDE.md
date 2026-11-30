@@ -93,6 +93,7 @@
 - **全團模式與分團模式（SPEC 附錄第 91 點，2026-11-30）**：`state.allMode`／`isAllMode()`（只有 `isTopAdmin()`）、`goAll()`、`GLOBAL_PAGES`（只在全團模式）、`BOTH_PAGES`；`pageOk` 開頭依模式擋頁面，`renderAdmin` 依頁面自動換模式；選單 `ALL_MAIN()`／`adminTabs()`／`adminSideTabs()`／`adminMoreItems()` 都看模式。標題列 `#secBtn`（`.ctx-chip`，`openCtxSheet()`，`.sheet [data-ctx]`；`__all`＝全團）、`CTX_COLOR`、CSS 變數 `--ctx`；手機沒有 `#toParent`／`#toPublic`（在「更多」的 `.more-list`）。`noticeList`／`eventAdminList` 的 `scope: 'all'`（`allScope`）。**新增後台頁面要決定它是全團、分團還是兩者都有**（加進 `GLOBAL_PAGES` 或 `BOTH_PAGES`，否則算分團頁）。頂層頁面的「← 返回」會被移除。
 - **伺服器暫存（SPEC 附錄第 93 點）**：`readAll_` 先看 CacheService（`cacheMeta_`／`cacheGet_`／`cacheTagBeforeRead_`／`cachePut_`；鍵 `SC_V_分頁` 版本號、`SC_M_分頁`、`SC_D_分頁_版本_段`），`invalidate_` 換新版本號、`clearAllCaches_` 全部換新、`withLock_` 裡 `IN_LOCK_` 不讀暫存；`dispatch_` 開頭清 `CACHE_META_`。**所有寫入都必須經過 `appendRows_`／`updateRows_`／`deleteRows_`（或寫完呼叫 `invalidate_`），否則暫存不會更新**。模擬環境預設關閉（`env.flags.sheetCache`，鍵 `SC_` 開頭；暫存以 UTF-8 存）。網頁：`STALE_MS`、`onStaleChanged`（使用者沒動過才重畫，`state.keepScroll`）、`prefetchAdmin()`。
 - **公開資料存在手機（SPEC 附錄第 94 點）**：`pubStore`（localStorage `pub:site`、`pub:notices`、`pub:catalog:分團`、`pub:images`，6 小時）；`loadSite`／`loadNotices`／`loadCatalog` 拿到就存；開網站時先放進記憶體再背景更新，`markPublicRender()`（renderHome、renderSectionPage、renderCatalog）記下重畫方式，`lastTouchAt < pubRenderAt` 才重畫。**只能放公開資料**。
+- **家長連結 LINE（SPEC 附錄第 95 點）**：`gas/ParentLine.js`——`parentLineStart`／`parentLineUnlink`（AUTHED_ACTIONS）、`handleParentPairing_`（`PPAIR_`）、`loadLineLinks_`／`accountOfLine_`（也認管理員的 LINE）／`lineLinkedOf_`／`removeLineLinksOf_`、`parentKeyword_`（`handleKeyword_` 先呼叫；進度、集會、活動、請假、說明；`LV_` 請假清單）、`whoOfAccount_`（Auth.js，從 `requireAccount_` 抽出）；`lineReply_(token, text, quick)`。分頁 `SHEET.LINE_LINKS`「LINE 連結」。`me.parentLine`（`''`／`'parent'`／`'admin'`；**`me.lineLinked` 是管理員通知用的布林，兩個不要混用**）。前端 `#plineCard`、`#plineGo`、`#plineCode`、`#plineDone`、`#plineUn`。**LINE userId 不可回傳給網頁、不可寫進日誌**；只回覆不推播；不用 LINE Login。
 - **報名表網址（SPEC 附錄第 92 點）**：`eventUrl(id)`＝`web/#event=活動ID`；`start()` 解析 `#event=`，`renderInfo('events', { only })`、`renderEventForm` 的網址列；後台 `#evLinkBox`／`#evLink`。
 
 ## 架構
@@ -163,6 +164,7 @@
 | 升團紀錄 | 小狼ID、原分團、新分團、升團日、原入團日、原小隊、原職務、設定人、設定時間 |
 | 年度登記 | 年度、類型（童軍/服務員/團）、對象ID（團員ID/帳號ID/分團名稱）、分團、續團、已登記、應繳金額、已繳、備註、更新人、更新時間 |
 | 登記費用 | 年度、童軍登記費、服務員登記費、團登記費、備註、更新人、更新時間 |
+| LINE 連結 | 帳號ID、LINE userId、連結時間（家長自己連結的；隱藏分頁） |
 | 操作日誌 | 時間、操作人、動作、對象、修改前、修改後 |
 
 - 試算表只顯示 `EDITABLE_SHEETS`（Config.js）的 5 個分頁，其他系統分頁由 setup() 隱藏（SPEC 附錄第 30 點）；新增分頁時要決定它屬於哪一種。
@@ -197,6 +199,7 @@
 | `EventApi.js` | 活動報名與繳費紀錄、章的圖片（SPEC 附錄第 50 點） |
 | `StaffApi.js` | 分團身分與邀請碼（SPEC 附錄第 68、71 點）：`staffList`、`staffSave`、`inviteCreate`，只有 admin 或總團 |
 | `ItemsAdmin.js` | 項目管理 API（SPEC 7.7，4B）：樹狀資料、改文字、新增（自動ID、影響預覽）、停用／啟用、排序、大項改名、技能章新增／改名、說明、本團細項、匯出、重新載入；改完清公開查詢快取 |
+| `ParentLine.js` | 家長連結 LINE、家長關鍵字（進度、集會、活動、請假；附錄第 95 點） |
 | `Notify.js` | LINE 主動通知（階段 5）：達標推播與去重、再提醒、關鍵字回覆、每日排程 |
 | `Backup.js` | 備份與輪替、權限檢查、`weeklyBackup`／`installBackupTrigger`、`ensureBackup_`（setup 自動建立資料夾與排程） |
 | `Menu.js` | 試算表選單「🐺 幼童軍系統」（`onOpen`）：團長預設帳號 admin（`ensureDefaultAdmin_`）、把帳號設為團長（`setLeaderByUsername_`）、安裝 LINE 圖文選單、顯示全部分頁／只顯示需要編輯的分頁；選單呼叫的函式名稱不可底線結尾 |

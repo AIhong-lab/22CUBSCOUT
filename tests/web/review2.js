@@ -207,6 +207,26 @@ const PAGE = 'https://pages.test/web/';
   slowMs = 0;
   assert.ok(await page.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith('pub:') && /token|accountId/.test(localStorage.getItem(k)))), '存在手機的只有公開資料');
 
+  // ⑨ 家長連結 LINE（附錄第 95 點）：我的 → 取得配對碼 → 在 LINE 傳出去 → 顯示已連結 → 解除
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto('about:blank'); await page.goto(PAGE);
+  await login('smom01', 'smom01pass12');
+  await page.locator('nav.tabs button[data-v=mine]').click();
+  await page.locator('#plineGo').click();
+  await page.locator('#plineCode').waitFor();
+  const pcode = (await page.locator('#plineCode').innerText()).trim();
+  assert.match(pcode, /^\d{6}$/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '連結 LINE 不可以左右捲動');
+  env.props.LINE_MESSAGING_TOKEN = 'test-token';
+  env.ctx.doPost({ parameter: { key: env.props.WEBHOOK_KEY }, postData: { contents: JSON.stringify({ events: [{ type: 'message', message: { type: 'text', text: pcode }, source: { type: 'user', userId: 'Usmom' }, replyToken: 'rt' }] }) } });
+  await page.locator('#plineDone').click();
+  await page.locator('#plineUn').waitFor();
+  assert.match(await page.locator('#plineCard').innerText(), /已連結/);
+  assert.ok(!/Usmom/.test(await page.content()), '畫面上沒有 LINE userId');
+  await page.locator('#plineUn').click();
+  await page.locator('#plineUn').waitFor({ state: 'detached' });
+  assert.equal(env.rows('LINE 連結').length, 0);
+
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('review2.js：第二次外部檢查的網頁測試通過');

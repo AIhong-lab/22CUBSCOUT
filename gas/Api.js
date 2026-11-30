@@ -639,7 +639,9 @@ function apiMe_(req, who) {
     latestConsentVersion: latestConsentVersionFor_(myAudience),
     needsConsent: mine.some(function (b) { var c = cubs.filter(function (x) { return x.cubId === b.cubId; })[0]; return bindingNeedsConsent_(b, c ? c.section : ''); }),
     // 帳號只有成年本人綁定時看成年人版告知（附錄第 73 點⑲）
-    consentAudience: myAudience
+    consentAudience: myAudience,
+    // 有沒有連結 LINE（附錄第 95 點）：只回狀態，不回 LINE userId
+    parentLine: lineLinkedOf_(who.account.accountId)
   };
 }
 

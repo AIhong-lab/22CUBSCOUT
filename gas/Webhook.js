@@ -24,7 +24,7 @@ function handleWebhook_(e) {
 function handlePairing_(code, lineUserId, replyToken) {
   var cache = CacheService.getScriptCache();
   var accountId = cache.get('PAIR_' + code);
-  if (!accountId) return;
+  if (!accountId) { handleParentPairing_(code, lineUserId, replyToken); return; } // 不是管理員的碼：看是不是家長的（附錄第 95 點）
   cache.remove('PAIR_' + code);
   var name = withLock_(function () {
     // 寫在這個人的第一列（LINE 跟著人走，任何分團的列都算）
@@ -40,12 +40,13 @@ function handlePairing_(code, lineUserId, replyToken) {
 }
 
 /** 回覆訊息（不計入推播額度） */
-function lineReply_(replyToken, text) {
+/** quick：快速回覆按鈕的文字（最多 13 個），按了等於傳那段文字 */
+function lineReply_(replyToken, text, quick) {
   var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
   if (!token) return null;
   var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + token },
-    payload: JSON.stringify({ replyToken: replyToken, messages: [{ type: 'text', text: text }] }),
+    payload: JSON.stringify({ replyToken: replyToken, messages: [Object.assign({ type: 'text', text: text }, quick && quick.length ? { quickReply: { items: quick.slice(0, 13).map(function (q) { return { type: 'action', action: { type: 'message', label: q.slice(0, 20), text: q } }; }) } } : {})] }),
     muteHttpExceptions: true
   });
   return res.getResponseCode();
