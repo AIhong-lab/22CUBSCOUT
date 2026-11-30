@@ -41,9 +41,11 @@ const PAGE = 'https://pages.test/web/';
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('dialog', (d) => d.accept());
   await page.route('https://pages.test/**', (rt) => rt.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
-  await page.route(GAS, (rt) => {
+  let slowMs = 0; // 模擬後端很慢
+  await page.route(GAS, async (rt) => {
+    if (slowMs) await new Promise((ok) => setTimeout(ok, slowMs));
     const body = env.ctx.doPost({ parameter: {}, postData: { contents: rt.request().postData() } }).t;
-    rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
+    rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body }).catch(() => {});
   });
   const text = () => page.locator('#app').innerText();
   const login = async (u, p) => {
@@ -190,6 +192,20 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('nav.tabs button[data-v=cubs]').click();
   await page.getByText('測試小狼乙').first().waitFor();
   await page.getByText('測試小狼丙').first().waitFor({ timeout: 8000 }); // 背景更新後自動重畫
+
+  // ⑧ 首頁：上次看過的公開資料先畫出來，背景拿到新的再更新（附錄第 94 點）
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  call(O, 'noticeSave', { title: '第一則全團公告', content: '內容', target: '全團' });
+  await page.goto('about:blank'); await page.goto(PAGE);
+  await page.getByText('第一則全團公告').first().waitFor();
+  call(O, 'noticeSave', { title: '第二則全團公告', content: '內容', target: '全團' });
+  slowMs = 2500;
+  await page.goto('about:blank'); await page.goto(PAGE);
+  await page.getByText('第一則全團公告').first().waitFor({ timeout: 1500 }); // 不用等後端
+  assert.equal(await page.getByText('第二則全團公告').count(), 0, '新的還沒拿到');
+  await page.getByText('第二則全團公告').first().waitFor({ timeout: 10000 }); // 背景更新後自動重畫
+  slowMs = 0;
+  assert.ok(await page.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith('pub:') && /token|accountId/.test(localStorage.getItem(k)))), '存在手機的只有公開資料');
 
   assert.deepEqual(errors, []);
   await browser.close();
