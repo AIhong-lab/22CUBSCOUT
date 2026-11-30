@@ -464,7 +464,7 @@
 // ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-11-30b';
+const APP_VERSION = '2026-11-30c';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -680,11 +680,40 @@ const PURE_READS = new Set(['attendanceSheet', 'cubAdminDetail', 'cubBindings', 
   'permSettingsGet', 'permCheck', 'privacyPreview', 'regisList', 'renewList', 'settingsGet', 'siteContentGet', 'staffList', 'itemsTree', 'itemsExport', 'inviteList', 'handoverSummary', 'adminList', 'accountList',
   'adminCandidates', 'usernameCheck', 'checkCode', 'cubExport', 'regisExport']);
 const pageCache = new Map();
+/**
+ * 先給舊的、背景再更新（附錄第 93 點）：30 秒～10 分鐘前看過的清單直接先畫出來，同時向後端要新的；
+ * 新的不一樣、而且使用者還沒動這一頁，就重畫一次（捲動位置不變）。
+ */
+const STALE_MS = 600000;
+let touchedSinceRender = false;
+['pointerdown', 'keydown', 'input'].forEach((t) => document.addEventListener(t, () => { touchedSinceRender = true; }, true));
+let staleTimer = 0;
+function onStaleChanged() {
+  clearTimeout(staleTimer);
+  staleTimer = setTimeout(() => {
+    if (state.mode !== 'admin' || !state.me || touchedSinceRender || document.querySelector('.sheet-bg')) return;
+    if (leaveGuard && leaveGuard.dirty && leaveGuard.dirty()) return;
+    state.keepScroll = window.scrollY;
+    renderAdmin();
+  }, 150);
+}
 async function api(action, data) {
   const ck = CACHE_READS.has(action) ? [store.get('token') || '', state.section || '', action, JSON.stringify(data || {})].join('|') : '';
   if (ck) {
     const hit = pageCache.get(ck);
     if (hit && Date.now() - hit.at < CACHE_MS) return JSON.parse(hit.json);
+    if (hit && Date.now() - hit.at < STALE_MS) {
+      if (!hit.refreshing) {
+        hit.refreshing = true;
+        apiRaw(action, data).then((fresh) => {
+          if (pageCache.get(ck) !== hit) return; // 中間有人寫入，快取已經清掉
+          const j = JSON.stringify(fresh);
+          pageCache.set(ck, { at: Date.now(), json: j });
+          if (j !== hit.json) onStaleChanged();
+        }).catch(() => { hit.refreshing = false; });
+      }
+      return JSON.parse(hit.json);
+    }
   } else if (!PURE_READS.has(action)) pageCache.clear();
   const json = await apiRaw(action, data);
   if (ck) pageCache.set(ck, { at: Date.now(), json: JSON.stringify(json) });
@@ -1656,7 +1685,17 @@ async function start() {
   route();
 }
 
-function route() { return state.mode === 'admin' ? renderAdmin() : renderParent(); }
+function route() { if (state.mode === 'admin') prefetchAdmin(); return state.mode === 'admin' ? renderAdmin() : renderParent(); }
+/** 進後台 1.5 秒後，背景先抓常用頁面的資料（附錄第 93 點）；失敗就算了 */
+let prefetchTimer = 0;
+function prefetchAdmin() {
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(() => {
+    if (state.mode !== 'admin' || !state.me || !state.me.role || isAllMode()) return;
+    const want = [['meetingList', pageOk('roll')], ['cubList', pageOk('cubs')], ['signoffData', pageOk('sign')]];
+    want.filter((x) => x[1]).forEach(([a]) => { api(a).catch(() => {}); });
+  }, 1500);
+}
 
 /** 分團切換（兼任多個分團、admin、總團）：記住選擇、重新取得身分與首頁資料 */
 /** 切換分團後可以留在原地的頁面（每個分團都有、不帶特定對象的清單頁；附錄第 88 點） */
@@ -2792,12 +2831,15 @@ function renderAdmin() {
   const head = grp && grp.length ? grp[0][0] : page && page.name; // 合併頁面亮同一個選單項目
   const cur = page && tabs.some((t) => t[0] === head) ? head : state.admin.tab;
   setTabs(tabs, cur, (v) => { state.admin = { tab: v, page: null }; renderAdmin(); });
-  scrollTop();
+  const keepY = state.keepScroll; state.keepScroll = null;
+  if (keepY == null) scrollTop();
+  touchedSinceRender = false;
   const fn = page ? ADMIN_PAGES[page.name] : ADMIN_PAGES[state.admin.tab];
   const snap = state.admin;
   loading();
   Promise.resolve().then(() => fn(page ? page.params : {})).then(() => {
     if (state.admin !== snap || state.admin.page !== page) return;
+    if (keepY != null) window.scrollTo(0, keepY);
     const nm = page ? page.name : snap.tab, pp = (page && page.params) || {};
     // 頂層頁面（選單直接到得了的）不放「← 返回」：選單本身就是回去的路（附錄第 91 點）
     if (pageGroup(nm) && !pp.back && !pp.regs && !pp.cubId && !pp.preset && !pp.deeplink) $$('[data-back]').forEach((b) => { if (/^←\s*返回$/.test(b.textContent.trim())) b.remove(); });

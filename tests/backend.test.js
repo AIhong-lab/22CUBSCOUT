@@ -345,7 +345,8 @@ test('公開標準查詢：不用登入、只有項目與說明、停用項目�
   // 停用項目不顯示（快取 5 分鐘後生效）
   const row = env.rows('項目總表').findIndex((x) => x[2] === '嚮導') + 2;
   env.sheet('項目總表').getRange(row, 7).setValues([['否']]);
-  assert.equal(env.api({ action: 'catalog' }).units.find((u) => u.unit === '嚮導').items.length, 2, '快取期間內不變');
+  // 沒有 onEdit 時（模擬環境預設）快取期間內不變；開著暫存跑（test:cache）時模擬 onEdit，改了就立刻生效
+  if (!env.flags.sheetCache) assert.equal(env.api({ action: 'catalog' }).units.find((u) => u.unit === '嚮導').items.length, 2, '快取期間內不變');
   env.advance(301000);
   assert.equal(env.api({ action: 'catalog' }).units.find((u) => u.unit === '嚮導').items.length, 1);
 });
@@ -386,8 +387,8 @@ test('進程細項：公開查詢、家長畫面、後台小狼頁都帶細項�
 
 test('進程細項：舊系統還沒重跑 setup（沒有細項分頁）時照常運作', () => {
   const { env } = fresh();
-  env.ctx.ss_().deleteSheet(env.sheet('進程細項'));
-  env.ctx.DB_CACHE_ = {};
+  env.ctx.ss_().deleteSheet(env.ctx.ss_().getSheetByName('進程細項'));
+  env.ctx.clearAllCaches_();
   const r = env.api({ action: 'catalog' });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.units[0].items[0].details.length, 0);

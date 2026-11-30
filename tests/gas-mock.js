@@ -113,7 +113,8 @@ function loadGas(opts = {}) {
   const ext = { books: {}, fail: false };
   const html = {};
   // activeUser：目前執行的人（空字串＝GAS 網頁版的匿名訪客）；effectiveUser 是指令碼擁有者
-  const flags = { sheetCache: false, activeUser: 'owner@example.test' };
+  const flags = { sheetCache: !!process.env.SHEET_CACHE_ALL, // npm run test:cache：整套測試開著暫存跑（附錄第 93 點）
+    activeUser: 'owner@example.test' };
   const mkHtml = (content) => { const o = { kind: 'html', content, meta: {}, getContent: () => o.content, setTitle(t) { o.title = t; return o; }, addMetaTag(k, v) { o.meta[k] = v; return o; } }; return o; };
   drive.api = {
     Access: { ANYONE: 'ANYONE', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' },
@@ -172,9 +173,12 @@ function loadGas(opts = {}) {
     } },
     CacheService: { getScriptCache: () => ({
       get: (k) => (cache[k] && cache[k].exp > clock ? cache[k].v : null),
-      // 分頁暫存（SHEET_）預設關閉：很多測試直接改試算表內容，真實環境由 onEdit 清掉暫存，模擬環境沒有 onEdit。要測暫存時設 env.flags.sheetCache = true
-      put: (k, v, sec) => { if (String(k).startsWith('SHEET_') && !flags.sheetCache) return; cache[k] = { v: String(v), exp: clock + sec * 1000 }; },
-      remove: (k) => { delete cache[k]; } }) },
+      // 分頁暫存（SC_）預設關閉：很多測試直接改試算表內容，真實環境由 onEdit 清掉暫存，模擬環境沒有 onEdit。要測暫存時設 env.flags.sheetCache = true
+      put: (k, v, sec) => { if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(v), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }, // 和真實暫存一樣以 UTF-8 存（不成對的半個表情符號會壞掉）
+      getAll: (keys) => { const o = {}; keys.forEach((k) => { if (cache[k] && cache[k].exp > clock) o[k] = cache[k].v; }); return o; },
+      putAll: (obj, sec) => { Object.keys(obj).forEach((k) => { if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(obj[k]), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }); },
+      remove: (k) => { delete cache[k]; },
+      removeAll: (keys) => { keys.forEach((k) => { delete cache[k]; }); } }) },
     DriveApp: drive.api,
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [...triggers], deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
       WeekDay: { SUNDAY: 'SUNDAY' },
@@ -185,7 +189,12 @@ function loadGas(opts = {}) {
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, 'gas', f), 'utf8'), ctx, { filename: f });
 
   const api = (body) => JSON.parse(ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify(body) } }).t);
-  const sheet = (name) => ss.getSheetByName(name);
+  // 測試直接改試算表（模擬有人手動編輯）：開著暫存時和真實環境一樣觸發 onEdit 清暫存
+  const sheet = (name) => {
+    const sh = ss.getSheetByName(name);
+    if (!flags.sheetCache || !sh) return sh;
+    return new Proxy(sh, { get: (t, p) => (p === 'getRange' ? (...a) => { const rg = t.getRange(...a); return new Proxy(rg, { get: (r, q) => (q === 'setValues' ? (v) => { const out = r.setValues(v); ctx.onEdit({}); return out; } : typeof r[q] === 'function' ? r[q].bind(r) : r[q]) }); } : typeof t[p] === 'function' ? t[p].bind(t) : t[p]) });
+  };
   const rows = (name) => sheet(name).getRange(1, 1, sheet(name).getLastRow() || 1, 20).getValues().slice(1).filter((r) => r.some((v) => v !== ''));
   return {
     ctx, ss, props, logs, api, sheet, rows, ui, sent, drive, triggers, net, ext, html, flags,

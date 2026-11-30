@@ -174,6 +174,23 @@ const PAGE = 'https://pages.test/web/';
   await page.goto(PAGE + '#event=E-NOPE');
   await page.getByText('找不到這個活動').waitFor();
 
+  // ⑦ 速度（附錄第 93 點）：進後台後背景先抓常用資料；看過的清單先秒開，背景拿到新的再重畫
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto('about:blank'); await page.goto(PAGE);
+  await login('leader01', 'leaderpass1');
+  await page.locator('#adminQuick').waitFor();
+  await page.waitForFunction(() => [...pageCache.keys()].some((k) => k.includes('|cubList|')), null, { timeout: 8000 });
+  await page.locator('nav.tabs button[data-v=cubs]').click();
+  await page.getByText('測試小狼乙').first().waitFor();
+  // 別人在別的地方新增了一位（這個瀏覽器不知道）；過了一分鐘
+  call(L, 'cubSave', { name: '測試小狼丙', squad: '', joinDate: '2025-01-01' });
+  await page.evaluate(() => { pageCache.forEach((v) => { v.at -= 60000; }); });
+  await page.locator('nav.tabs button[data-v=home]').click();
+  await page.locator('#adminQuick').waitFor();
+  await page.locator('nav.tabs button[data-v=cubs]').click();
+  await page.getByText('測試小狼乙').first().waitFor();
+  await page.getByText('測試小狼丙').first().waitFor({ timeout: 8000 }); // 背景更新後自動重畫
+
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('review2.js：第二次外部檢查的網頁測試通過');

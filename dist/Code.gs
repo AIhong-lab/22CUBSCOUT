@@ -1952,7 +1952,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-30b';
+var APP_VERSION = '2026-11-30c';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -2051,27 +2051,87 @@ function sheet_(name) {
 }
 
 /**
- * 很少變動的分頁暫存在 CacheService（10 分鐘），省掉每次請求都讀試算表的時間（SPEC 附錄第 58 點）。
- * 經由程式寫入時 invalidate_ 會清掉；直接在試算表編輯時由 onEdit 清掉。這些分頁沒有日期欄，存成 JSON 不會變型。
+ * 分頁的伺服器暫存（SPEC 附錄第 58、93 點）：每次請求最花時間的是打開試算表、一張一張讀分頁。
+ * 所有分頁讀過之後都存進 CacheService，下一個請求直接拿，全部都在暫存時連試算表都不用打開。
+ *
+ * 怎麼保證不會讀到舊資料（版本號）：
+ * - 每張分頁有一個版本號（SC_V_分頁）。寫入（appendRows_/updateRows_/deleteRows_）後一律換新版本號；
+ *   直接在試算表編輯時 onEdit 把全部換新（clearAllCaches_）。
+ * - 暫存的資料帶著「讀試算表之前」拿到的版本號（SC_M_分頁 記版本與段數，SC_D_分頁_版本_段 是內容）。
+ *   讀暫存時版本號不一樣就當作沒有、重讀試算表。所以有人正好在寫入時，別人讀到的舊資料放進暫存也不會被拿來用。
+ * - 版本號不見了（過期或被清掉）時，先放新的版本號、再讀試算表。
+ * - 寫入時（withLock_ 裡）一律直接讀試算表，不用暫存。
+ * 日期存成 {"$d": 毫秒}，讀回來還原成日期；太大的分頁分段存。
  */
-var SHEET_CACHE_SECONDS = 600;
-function sheetCacheKey_(name) {
-  return [SHEET.ITEMS, SHEET.UNITS, SHEET.DETAILS, SHEET.SETTINGS, SHEET.PERMS].indexOf(name) >= 0 ? 'SHEET_' + name : '';
+var SHEET_CACHE_SECONDS = 21600; // 6 小時（有版本號保護，放久一點沒關係）
+var SHEET_CACHE_CHUNK = 30000;   // 每段字數（CacheService 一個值最多 100KB）
+var SHEET_CACHE_MAX_CHUNKS = 60; // 超過就不暫存（約 180 萬字）
+var CACHE_META_ = null, IN_LOCK_ = false;
+function sheetCacheOn_(name) { return !!HEADERS[name] && name !== SHEET.LOG; }
+function cacheNames_() { return Object.keys(SHEET).map(function (k) { return SHEET[k]; }).filter(sheetCacheOn_); }
+function newCacheTag_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
+/** 這次請求開始時，一次拿齊所有分頁的版本號與段數 */
+function cacheMeta_() {
+  if (CACHE_META_) return CACHE_META_;
+  var keys = [];
+  cacheNames_().forEach(function (n) { keys.push('SC_V_' + n, 'SC_M_' + n); });
+  try { CACHE_META_ = CacheService.getScriptCache().getAll(keys) || {}; } catch (e) { CACHE_META_ = {}; }
+  return CACHE_META_;
+}
+function cacheGet_(name) {
+  var meta = cacheMeta_(), v = meta['SC_V_' + name], m = meta['SC_M_' + name];
+  if (!v || !m) return null;
+  try {
+    m = JSON.parse(m);
+    if (m.tag !== v || !(m.n > 0)) return null;
+    var keys = [];
+    for (var i = 0; i < m.n; i++) keys.push('SC_D_' + name + '_' + v + '_' + i);
+    var got = CacheService.getScriptCache().getAll(keys), text = '';
+    for (var j = 0; j < keys.length; j++) { if (typeof got[keys[j]] !== 'string') return null; text += got[keys[j]]; }
+    return JSON.parse(text, function (k, x) { return x && typeof x === 'object' && typeof x.$d === 'number' && Object.keys(x).length === 1 ? new Date(x.$d) : x; });
+  } catch (e) { return null; }
+}
+/** 讀試算表「之前」先確定版本號（沒有就放一個新的），讀完用這個版本號存 */
+function cacheTagBeforeRead_(name) {
+  var meta = cacheMeta_(), v = meta['SC_V_' + name];
+  if (v) return v;
+  v = newCacheTag_();
+  try { CacheService.getScriptCache().put('SC_V_' + name, v, SHEET_CACHE_SECONDS); meta['SC_V_' + name] = v; } catch (e) { return ''; }
+  return v;
+}
+/** tag 一定要是讀試算表「之前」拿到的版本號（cacheTagBeforeRead_） */
+function cachePut_(name, rows, tag) {
+  if (!tag) return;
+  try {
+    var text = JSON.stringify(rows, function (k, x) { var raw = this[k]; return raw instanceof Date ? { $d: raw.getTime() } : x; });
+    // 分段：不可以把表情符號（兩個字元組成）切在兩段中間，否則存進暫存會壞掉
+    var put = {}, n = 0, pos = 0;
+    while (pos < text.length || n === 0) {
+      var end = Math.min(text.length, pos + SHEET_CACHE_CHUNK);
+      var code = text.charCodeAt(end - 1);
+      if (end < text.length && code >= 0xD800 && code <= 0xDBFF) end--;
+      put['SC_D_' + name + '_' + tag + '_' + n] = text.slice(pos, end);
+      pos = end; n++;
+      if (n > SHEET_CACHE_MAX_CHUNKS) return;
+    }
+    var c = CacheService.getScriptCache();
+    c.putAll(put, SHEET_CACHE_SECONDS);
+    var meta = JSON.stringify({ tag: tag, n: n });
+    c.put('SC_M_' + name, meta, SHEET_CACHE_SECONDS);
+    cacheMeta_()['SC_M_' + name] = meta;
+  } catch (e) { /* 暫存失敗不影響主要操作 */ }
 }
 function readAll_(name) {
   if (DB_CACHE_[name]) return DB_CACHE_[name];
-  var key = sheetCacheKey_(name);
-  if (key) {
-    try { var hit = CacheService.getScriptCache().get(key); if (hit) { DB_CACHE_[name] = JSON.parse(hit); return DB_CACHE_[name]; } } catch (e) { /* 暫存壞了就讀試算表 */ }
-  }
+  var useCache = sheetCacheOn_(name) && !IN_LOCK_;
+  if (useCache) { var hit = cacheGet_(name); if (hit) { DB_CACHE_[name] = hit; return hit; } }
+  var tag = sheetCacheOn_(name) ? cacheTagBeforeRead_(name) : '';
   var sh = sheet_(name);
   var last = sh.getLastRow();
   var width = HEADERS[name].length;
   var rows = last > 0 ? sh.getRange(1, 1, last, width).getValues() : [];
   DB_CACHE_[name] = rows;
-  if (key) {
-    try { var text = JSON.stringify(rows); if (text.length < 95000) CacheService.getScriptCache().put(key, text, SHEET_CACHE_SECONDS); } catch (e2) { /* 太大就不暫存 */ }
-  }
+  if (tag) cachePut_(name, rows, tag);
   return rows;
 }
 
@@ -2079,8 +2139,10 @@ function readAll_(name) {
 function clearAllCaches_() {
   DB_CACHE_ = {};
   try {
-    var c = CacheService.getScriptCache();
-    [SHEET.ITEMS, SHEET.UNITS, SHEET.DETAILS, SHEET.SETTINGS, SHEET.PERMS].forEach(function (n) { c.remove('SHEET_' + n); });
+    // 所有分頁換新版本號：舊的暫存全部不算數
+    var put = {}, meta = cacheMeta_();
+    cacheNames_().forEach(function (n) { var v = newCacheTag_(); put['SC_V_' + n] = v; meta['SC_V_' + n] = v; });
+    CacheService.getScriptCache().putAll(put, SHEET_CACHE_SECONDS);
     removeCatalogCache_();
   } catch (e) { /* 不影響主要操作 */ }
   clearPublicCache_();
@@ -2094,10 +2156,12 @@ function readRows_(name) {
   return readAll_(name).slice(1).map(function (r, i) { r = r.slice(); r._row = i + 2; return r; });
 }
 
+/** 寫入「之後」換新版本號（一定要在寫進試算表之後，見上面的說明） */
 function invalidate_(name) {
   delete DB_CACHE_[name];
-  var key = sheetCacheKey_(name);
-  if (key) { try { CacheService.getScriptCache().remove(key); } catch (e) { /* 不影響寫入 */ } }
+  if (!sheetCacheOn_(name)) return;
+  var v = newCacheTag_();
+  try { CacheService.getScriptCache().put('SC_V_' + name, v, SHEET_CACHE_SECONDS); cacheMeta_()['SC_V_' + name] = v; } catch (e) { /* 不影響寫入 */ }
 }
 
 function appendRows_(name, rows) {
@@ -2161,11 +2225,13 @@ function deleteRows_(name, rowNos) {
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new ApiError(ERR.SERVER_ERROR, '目前使用人數較多，請稍後再試一次。');
+  var was = IN_LOCK_;
   try {
-    // 拿到鎖後重讀，避免用到別人寫入前的快取
-    DB_CACHE_ = {};
+    // 拿到鎖後直接讀試算表（不用暫存），避免用到別人寫入前的資料
+    DB_CACHE_ = {}; CACHE_META_ = null; IN_LOCK_ = true;
     return fn();
   } finally {
+    IN_LOCK_ = was;
     lock.releaseLock();
   }
 }
@@ -2712,7 +2778,7 @@ var AUTHED_ACTIONS = {
 };
 
 function dispatch_(req) {
-  DB_CACHE_ = {};
+  DB_CACHE_ = {}; CACHE_META_ = null;
   CUR_SEC_ = null;
   var a = String(req.action || '');
   var fn;
