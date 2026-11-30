@@ -116,7 +116,7 @@ var AUTHED_ACTIONS = {
 };
 
 function dispatch_(req) {
-  DB_CACHE_ = {};
+  DB_CACHE_ = {}; CACHE_META_ = null;
   CUR_SEC_ = null;
   var a = String(req.action || '');
   var fn;
