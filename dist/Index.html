@@ -833,8 +833,21 @@ function parseTable(text) {
 /** 第一列像標題（沒有日期、有「姓名」「名稱」這類字）就拿掉 */
 const dropHeader = (rows, words) => (rows.length && words.some((w) => rows[0].join('').includes(w)) ? rows.slice(1) : rows);
 /** 公佈欄（公開資料，不含個資） */
+/**
+ * 公開資料（公佈欄、行事曆與活動、進程與章、章圖）存在這台手機（附錄第 94 點）：下次打開網站先畫出上次的內容，
+ * 背景向後端要新的，有變而且使用者還沒動畫面就重畫。只放不用登入就看得到的資料；放超過 6 小時的不用。
+ */
+const PUB_MAX_AGE = 6 * 3600000;
+const pubStore = {
+  get(k) { try { const v = JSON.parse(localStorage.getItem('pub:' + k)); return v && Date.now() - v.at < PUB_MAX_AGE ? v.data : null; } catch (e) { return null; } },
+  set(k, d) { try { localStorage.setItem('pub:' + k, JSON.stringify({ at: Date.now(), data: d })); } catch (e) { /* 空間不夠就算了 */ } },
+};
+let lastTouchAt = 0, pubRenderAt = 0, lastPublicRender = null;
+['pointerdown', 'keydown', 'input', 'scroll'].forEach((t) => window.addEventListener(t, () => { lastTouchAt = Date.now(); }, true));
+/** 公開頁面（首頁、分團頁、進程查詢）畫完時記下「怎麼重畫」 */
+function markPublicRender(fn) { lastPublicRender = fn; pubRenderAt = Date.now(); }
 let noticeData = null;
-async function loadNotices(force) { if (!noticeData || force) noticeData = (await api('notices')).notices; return noticeData; }
+async function loadNotices(force) { if (!noticeData || force) { noticeData = (await api('notices')).notices; pubStore.set('notices', noticeData); } return noticeData; }
 /** 只留全團與指定分團的公告（附錄第 73 點⑭）；secs 為 null 時全部都留 */
 const noticesFor = (list, secs) => (list || []).filter((n) => !secs || !n.target || n.target === '全團' || secs.includes(n.target));
 function noticesHtml(list, max) {
@@ -847,7 +860,7 @@ function noticesHtml(list, max) {
 }
 /** 網站內容（公開）：認識 22 團、活動時間說明、FB 網址、這個月起的集會（SPEC 附錄第 49 點） */
 let siteData = null;
-async function loadSite(force) { if (!siteData || force) { siteData = await api('siteInfo'); if (siteData.publicTabs) state.publicTabs = siteData.publicTabs; } return siteData; }
+async function loadSite(force) { if (!siteData || force) { siteData = await api('siteInfo'); if (siteData.publicTabs) state.publicTabs = siteData.publicTabs; pubStore.set('site', siteData); } return siteData; }
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 /** 月曆：ym = 'YYYY-MM'；有集會的日子上色，下面列出當月集會 */
 /** secs：只顯示全團與這些分團的集會與活動（null＝全部，並標出分團） */
@@ -928,6 +941,7 @@ function parseOpt(t) {
 }
 let infoSeq = 0;
 async function renderInfo(kind, opt) {
+  lastPublicRender = null; // 這一頁自己會背景更新
   const only = (opt && opt.only) || '';
   document.getElementById('title').textContent = '🐾 22團';
   setHeader(''); setHash(only ? '#event=' + encodeURIComponent(only) : '#' + kind);
@@ -1685,7 +1699,7 @@ async function start() {
   route();
 }
 
-function route() { if (state.mode === 'admin') prefetchAdmin(); return state.mode === 'admin' ? renderAdmin() : renderParent(); }
+function route() { lastPublicRender = null; if (state.mode === 'admin') prefetchAdmin(); return state.mode === 'admin' ? renderAdmin() : renderParent(); }
 /** 進後台 1.5 秒後，背景先抓常用頁面的資料（附錄第 93 點）；失敗就算了 */
 let prefetchTimer = 0;
 function prefetchAdmin() {
@@ -2327,7 +2341,7 @@ function onPublicTab(v) {
 /** 公開進程與章（每個分團一份；catalogData = null 會全部重新讀取） */
 async function loadCatalog(sec = '小狼') {
   if (!catalogData) catalogData = {};
-  if (!catalogData[sec]) catalogData[sec] = await api('catalog', sec === '小狼' ? {} : { section: sec });
+  if (!catalogData[sec]) { catalogData[sec] = await api('catalog', sec === '小狼' ? {} : { section: sec }); pubStore.set('catalog:' + sec, catalogData[sec]); }
   return catalogData[sec];
 }
 /** 公開查詢頁、分團頁的文字（各分團不同） */
@@ -2406,6 +2420,7 @@ function openUnitSheet(u) {
  * 各分團的公告與行事曆在分團頁（#cub、#scout…）。
  */
 function renderHome() {
+  markPublicRender(renderHome);
   document.getElementById('title').textContent = '🐾 22團';
   setHeader(''); setHash('#home');
   setTabs(PUBLIC_TABS(), 'home', onPublicTab);
@@ -2448,6 +2463,7 @@ function mountCalendarAndFb(secs) {
  * 顯示全團＋該分團的公告與行事曆。
  */
 function renderSectionPage(sec) {
+  markPublicRender(() => renderSectionPage(sec));
   setPubSec(sec);
   document.getElementById('title').textContent = '🐾 22團 ' + secFull(sec);
   setHeader(''); setHash('#' + SEC_INFO[sec].slug);
@@ -2530,6 +2546,7 @@ function wireHomeIntro(secs) {
 
 /** 進程查詢（view='progress'）或技能章查詢（view='badges'），各自一頁、各自搜尋 */
 async function renderCatalog(view, opt = {}) {
+  markPublicRender(() => renderCatalog(view, opt));
   const sec = SECTIONS.includes(opt.sec) ? opt.sec : curPubSec();
   setPubSec(sec);
   document.getElementById('title').textContent = '🐾 22團 ' + secFull(sec);
@@ -4599,8 +4616,25 @@ if (BOOT) {
   if (BOOT.images) unitImgs = BOOT.images;
   gasBase = BOOT.webUrl || '';
 }
+if (!BOOT) {
+  const st = pubStore.get('site'), no = pubStore.get('notices'), im = pubStore.get('images');
+  if (st && st.meetings) { siteData = st; if (st.publicTabs) state.publicTabs = st.publicTabs; }
+  if (Array.isArray(no)) noticeData = no;
+  SECTIONS.forEach((x) => { const c = pubStore.get('catalog:' + x); if (c && c.units) { catalogData = catalogData || {}; catalogData[x] = c; } });
+  if (im) unitImgs = im;
+  // 有上次的資料：背景拿新的；有變、而且還停在同一個公開頁面沒動過，就重畫
+  const cats = catalogData ? Object.keys(catalogData) : [];
+  if (st || no || cats.length) {
+    const before = JSON.stringify([siteData, noticeData, catalogData]);
+    const freshCat = (x) => api('catalog', x === '小狼' ? {} : { section: x }).then((c) => { catalogData[x] = c; pubStore.set('catalog:' + x, c); }).catch(() => null);
+    Promise.all([loadSite(true).catch(() => null), loadNotices(true).catch(() => null)].concat(cats.map(freshCat))).then(() => {
+      if (JSON.stringify([siteData, noticeData, catalogData]) === before) return;
+      if (lastPublicRender && lastTouchAt < pubRenderAt && !document.querySelector('.sheet-bg')) lastPublicRender();
+    });
+  }
+}
 if (unitImgs) applyUnitImages();
-else api('unitImages').then((r) => { unitImgs = r.images || {}; applyUnitImages(); }).catch(() => { unitImgs = {}; });
+if (!BOOT || !BOOT.images) api('unitImages').then((r) => { unitImgs = r.images || {}; pubStore.set('images', unitImgs); applyUnitImages(); }).catch(() => { unitImgs = unitImgs || {}; });
 if (IN_GAS) {
   // 由 GAS 提供：先問清楚網址帶了什麼（#notices 或 ?p=notices，LINE 選單用），再開始
   if (!gasBase) api('ping').then((r) => { gasBase = r.webUrl || ''; }).catch(() => {});
