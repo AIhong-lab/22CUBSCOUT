@@ -992,6 +992,7 @@ registerAdmin_('accountDelete', 'manageAccounts', function (req, who) {
     deleteRows_(SHEET.SQUAD_STAFF, loadSquadStaff_().filter(function (s) { return s.accountId === acc.accountId; }).map(function (s) { return s._row; }));
     affectedEvents = deleteRegsOfAccount_(acc.accountId);
     deleteRows_(SHEET.REQUESTS, loadRequests_().filter(function (r) { return r.accountId === acc.accountId; }).map(function (r) { return r._row; }));
+    removeLineLinksOf_(acc.accountId);
     deleteRows_(SHEET.ACCOUNTS, [acc._row]);
     logOp_(who.account.accountId, '刪除帳號', acc.accountId, '', '');
   });

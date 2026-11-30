@@ -44,6 +44,7 @@ var SHEET = {
   PROMOTIONS: '升團紀錄',
   REGIS: '年度登記',
   REGIS_FEES: '登記費用',
+  LINE_LINKS: 'LINE 連結',
   LOG: '操作日誌'
 };
 
@@ -88,6 +89,8 @@ HEADERS[SHEET.PROMOTIONS] = ['小狼ID', '原分團', '新分團', '升團日', 
 // 續團確認與三項登記（附錄第 70、80 點）：每年度每人一列；類型 童軍／服務員／團（團登記一個分團一列）
 HEADERS[SHEET.REGIS] = ['年度', '類型', '對象ID', '分團', '續團', '已登記', '應繳金額', '已繳', '備註', '更新人', '更新時間'];
 HEADERS[SHEET.REGIS_FEES] = ['年度', '童軍登記費', '服務員登記費', '團登記費', '備註', '更新人', '更新時間'];
+// 家長連結 LINE（附錄第 95 點）：LINE userId 只存在這裡，不回傳給網頁
+HEADERS[SHEET.LINE_LINKS] = ['帳號ID', 'LINE userId', '連結時間'];
 HEADERS[SHEET.LOG] = ['時間', '操作人', '動作', '對象', '修改前', '修改後'];
 
 /**
@@ -114,6 +117,7 @@ TEXT_COLUMNS[SHEET.REQUESTS] = [1, 2, 4, 9];
 TEXT_COLUMNS[SHEET.SQUAD_STAFF] = [2];
 TEXT_COLUMNS[SHEET.ROLES] = [1, 4, 5];
 TEXT_COLUMNS[SHEET.PROMOTIONS] = [1, 4, 5];
+TEXT_COLUMNS[SHEET.LINE_LINKS] = [1, 2];
 TEXT_COLUMNS[SHEET.REGIS] = [1, 3];
 TEXT_COLUMNS[SHEET.NOTICES] = [1, 5];
 TEXT_COLUMNS[SHEET.SITE] = [1, 2];
@@ -126,7 +130,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-30c';
+var APP_VERSION = '2026-11-30d';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {

@@ -129,6 +129,11 @@ function requireAccount_(token, section) {
   if (!ses || !Logic.isSessionValid({ expiresAt: ms_(ses[3]) }, Date.now())) throw fail;
   var acc = findAccountById_(Logic.clean(ses[1]));
   if (!acc || acc.status !== '啟用') throw fail;
+  return whoOfAccount_(acc, section, h);
+}
+
+/** 由帳號組出身分（登入憑證已驗證，或 LINE 已連結；附錄第 95 點） */
+function whoOfAccount_(acc, section, h) {
   var rows = loadAdminRows_().filter(function (a) { return a.accountId === acc.accountId; });
   var oids = ownerIds_();
   var isOwner = oids.length ? (oids.indexOf(acc.accountId) >= 0 && rows.length > 0) : (isReservedUsername_(acc.username) && rows.length > 0);

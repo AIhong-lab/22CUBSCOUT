@@ -186,7 +186,9 @@ function linePush_(ids, message, token) {
 
 /** 「進度」任何人都回網頁連結（不含個資）；「可晉級」「快達標」「點名」只回覆已連結 LINE 的管理員 */
 function handleKeyword_(text, lineUserId, replyToken) {
-  if (text === '進度') return lineReply_(replyToken, '查看進度請開啟網頁並登入：\n' + webUrl_());
+  // 家長的關鍵字（進度、集會、活動、請假；附錄第 95 點）
+  var pk = parentKeyword_(text, lineUserId, replyToken);
+  if (pk !== undefined) return pk;
   if (text !== '可晉級' && text !== '快達標' && text !== '點名') return null;
   // 已連結 LINE 的管理員（任何分團）；LINE 跟著人走
   var rows = loadAdminRows_(), me = rows.filter(function (a) { return a.lineUserId === lineUserId; })[0];

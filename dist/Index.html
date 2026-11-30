@@ -464,7 +464,7 @@
 // ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-11-30c';
+const APP_VERSION = '2026-11-30d';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -2244,6 +2244,12 @@ async function renderMine() {
           <button class="btn" type="submit">新增綁定</button><div class="out"></div>
         </form></details>${me.isScoutSelf ? '</div>' : ''}
     </section>
+    ${me.isScoutSelf ? '' : `<section class="card" id="plineCard"><h2>💬 連結 LINE</h2>
+      ${me.parentLine === 'admin' ? '<p style="margin:0">✅ 你已經用管理員身分連結 LINE。在 22 團官方帳號傳「進度」「集會」「活動」「請假」，也查得到自己的孩子。</p>'
+      : `<p>${me.parentLine ? '✅ 已連結。' : ''}連結後，在 22 團 LINE 官方帳號傳「<b>進度</b>」「<b>集會</b>」「<b>活動</b>」「<b>請假</b>」，就能直接查孩子的資料、幫孩子請假，不用每次登入網站。</p>
+        <p class="muted small">官方帳號不會主動傳訊息給你；登入網站還是用帳號密碼。</p>
+        <div class="row-flex"><button class="btn alt small" id="plineGo" style="margin-top:0">${me.parentLine ? '重新連結' : '取得配對碼'}</button>${me.parentLine ? '<button class="btn danger small" id="plineUn" style="margin-top:0">解除連結</button>' : ''}</div>
+        <div id="plineOut"></div>`}</section>`}
     <section class="card"><h2>📜 個資說明</h2>
       <details><summary class="fold">看完整內容（第 ${esc(own ? own.version : '')} 版）</summary>
         <div class="consent">${esc(own ? own.content : '')}</div></details>
@@ -2254,6 +2260,17 @@ async function renderMine() {
     </section>
     <section class="card"><div class="row-flex"><button class="btn ghost small" id="toProgress">🗺️ 進程查詢</button>${mineBadgeSec ? `<button class="btn ghost small" id="toBadges">🎖️ ${esc(BL(mineBadgeSec))}查詢</button>` : ''}<button class="btn ghost small" id="toHome">🏠 查詢首頁</button></div>
       <button class="btn ghost" id="lo">登出</button></section>`;
+  // 家長連結 LINE（附錄第 95 點）
+  const again = async () => { state.me = await api('me'); if (state.mode === 'admin') return goAdmin('mine'); renderParent(true); };
+  if ($('#plineGo')) $('#plineGo').onclick = (ev) => act(ev.currentTarget, async () => {
+    const r = await api('parentLineStart');
+    $('#plineOut').innerHTML = `<div class="codebox" id="plineCode">${esc(r.code)}</div>
+      <p class="small">① 打開 LINE，進到 <b>22 團官方帳號</b>的聊天室（還沒加好友要先加）。<br>② 把上面這 6 個數字傳出去。<br>③ 看到「已連結」就完成了。<br><span class="muted">${r.expiresInMin} 分鐘內有效。</span></p>
+      <div class="row-flex"><button class="btn ghost small" id="plineCopy" style="margin-top:0">📋 複製數字</button><button class="btn small" id="plineDone" style="margin-top:0">我傳好了</button></div>`;
+    $('#plineCopy').onclick = () => copyText(r.code);
+    $('#plineDone').onclick = (e2) => act(e2.currentTarget, async () => { await again(); toast(state.me.parentLine ? '已連結 LINE ✅' : '還沒收到，請確認數字有傳到官方帳號'); });
+  });
+  if ($('#plineUn')) $('#plineUn').onclick = (ev) => { if (confirm('解除後就不能在 LINE 查孩子的資料和請假了，確定嗎？')) act(ev.currentTarget, async () => { await api('parentLineUnlink'); toast('已解除連結'); await again(); }); };
   $('#lo').onclick = logout;
   $('#toProgress').onclick = () => renderCatalog('progress', mineBadgeSec || mineSecs[0] ? { sec: mineBadgeSec || mineSecs[0] } : undefined);
   if ($('#toBadges')) $('#toBadges').onclick = () => renderCatalog('badges', { sec: mineBadgeSec });
