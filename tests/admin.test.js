@@ -1381,7 +1381,8 @@ test('LINE 關鍵字「點名」（附錄第 63 點）：只回已連結的管�
 test('後台首頁提醒：個資說明與「了解幼童軍」還有【請填寫】範本文字（附錄第 65 點）', () => {
   const { call, L, A } = world();
   let al = call(L, 'adminHome').alerts;
-  assert.deepEqual(al.placeholders, ['個資告知內容', '個資告知內容（羅浮本人版）', '認識 22 團'], '預設文字還沒改');
+  // 個資告知的範本由測試環境先填好（模擬團長已填；沒填時不能同意，見 tests/brief.test.js）
+  assert.deepEqual(al.placeholders, ['認識 22 團'], '預設文字還沒改');
   assert.deepEqual(call(A, 'adminHome').alerts.placeholders, [], '服務員不顯示（改不了）');
   call(L, 'consentSave', { content: '親愛的家長您好：資料保存到離團後 180 天，備份 8 週後刪除。聯絡團長：LINE 官方帳號。' });
   call(L, 'consentSave', { audience: '羅浮本人', content: '您好：資料保存到離團後 180 天，備份 8 週後刪除。聯絡群長：LINE 官方帳號。' });

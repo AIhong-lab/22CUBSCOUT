@@ -37,6 +37,7 @@
   html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0; color: var(--text); background: #f6f7fb;
+    /* 字型只用手機、電腦本來就有的（不從外部下載，CSP 也不允許）：有裝思源黑體（Noto Sans TC）就用，否則蘋果用蘋方、Windows 用微軟正黑體 */
     font: 19px/1.7 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   }
   button, input, select, textarea { font: inherit; color: inherit; }
@@ -465,7 +466,7 @@
 // ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-11-30d';
+const APP_VERSION = '2026-12-01a';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -648,6 +649,8 @@ const isAllMode = () => state.mode === 'admin' && !!state.allMode && isTopAdmin(
 const GLOBAL_PAGES = ['allview', 'accounts', 'staff', 'perms', 'backup', 'handover', 'regis'];
 /** 兩種模式都有的頁面（內容依模式不同） */
 const BOTH_PAGES = ['notices', 'events', 'settings', 'mine', 'line', 'pub', 'more'];
+/** 網站（GitHub）比後端（Apps Script）新的時候給團長看的步驟（附錄第 72、96 點） */
+const versionWarnText = () => `網站已更新，但後端還是舊版（後端 ${state.me.serverVersion || '舊版'}／網站 ${APP_VERSION}）。請到 Apps Script：① 把最新的 dist/Code.gs 整份貼上並儲存 ② 部署 → 管理部署作業 → 選目前網站用的那一個 → ✏️ 編輯 → 版本選「建立新版本」→ 部署。不要按「新增部署作業」。（用 clasp 的步驟見 docs/SETUP.md）`;
 /** 進入全團模式（全團總覽） */
 function goAll() { if (!canLeave()) return; leaveGuard = null; state.allMode = true; state.admin = { tab: 'allview', page: null }; renderAdmin(); }
 const targetPill = (t) => `<span class="pill ${t === '全團' ? 'st-已完成待頒發' : 'st-進行中'}">${esc(t === '全團' ? '全團' : secFull(t))}</span>`;
@@ -760,12 +763,23 @@ function showMoved(message) {
 function onExpired() {
   const hadLogin = !!state.me;
   store.del('token');
+  offlineRoll.clearCache(); // 名單裡有團員姓名：登入過期也清掉（附錄第 96 點）
+  pageCache.clear();
   state.returnTo = hadLogin ? { view: state.view, cubId: state.cubId, mode: state.mode, allMode: !!state.allMode, admin: Object.assign({}, state.admin) } : null;
   state.me = null;
   renderLogin({ notice: hadLogin ? '登入已過期，請重新登入。登入後會回到剛才的畫面。' : '' });
 }
 
 function loading(text) { $app.innerHTML = `<div class="loading"><div class="paw">🐾</div><br>${esc(text || '載入中……')}</div>`; }
+/**
+ * 個資說明還有「【請填寫】」範本沒填（附錄第 96 點）：表單的同意勾選與送出按鈕停用，告訴使用者等團長填好。
+ * 後端也會擋，這裡只是讓人不用填完整張表才知道。
+ */
+function blockIncompleteConsent(c, form) {
+  if (!c || !c.incomplete || !form) return;
+  form.querySelectorAll('input[name=agree], button[type=submit]').forEach((x) => { x.disabled = true; });
+  form.insertAdjacentHTML('afterbegin', '<div class="msg warn" id="consentTodo">📝 團長還在準備個資說明（還有地方沒填好），暫時不能同意。請過幾天再來，或聯絡團長。</div>');
+}
 function msg(el, text, kind) { if (el) el.innerHTML = text ? `<div class="msg ${kind || 'err'}">${esc(text)}</div>` : ''; }
 /** 有未儲存資料的頁面設定這個函式；回傳 false 表示使用者選擇留下 */
 let leaveGuard = null;
@@ -1227,7 +1241,7 @@ function renderLogin(opt = {}) {
       <form id="f">
         <label for="u">帳號</label><input id="u" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required>
         <label for="p">密碼</label><input id="p" name="password" type="password" autocomplete="current-password" required>
-        <label class="check"><input type="checkbox" name="remember" checked> 記住我（這台裝置下次不用再登入）</label>
+        <label class="check"><input type="checkbox" name="remember"> 記住我（這台裝置下次不用再登入；公用或別人的手機請不要勾）</label>
         <button class="btn" type="submit" style="max-width:none">登入</button>
         <div class="out"></div>
       </form>
@@ -1352,7 +1366,7 @@ function renderSignup2(ctx) {
         <input id="u" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ctx.username || '')}" required>
         <label for="p">密碼（至少 8 個字）</label><input id="p" name="password" type="password" autocomplete="new-password" required>
         <label for="p2">再輸入一次密碼</label><input id="p2" name="password2" type="password" autocomplete="new-password" required>
-        <label class="check"><input type="checkbox" name="remember" checked> 記住我（這台裝置下次不用再登入）</label>
+        <label class="check"><input type="checkbox" name="remember"> 記住我（這台裝置下次不用再登入；公用或別人的手機請不要勾）</label>
         <button class="btn" type="submit">下一步</button>
         <div class="out"></div>
       </form>
@@ -1390,7 +1404,7 @@ function renderSignupRover(ctx) {
         <input id="u" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ctx.username || '')}" required>
         <label for="p">密碼（至少 8 個字）</label><input id="p" name="password" type="password" autocomplete="new-password" required>
         <label for="p2">再輸入一次密碼</label><input id="p2" name="password2" type="password" autocomplete="new-password" required>
-        <label class="check"><input type="checkbox" name="remember" checked> 記住我（這台裝置下次不用再登入）</label>
+        <label class="check"><input type="checkbox" name="remember"> 記住我（這台裝置下次不用再登入；公用或別人的手機請不要勾）</label>
         <button class="btn" type="submit">下一步</button>
         <div class="out"></div>
       </form>
@@ -1426,6 +1440,7 @@ function renderSignup3(ctx) {
       <button class="btn ghost" id="no">不同意（不建立帳號）</button>
       <button class="linkbtn" id="back">← 上一步</button>
     </section>`;
+  blockIncompleteConsent(ctx.consent, $('#f')); // 個資說明範本還沒填完（附錄第 96 點）
   $('#back').onclick = () => renderSignup2(ctx);
   $('#no').onclick = () => renderLogin({ notice: '沒有建立帳號，也沒有留下任何資料。有問題歡迎聯絡團長。' });
   bindForm($('#f'), async () => doSignup(ctx));
@@ -1484,7 +1499,7 @@ function renderRegister2(ctx) {
         <label for="p2">再輸入一次密碼</label><input id="p2" name="password2" type="password" autocomplete="new-password" required>
         <label for="nk">${isAdmin ? '你的稱呼' : '你的稱呼（孩子姓名＋稱呼，例如「王小明媽媽」）'}</label>
         <input id="nk" name="nickname" type="text" value="${esc(ctx.nickname || '')}" placeholder="${isAdmin ? '例如：陳服務員' : esc('例如：' + ctx.childName + '媽媽')}" required>
-        <label class="check"><input type="checkbox" name="remember" checked> 記住我（這台裝置下次不用再登入）</label>
+        <label class="check"><input type="checkbox" name="remember"> 記住我（這台裝置下次不用再登入；公用或別人的手機請不要勾）</label>
         <button class="btn" type="submit">${isAdmin ? '完成註冊' : '下一步：閱讀個資說明'}</button>
         <div class="out"></div>
       </form>
@@ -1517,6 +1532,7 @@ function renderRegister3(ctx) {
       <button class="btn ghost" id="no">不同意（不建立帳號）</button>
       <button class="linkbtn" id="back">← 上一步</button>
     </section>`;
+  blockIncompleteConsent(ctx.consent, $('#f'));
   $('#back').onclick = () => renderRegister2(ctx);
   $('#no').onclick = () => renderLogin({ notice: '沒有建立帳號，也沒有留下任何資料。有問題歡迎聯絡團長。' });
   bindForm($('#f'), async () => doRegister(ctx));
@@ -1552,6 +1568,7 @@ async function renderReconsent() {
       <p class="muted small">如果不同意，請登出並聯絡團長，團長可以協助刪除你的帳號。</p>
       <button class="btn ghost" id="lo">登出</button>
     </section>`;
+  blockIncompleteConsent(c, $('#f'));
   $('#lo').onclick = logout;
   bindForm($('#f'), async () => { await api('reconsent', { consentVersion: c.version }); await start(); });
 }
@@ -1582,7 +1599,10 @@ const offlineRoll = {
   write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   cache() { return this.read('rollCache', null); },
   queue() { return this.read('rollQueue', []); },
+  /** 這台手機不要暫存點名名單（我的帳號裡可以關；附錄第 96 點） */
+  off() { try { return localStorage.getItem('rollCacheOff') === '1'; } catch (e) { return false; } },
   remember(list, mid, sheet) {
+    if (this.off()) { this.clearCache(); return; }
     const c = this.cache() || {};
     const sheets = c.section === state.section && c.sheets ? c.sheets : {};
     sheets[mid] = sheet;
@@ -2109,6 +2129,7 @@ function viewMap(d) {
       ${sel.status === '已頒發' ? `<div class="msg ok">🏅 ${sel.awardDate ? fmtDate(sel.awardDate) + ' 頒發' + (sel.awardOccasion ? '・' + esc(sel.awardOccasion) : '') : '已經晉級到更高的級別，視為通過'}</div>` : ''}
       ${sel.rule ? `<p class="small"><b>晉級條件：</b>${esc(sel.rule)}</p>` : ''}
       ${sel.attendRequired ? `<p class="small">🐾 晉級出席要求：上一級頒發後已出席 ${sel.attendSinceLast}／${sel.attendRequired} 次</p>` : ''}
+      ${sel.badgeRequired ? `<p class="small">🎖️ 晉級要拿到 ${sel.badgeRequired} 個${esc(BL() || '章')}：目前 ${sel.badgeHave} 個</p>` : ''}
       <div class="bar ${sel.done === sel.total ? 'full' : ''}"><span style="width:${sel.total ? Math.round(sel.done / sel.total * 100) : 0}%"></span></div>
       ${itemsHtml(sel)}
       ${sel.status === '進行中' ? '<div class="tip">💡 完成任務後，記得在團集會時請團長或服務員幫你簽核，星星就會亮起來喔！</div>' : ''}
@@ -2228,6 +2249,7 @@ async function renderMine() {
             <label>顯示稱呼（留空則用孩子姓名）</label><input name="nickname" type="text">
             <button class="btn green" type="submit">建立本人帳號</button><div class="out"></div>
           </form></details>`;
+  blockIncompleteConsent(consent, $('#fr')); // 新增孩子要同意個資說明；範本還沒填完就先不能送（附錄第 96 點）
       })()}
       ${me.isScoutSelf ? '' : requestsHtml(me.requests)}
       ${me.isScoutSelf ? '<div style="display:none">' : ''}<details style="margin-top:12px" ${me.cubs.length ? '' : 'open'}><summary class="fold">＋ 新增孩子（送出申請，由團長審核）</summary>
@@ -2362,6 +2384,8 @@ async function loadCatalog(sec = '小狼') {
   if (!catalogData[sec]) { catalogData[sec] = await api('catalog', sec === '小狼' ? {} : { section: sec }); pubStore.set('catalog:' + sec, catalogData[sec]); }
   return catalogData[sec];
 }
+/** 資料來源說明：團長核對過官方內容後拿掉「核對中」（附錄第 96 點） */
+const srcText = (t, data) => (data && data.verified === false ? t : String(t || '').replace(/；目前是匯入的官方原文，[^。]*核對中/, ''));
 /** 公開查詢頁、分團頁的文字（各分團不同） */
 const SEC_TEXT = {
   小狼: {
@@ -2626,7 +2650,7 @@ async function renderCatalog(view, opt = {}) {
       ${sel ? `<section class="card" id="lvPanel"><h2>${lvIcon(sel.unit)} ${esc(lvName(sel.unit))}任務（${sel.items.length} 項）</h2>
         ${sel.desc ? `<p>${esc(sel.desc)}</p>` : ''}${sel.rule ? `<div class="msg info small"><b>晉級條件：</b>${esc(sel.rule)}</div>` : ''}
         ${catalogItemsHtml(sel)}</section>` : ''}
-      <p class="muted small center">${esc(T.src)}${hasBadges(sec) ? `　<button class="linkbtn" id="other">看${esc(BL(sec))} →</button>` : ''}</p>`;
+      <p class="muted small center">${esc(srcText(T.src, data))}${hasBadges(sec) ? `　<button class="linkbtn" id="other">看${esc(BL(sec))} →</button>` : ''}</p>`;
     wireSecBar();
     $$('.stage').forEach((st) => { st.onclick = () => { renderCatalog('progress', { sel: st.dataset.unit, sec }); const pn = $('#lvPanel'); if (pn && pn.scrollIntoView) pn.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     $('#q').oninput = () => drawHits(levels);
@@ -2652,7 +2676,7 @@ async function renderCatalog(view, opt = {}) {
             <div class="nm">${esc(u.unit)}</div><div class="pc">${u.items.length} 項標準</div></button>`).join('')}</div></section>`;
       }).join('')}
       <section class="card center"><button class="btn" id="other">🗺️ 去看進程</button></section>
-      <p class="muted small center">${esc(T.bsrc)}</p>`;
+      <p class="muted small center">${esc(srcText(T.bsrc, data))}</p>`;
     wireSecBar();
     $$('.badge').forEach((bd) => { bd.onclick = () => openUnitSheet(badges.find((u) => u.unit === bd.dataset.unit)); });
     $('#q').oninput = () => drawHits(badges);
@@ -2926,7 +2950,7 @@ const ADMIN_PAGES = {
     const al = h.alerts;
     const alerts = [];
     // 後端還是舊版（網頁已更新但 Apps Script 沒部署新版本）：只提醒團長（附錄第 72 點）
-    if (isLeader() && state.me.serverVersion !== APP_VERSION) alerts.push(['red', '🔄', `網站已更新，但後端還是舊版（後端 ${state.me.serverVersion || '舊版'}／網站 ${APP_VERSION}）。請到 Apps Script：① 把最新的 dist/Code.gs 整份貼上並儲存 ② 部署 → 管理部署作業 → 選目前網站用的那一個 → ✏️ 編輯 → 版本選「建立新版本」→ 部署。不要按「新增部署作業」。`]);
+    if (isLeader() && state.me.serverVersion !== APP_VERSION) alerts.push(['red', '🔄', versionWarnText()]);
     if (al.pendingRequests) alerts.push(['red', '📝', `有 ${al.pendingRequests} 筆註冊申請等待審核`]);
     if (al.payReports) alerts.push(['yellow', '💰', `有 ${al.payReports} 筆「家長說已繳費」等你對帳（公告與活動 → 活動報名）`]);
     if (al.pendingReports) alerts.push(['yellow', '🙋', `有 ${al.pendingReports} 筆家長回報等你確認（進程 → 家長回報）`]);
@@ -2947,7 +2971,7 @@ const ADMIN_PAGES = {
     const todo = [];
     h.pending.forEach((p) => todo.push([p, `${unitLabel(p)} 達標（${fmtDate(p.eligibleDate)}）`, '待頒章', 'st-已頒發']));
     (h.trials || []).filter((t) => t.ready).forEach((t) => todo.push([t, `體驗 ${t.count}／${t.need} 次`, '可入團', 'st-進行中']));
-    h.waiting.forEach((p) => todo.push([p, `${unitLabel(p)} 項目完成，${p.waitingUntil ? '間隔到 ' + fmtDate(p.waitingUntil) + ' 才滿' : '出席 ' + p.attendSinceLast + '／' + p.attendRequired + ' 次'}`, '等條件', 'st-未開始']));
+    h.waiting.forEach((p) => todo.push([p, `${unitLabel(p)} 項目完成，${p.waitingUntil ? '間隔到 ' + fmtDate(p.waitingUntil) + ' 才滿' : p.badgeRequired && p.badgeHave < p.badgeRequired ? '章 ' + p.badgeHave + '／' + p.badgeRequired + ' 個' : '出席 ' + p.attendSinceLast + '／' + p.attendRequired + ' 次'}`, '等條件', 'st-未開始']));
     h.near.forEach((p) => todo.push([p, `${unitLabel(p)} 還差 ${p.remaining} 項`, '快達標', 'st-已完成待頒發']));
     // 完成期限（稚齡；附錄第 77 點：只提醒、不擋頒章）
     (h.due || []).forEach((p) => todo.push([p, `${unitLabel(p)} 完成期限 ${fmtDate(p.deadline)}（已完成 ${p.done}／${p.total}）`, p.over ? '已過期限' : '快到期', p.over ? 'st-未開始' : 'st-進行中']));
@@ -3025,6 +3049,9 @@ const ADMIN_PAGES = {
         ${cat === '技能章' ? `<button class="chip" id="newBadge">＋ 新增${esc(BL())}</button>` : ''}</div>
       <div class="row-flex"><button class="btn ghost small" id="chk">🔍 檢查項目總表${errN ? `（${errN} 個問題）` : ''}</button><button class="btn ghost small" id="exp">⬇️ 匯出 CSV</button><button class="btn ghost small" id="rl">🔄 重新載入</button></div>
       <div id="chkOut"></div></section>
+    ${d.verifyNeeded ? `<section class="card" id="verifyCard">${d.verified
+      ? '<p style="margin:0">✅ 已核對：公開查詢頁不再顯示「核對中」。<button class="linkbtn" id="unverify">改回核對中</button></p>'
+      : '<div class="msg warn" style="margin-top:0"><b>這個分團的進程與章是匯入的官方原文，還沒核對。</b>公開查詢頁會寫「團長核對中」。請逐級對照總會最新版本，有錯就在下面修改；全部確認後按「核對完成」。</div><button class="btn green" id="verify">✅ 核對完成</button>'}</section>` : ''}
     ${sel ? `<section class="card"><h2>${iconOf(sel)} ${esc(unitLabel(sel))}${sel.group ? ` <span class="pill st-進行中">${esc(sel.group)}</span>` : ''}</h2>
       <div class="row-flex" style="margin-bottom:6px"><span style="font-size:56px;line-height:1">${iconOf(sel)}</span>
         <span class="grow"><label class="btn ghost small" style="display:inline-block;margin-top:0;cursor:pointer">🖼️ 上傳這個章的圖片<input type="file" accept="image/*" id="uimg" hidden></label>
@@ -3092,6 +3119,8 @@ const ADMIN_PAGES = {
         close(); catalogData = null; toast('已新增 ' + r.id); go({});
       });
     });
+    const vf = $('#verify'); if (vf) vf.onclick = () => { if (confirm('確定這個分團的進程與章都核對過了？公開查詢頁會拿掉「核對中」。')) act(vf, async () => { await api('progressVerify', { verified: true }); catalogData = null; toast('已標記核對完成'); go({}); }); };
+    const uv = $('#unverify'); if (uv) uv.onclick = () => act(uv, async () => { await api('progressVerify', { verified: false }); catalogData = null; go({}); });
     $$('[data-add]').forEach((b) => { b.onclick = () => addSheet(b.dataset.add); });
     const ns = $('#newSec'); if (ns) ns.onclick = () => addSheet(null);
     $$('[data-rsec]').forEach((b) => {
@@ -3277,7 +3306,13 @@ const ADMIN_PAGES = {
       <p class="small">${me.lineLinked ? '✅ 你已連結 LINE 通知，團員達標時會在 LINE 收到提醒，也可以在官方帳號輸入「點名」「可晉級」「快達標」。' : '連結後可收到達標提醒，並在官方帳號使用「點名」「可晉級」「快達標」關鍵字。'}</p>
       <div class="row-flex"><button class="btn alt small" id="mineLineGo">${me.lineLinked ? '重新連結 LINE' : '取得配對碼'}</button>
       ${me.lineLinked ? '<button class="btn danger small" id="mineLineUn">解除連結</button>' : ''}</div><div id="mineLineOut"></div></section>`;
-    $app.insertAdjacentHTML('afterbegin', backBtn() + lineCard);
+    // 離線點名：這台手機要不要暫存名單（附錄第 96 點）
+    const offCard = me.role ? `<section class="card" id="offRollCard"><h2>📴 離線點名</h2>
+      <p class="small">${offlineRoll.off() ? '這台手機<b>不會</b>暫存點名名單；沒有網路時不能點名。' : '打開點名頁時，這台手機會暫存那一場的名單（團員姓名），沒有網路也能點名。<b>登出或登入過期時會自動清除。</b>'}</p>
+      <p class="muted small">用別人的手機、公用電腦時，請關掉，並記得登出。</p>
+      <button class="btn ${offlineRoll.off() ? 'alt' : 'ghost'} small" id="offRollTog">${offlineRoll.off() ? '開啟離線點名' : '關閉（不在這台手機暫存名單）'}</button></section>` : '';
+    $app.insertAdjacentHTML('afterbegin', backBtn() + lineCard + offCard);
+    const ort = $('#offRollTog'); if (ort) ort.onclick = () => { try { if (offlineRoll.off()) localStorage.removeItem('rollCacheOff'); else { localStorage.setItem('rollCacheOff', '1'); offlineRoll.clearCache(); } } catch (e) {} toast(offlineRoll.off() ? '已關閉，這台手機不再暫存名單' : '已開啟離線點名'); goAdmin('mine'); };
     wireBack();
     $('#mineLineGo').onclick = (ev) => act(ev.currentTarget, async () => {
       const r = await api('lineLinkStart');
@@ -3319,10 +3354,12 @@ const ADMIN_PAGES = {
           <button class="btn alt" type="submit">儲存網站內容</button><div class="out"></div></form></section>` : ''}
       ${d.canConsent && showGlobal ? `<section class="card"><h2>📜 個資說明（家長註冊時看到的內容）</h2>
         <p class="muted small">目前是第 ${esc(d.consent ? d.consent.version : '－')} 版${d.consent && d.consent.effective ? '（' + fmtDate(d.consent.effective) + ' 起）' : ''}。儲存後會變成新的一版，舊版保留；<b>已綁定的家長下次登入要重新同意</b>。</p>
+        ${(d.consent && d.consent.placeholders && d.consent.placeholders.length) ? `<div class="msg warn"><b>📝 還有 ${d.consent.placeholders.length} 個地方要填</b>（填完以前家長不能同意、不能註冊）：<br>${d.consent.placeholders.map((x) => '・' + esc(x)).join('<br>')}<br>請把整段「【請填寫…】」換成實際內容，例如「180 天」「8 週」「22 團 LINE 官方帳號」，再按「儲存為新版本」。</div>` : ''}
         <form id="fc"><textarea name="content" style="min-height:260px">${esc(d.consent ? d.consent.content : '')}</textarea>
           <button class="btn alt" type="submit">儲存為新版本</button><div class="out"></div></form></section>` : ''}
       ${d.canConsent && showGlobal ? `<section class="card"><h2>📜 個資說明（羅浮本人註冊時看到的成年人版）</h2>
         <p class="muted small">目前是第 ${esc(d.roverConsent ? d.roverConsent.version : '－')} 版。和家長版分開計算；儲存後<b>已綁定的羅浮本人下次登入要重新同意</b>，家長不受影響。</p>
+        ${(d.roverConsent && d.roverConsent.placeholders && d.roverConsent.placeholders.length) ? `<div class="msg warn"><b>📝 還有 ${d.roverConsent.placeholders.length} 個地方要填</b>（填完以前家長不能同意、不能註冊）：<br>${d.roverConsent.placeholders.map((x) => '・' + esc(x)).join('<br>')}<br>請把整段「【請填寫…】」換成實際內容，例如「180 天」「8 週」「22 團 LINE 官方帳號」，再按「儲存為新版本」。</div>` : ''}
         <form id="fcr"><textarea name="content" style="min-height:220px">${esc(d.roverConsent ? d.roverConsent.content : '')}</textarea>
           <button class="btn alt" type="submit">儲存為新版本</button><div class="out"></div></form></section>` : ''}`;
     wireBack();
@@ -3452,7 +3489,7 @@ const ADMIN_PAGES = {
     const orig = Object.assign({}, marks);
     $app.innerHTML = `
       <section class="card"><h2>📋 點名</h2>
-        ${off ? '<div class="msg warn" id="offBanner">📴 現在沒有網路。可以照常點名，按「儲存」會先存在這台手機，有網路時自動上傳。</div>' : ''}
+        ${off ? '<div class="msg warn" id="offBanner">📴 現在沒有網路。可以照常點名，按「儲存」會先存在這台手機，有網路時自動上傳。</div>' : offlineRoll.off() ? '' : '<p class="muted small" style="margin:0 0 6px">📴 這台手機會暫存這一場的名單，沒有網路也能點名；登出時自動清除（「我的帳號」可以關掉）。</p>'}
         ${offlineRoll.queue().length ? `<div class="msg info" id="queueBanner">📤 有 ${offlineRoll.queue().length} 筆點名還沒上傳。<button type="button" class="linkbtn" id="syncNow">現在上傳</button></div>` : ''}
         <select class="full" id="mSel">${meetings.map((m) => `<option value="${esc(m.meetingId)}" ${m.meetingId === mid ? 'selected' : ''}>${fmtDate(m.date)}　${esc(m.name)}</option>`).join('')}</select>
         ${squadChips(sheet.squads, squad)}
@@ -3743,7 +3780,7 @@ const ADMIN_PAGES = {
       let actions = '';
       if (L && u.status === '已完成待頒發') actions = `<button class="btn alt small" data-award="${esc(u.unit)}">🏅 頒章</button>`;
       if (L && u.status === '已頒發' && u.awardDate) actions = `<button class="btn ghost small" data-aedit="${esc(u.unit)}">修改頒章</button> <button class="btn danger small" data-arevoke="${esc(u.unit)}">撤銷頒章</button>`;
-      const elig = u.status === '已完成待頒發' ? (u.eligible ? `<div class="msg ok small">✅ 已達標（${fmtDate(u.eligibleDate)}）</div>` : `<div class="msg warn small">⏳ ${u.waitingUntil ? '晉級間隔到 ' + fmtDate(u.waitingUntil) + ' 才滿' : u.attendRequired ? '出席 ' + u.attendSinceLast + '／' + u.attendRequired + ' 次' : '上一級尚未頒發'}</div>`) : '';
+      const elig = u.status === '已完成待頒發' ? (u.eligible ? `<div class="msg ok small">✅ 已達標（${fmtDate(u.eligibleDate)}）</div>` : `<div class="msg warn small">⏳ ${u.waitingUntil ? '晉級間隔到 ' + fmtDate(u.waitingUntil) + ' 才滿' : u.badgeRequired && u.badgeHave < u.badgeRequired ? '已拿到 ' + u.badgeHave + '／' + u.badgeRequired + ' 個' + esc(BL(c.section) || '章') : u.attendRequired ? '出席 ' + u.attendSinceLast + '／' + u.attendRequired + ' 次' : '上一級尚未頒發'}</div>`) : '';
       const due = u.deadline && u.status !== '已頒發' ? `<div class="msg ${u.deadlineState === 'over' ? 'warn' : 'info'} small">📅 完成期限 ${fmtDate(u.deadline)}${u.deadlineState === 'over' ? '（已超過，只是提醒，不影響頒章）' : u.deadlineState === 'soon' ? '（快到了）' : ''}</div>` : '';
       return `<details class="unit bd-${esc(u.status)}"><summary><div class="head"><span class="name">${iconOf(u)} ${esc(unitLabel(u))}</span><span class="pill st-${esc(u.status)}">${esc(u.status)}</span></div>
         ${u.status === '已頒發' ? `<div class="muted small">🏅 ${u.awardDate ? fmtDate(u.awardDate) + (u.awardOccasion ? '・' + esc(u.awardOccasion) : '') : '已晉級，視為通過'}</div>` : `<div class="muted small">⭐ ${u.done}／${u.total}</div><div class="bar ${pct === 100 ? 'full' : ''}"><span style="width:${pct}%"></span></div>`}
@@ -3930,7 +3967,7 @@ const ADMIN_PAGES = {
         <div class="list-row"><span class="grow">📋 最近一場集會<br><span class="s">${x.lastMeeting ? `${fmtDate(x.lastMeeting.date)} ${esc(x.lastMeeting.name)}・出席 ${x.lastMeeting.present} 人` : '還沒有集會'}</span></span></div>
         <div class="list-row"><span class="grow">📅 下一場集會<br><span class="s">${x.nextMeeting ? `${fmtDate(x.nextMeeting.date)} ${esc(x.nextMeeting.name)}` : '行事曆還沒有之後的集會'}</span></span></div>
         <button class="btn ghost small" data-jump="${esc(x.section)}|">進入${esc(secFull(x.section))}後台 ›</button></section>`;
-    $app.innerHTML = `<section class="card"><h2>🏕️ 全團總覽 <span class="s">${fmtDate(d.today)}</span></h2>
+    $app.innerHTML = `${state.me.serverVersion !== APP_VERSION ? `<section class="card" id="verWarn"><div class="alert red"><span>🔄</span><span>${esc(versionWarnText())}</span></div></section>` : ''}<section class="card"><h2>🏕️ 全團總覽 <span class="s">${fmtDate(d.today)}</span></h2>
         <div class="stats3" style="margin-top:0"><div class="statbox"><b>${T.active}</b>在團</div><div class="statbox"><b>${T.trial}</b>體驗</div><div class="statbox"><b>${T.requests + T.pendingAwards + T.pendingReports}</b>待處理</div></div>
         <p class="muted small" style="margin-bottom:0">這一頁只有數字，要處理請點數字或「進入後台」，會切到那個分團。${d.unassigned ? `<br>📝 還沒指定分團的申請 ${d.unassigned} 筆（在任一分團的「帳號申請」都看得到）。` : ''}</p></section>
       <div id="allGrid">${d.sections.map(secCard).join('')}</div>

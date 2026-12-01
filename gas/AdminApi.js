@@ -582,7 +582,7 @@ registerAdmin_('cubAdminDetail', 'viewOverview', function (req, who) {
       var info = units[u.category + '|' + u.unit] || {};
       return {
         category: u.category, unit: u.unit, group: info.group || '', order: info.order || 9999, status: u.status, done: u.done, total: u.total,
-        eligible: u.eligible, eligibleDate: u.eligibleDate, waitingUntil: u.waitingUntil || '', attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
+        eligible: u.eligible, eligibleDate: u.eligibleDate, waitingUntil: u.waitingUntil || '', attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0, badgeRequired: u.badgeRequired || 0, badgeHave: u.badgeHave || 0,
         deadline: u.deadline || '', deadlineState: u.deadlineState || '',
         lastCompletionDate: u.lastCompletionDate, awardDate: u.awardDate, awardOccasion: u.awardOccasion || '',
         items: u.items.map(function (i) {
@@ -649,7 +649,7 @@ registerAdmin_('award', 'award', function (req, who) {
       var v = Logic.validateAwardDate(date, u.lastCompletionDate, ctx.today);
       if (!v.ok) { errors.push(label + '：' + v.error); return; }
       if (!u.eligible) {
-        warnings.push(label + '：' + (u.waitingUntil ? '晉級間隔要到 ' + u.waitingUntil + ' 才滿' : '上一級頒發後出席 ' + (u.attendSinceLast || 0) + '／' + (u.attendRequired || 0) + ' 次，尚未達到'));
+        warnings.push(label + '：' + (u.waitingUntil ? '晉級間隔要到 ' + u.waitingUntil + ' 才滿' : u.badgeRequired && u.badgeHave < u.badgeRequired ? '已拿到 ' + u.badgeHave + '／' + u.badgeRequired + ' 個章，尚未達到' : '上一級頒發後出席 ' + (u.attendSinceLast || 0) + '／' + (u.attendRequired || 0) + ' 次，尚未達到'));
       }
       ok.push({ cub: cub, unit: u });
     });
@@ -1036,9 +1036,9 @@ registerAdmin_('settingsGet', 'manageSettings', function (req, who) {
         value: s.type === 'bool' ? (v ? '是' : '否') : String(v), sheetValue: raw[s.key] === undefined ? '' : raw[s.key], error: errs[s.key] || ''
       };
     }),
-    consent: c && canShared_(who, '個資告知') ? { version: c.version, content: c.content, effective: c.effective } : null,
+    consent: c && canShared_(who, '個資告知') ? { version: c.version, content: c.content, effective: c.effective, placeholders: Logic.consentPlaceholders(c.content) } : null,
     // 羅浮本人（成年人版）告知（附錄第 73 點⑲）
-    roverConsent: (function () { var rc = latestConsent_(Logic.ROVER_AUDIENCE); return rc && canShared_(who, '個資告知') ? { version: rc.version, content: rc.content, effective: rc.effective } : null; })()
+    roverConsent: (function () { var rc = latestConsent_(Logic.ROVER_AUDIENCE); return rc && canShared_(who, '個資告知') ? { version: rc.version, content: rc.content, effective: rc.effective, placeholders: Logic.consentPlaceholders(rc.content) } : null; })()
   };
 });
 
@@ -1073,6 +1073,7 @@ registerAdmin_('settingsSave', 'manageSettings', function (req, who) {
     });
     if (ups.length) updateRows_(SHEET.SETTINGS, ups);
     if (adds.length) appendRows_(SHEET.SETTINGS, adds);
+    if (keys.some(function (k) { return /^進程內容已核對|^晉級所需/.test(k); })) removeCatalogCache_();
     // [修補] 若修改了「共用功能權限：*」且已有「權限設定」分頁，同步更新對應列避免兩邊打架
     if (ss_().getSheetByName(SHEET.PERMS)) {
       var pRows = readRows_(SHEET.PERMS), pUps = [];
@@ -1099,6 +1100,9 @@ registerAdmin_('consentSave', 'manageSettings', function (req, who) {
   var content = String(req.content || '').replace(/\r\n/g, '\n').trim();
   if (content.length < 20) throw new ApiError(ERR.BAD_INPUT, '個資說明內容太短了。');
   if (content.length > 10000) throw new ApiError(ERR.BAD_INPUT, '個資說明最多 10000 字。');
+  // 還有範本沒填就存成新版，所有家長都會被要求重新同意、卻又不能同意（附錄第 96 點）：直接擋下
+  var ph = Logic.consentPlaceholders(content);
+  if (ph.length) throw new ApiError(ERR.BAD_INPUT, '還有 ' + ph.length + ' 個地方沒填：' + ph.join('、') + '。請換成實際內容再儲存。');
   // audience：空白＝家長版；「羅浮本人」＝成年人版（附錄第 73 點⑲），版本各自計算
   var aud = consentAudience_(req.audience);
   return withLock_(function () {
@@ -1828,5 +1832,21 @@ registerAdmin_('squadSave', 'manageCubs', function (req, who) {
     }
     logOp_(who.account.accountId, '小隊設定', Logic.clean(req.type), cur.join('、'), r.list.join('、') + (moved ? '（更新 ' + moved + ' 位小狼）' : ''));
     return { squads: r.list, moved: moved };
+  });
+});
+
+/** 童軍、羅浮進程內容核對完成（或取消）：{ verified: true|false }（附錄第 96 點） */
+registerAdmin_('progressVerify', 'manageItems', function (req, who) {
+  var sec = Logic.progressSec(curSec_()), m = Logic.progressModule(sec);
+  if (!m || !m.needsVerify) throw new ApiError(ERR.BAD_INPUT, '這個分團不需要核對。');
+  var key = '進程內容已核對（' + sec + '）', val = req.verified === false ? '否' : '是';
+  return withLock_(function () {
+    var r = readRows_(SHEET.SETTINGS).filter(function (x) { return Logic.clean(x[0]) === key; })[0];
+    var def = Logic.SETTINGS.filter(function (s) { return s.key === key; })[0];
+    if (r) updateRows_(SHEET.SETTINGS, [{ row: r._row, values: [key, val, r[2] === undefined ? '' : r[2]] }]);
+    else appendRows_(SHEET.SETTINGS, [[key, val, def ? def.desc : '']]);
+    logOp_(who.account.accountId, '進程內容核對', sec, r ? Logic.clean(r[1]) : '', val);
+    removeCatalogCache_();
+    return { verified: val === '是' };
   });
 });

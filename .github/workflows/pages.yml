@@ -1,0 +1,44 @@
+# GitHub Pages：只發佈網站需要的檔案（SPEC 附錄第 96 點）
+# 以前 Pages 直接發佈整個 repo（規格、手冊、gas/ 程式都在網站上）；改成只放：
+#   web/                    → 網站本體（網址不變：/22CUBSCOUT/web/）
+#   index.html              → 根目錄轉址到 web/
+#   docs/line-richmenu.jpg  → LINE 圖文選單圖片（試算表選單「安裝 LINE 圖文選單」從這裡抓）
+# 團長要做一次：GitHub repo → Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
+name: 發佈網站
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 組出要發佈的檔案
+        run: |
+          mkdir -p _site/docs
+          cp -r web _site/web
+          cp index.html _site/index.html
+          cp docs/line-richmenu.jpg _site/docs/line-richmenu.jpg
+          touch _site/.nojekyll
+          find _site -type f | sort
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

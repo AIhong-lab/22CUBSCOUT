@@ -94,12 +94,12 @@ var Logic = (function () {
     // minMonths：「經 N 個月以上」的最少月數（第一級從入團日起算，其餘從上一級頒發日起算），未滿只提醒、頒章時再確認
     '童軍': {
       levels: ['初級', '中級', '高級', '獅級', '長城', '國花'], intervalLevels: [], badgeGroups: ['服務類', '技能類', '健身類', '興趣類'], idPrefix: '童軍-',
-      shareWith: ['行義'], badgeLabel: '專科章', levelAttendDef: 0,
+      shareWith: ['行義'], badgeLabel: '專科章', levelAttendDef: 0, needsVerify: true,
       minMonths: { '初級': 2, '中級': 4, '高級': 5, '獅級': 6, '長城': 8, '國花': 8 }
     },
     // 羅浮：見習羅浮的「途徑1」「途徑2」完成其中一條；服務羅浮的「主題活動」任選一項，其他（基本要求）全部完成
     '羅浮': {
-      levels: ['見習羅浮', '授銜羅浮', '服務羅浮'], intervalLevels: [], badgeGroups: [], idPrefix: '羅浮-', levelAttendDef: 0,
+      levels: ['見習羅浮', '授銜羅浮', '服務羅浮'], intervalLevels: [], badgeGroups: [], idPrefix: '羅浮-', levelAttendDef: 0, needsVerify: true,
       minMonths: { '授銜羅浮': 6, '服務羅浮': 12 },
       levelRules: { '見習羅浮': { anyGroup: true }, '服務羅浮': { pickOne: ['主題活動'] } }
     }
@@ -366,6 +366,11 @@ var Logic = (function () {
     { key: '開放小隊長點名', type: 'bool', def: true, desc: '是：童軍以上的正副小隊長，用自己的本人帳號可以幫自己的小隊點當天的名。否：只有團長、服務員能點名' },
     { key: '每日註冊申請上限', type: 'int', def: 30, min: 5, max: 500, desc: '24 小時內最多幾個新帳號送出註冊申請，超過就暫停註冊（防止濫用）' }
   ];
+  // 晉級所需技能章枚數（附錄第 96 點）：小狼用原本的鍵；預設 0＝不要求。官方枚數請團長自己查證後填
+  LEVELS.slice(1).forEach(function (lv) {
+    SETTINGS.push({ key: '晉級所需技能章枚數：' + lv, scope: 'cub', optional: true, type: 'int', def: 0, min: 0, max: 50,
+      desc: lv + '級：要拿到幾個技能章（累計，不分種類）才達標；填 0 表示不要求' });
+  });
   // 各分團自己的設定（附錄第 73 點⑥⑧）：小狼用原本的鍵，其他分團的鍵後面加「（分團）」；沒填就用預設值，不算錯誤
   SETTINGS.filter(function (s) { return s.scope === 'section'; }).forEach(function (s) {
     SECTIONS.filter(function (sec) { return sec !== DEFAULT_SECTION; }).forEach(function (sec) {
@@ -390,6 +395,15 @@ var Logic = (function () {
       });
       add('期限前幾天提醒', 30, { min: 0, max: 180, desc: sec + '：離完成期限剩幾天時列入「快到期」（後台首頁與團員頁）' });
     }
+    if (m.badgeGroups.length) {
+      var bl = m.badgeLabel || '技能章';
+      m.levels.forEach(function (lv, i) {
+        if (i === 0) return;
+        add('晉級所需技能章枚數：' + lv, 0, { min: 0, max: 50, desc: sec + '：' + lv + '要拿到幾個' + bl + '（累計，不分種類）才達標；填 0 表示不要求' });
+      });
+    }
+    // 匯入的官方進程內容由團長核對後勾選，公開查詢頁就不再顯示「核對中」（附錄第 96 點）
+    if (m.needsVerify) add('進程內容已核對', false, { type: 'bool', min: undefined, max: undefined, desc: sec + '：匯入的官方進程與章的內容已經核對過（勾「是」後公開查詢頁不再顯示「核對中」）' });
     if (m.minMonths) {
       m.levels.forEach(function (lv, i) {
         if (!(lv in m.minMonths)) return;
@@ -426,6 +440,10 @@ var Logic = (function () {
       p.deadlines = {};
       m.levels.forEach(function (lv) { p.deadlines[lv] = g('完成期限月數：' + lv) || 0; });
       p.deadlineWarnDays = g('期限前幾天提醒') || 0;
+    }
+    if (m.badgeGroups.length) {
+      p.badgeNeed = {};
+      m.levels.forEach(function (lv, i) { if (i > 0) p.badgeNeed[lv] = g('晉級所需技能章枚數：' + lv) || 0; });
     }
     if (m.minMonths) {
       p.minMonths = {};
@@ -939,6 +957,9 @@ var Logic = (function () {
 
     var currentLevel = null;
     LV.forEach(function (lv) { if (awarded[lv]) currentLevel = lv; });
+    // 已頒發的技能章（不是進程級別的頒章）的日期，由舊到新（晉級所需技能章枚數用；附錄第 96 點）
+    var badgeDates = Object.keys(awarded).filter(function (u) { return LV.indexOf(u) < 0 && u !== NEWBIE && awarded[u] && isDateStr(awarded[u].date); })
+      .map(function (u) { return awarded[u].date; }).sort();
     var nextLevel = currentLevel === null ? LV[0] : (LV[LV.indexOf(currentLevel) + 1] || null);
 
     // 依類別與名稱分組（只算這個分團的啟用項目）
@@ -988,9 +1009,11 @@ var Logic = (function () {
         var isNb = M.newbie && g.unit === NEWBIE;
         var e = eligibility(g.category, g.unit, allDone, u.lastCompletionDate, awarded, p.intervalMonths, p.today,
           isNb && p.newbieAfter ? attended.filter(function (d) { return d > p.newbieAfter; }) : attended,
-          isNb ? (p.newbieAttendCount || 0) : (p.levelAttendCount || 0), M, p.minMonths, p.joinDate);
+          isNb ? (p.newbieAttendCount || 0) : (p.levelAttendCount || 0), M, p.minMonths, p.joinDate,
+          g.category === CATEGORY.PROGRESS && p.badgeNeed ? (p.badgeNeed[g.unit] || 0) : 0, badgeDates);
         u.eligible = e.eligible; u.eligibleDate = e.date; u.waitingUntil = e.waitingUntil || null;
         if (e.attendRequired) { u.attendRequired = e.attendRequired; u.attendSinceLast = e.attendSinceLast; }
+        if (e.badgeRequired) { u.badgeRequired = e.badgeRequired; u.badgeHave = e.badgeHave; }
         // 完成期限（稚齡；附錄第 73 點⑨：只提醒、不擋頒章）：只看正在挑戰的那一級
         if (g.category === CATEGORY.PROGRESS && g.unit === nextLevel && p.deadlines) {
           var dl = levelDeadline(LV, g.unit, awarded, p.joinDate, p.deadlines[g.unit]);
@@ -1057,7 +1080,7 @@ var Logic = (function () {
    *    （0 表示不要求；請假不算）；狼、鹿、豹另需今天 ≥ 上一級頒發日期 + 間隔月數。
    * 回傳的 date 是「達標日期」= 以上各條件都滿足的最早日期。
    */
-  function eligibility(category, unit, allDone, lastDate, awarded, intervalMonths, today, attended, attendNeed, mod, minMonths, joinDate) {
+  function eligibility(category, unit, allDone, lastDate, awarded, intervalMonths, today, attended, attendNeed, mod, minMonths, joinDate, badgeNeed, badgeDates) {
     if (!allDone) return { eligible: false, date: null };
     if (category === CATEGORY.BADGE) return { eligible: true, date: lastDate };
     var M = mod || PROGRESS_MODULES[DEFAULT_SECTION], LV = M.levels;
@@ -1090,6 +1113,17 @@ var Logic = (function () {
         return out;
       }
       if (after[attendNeed - 1] > date) date = after[attendNeed - 1];
+    }
+    // 晉級所需技能章枚數（累計；附錄第 96 點）：達標日是拿到第 N 個章的那一天
+    if (badgeNeed > 0) {
+      var bd = badgeDates || [];
+      out.badgeRequired = badgeNeed;
+      out.badgeHave = bd.length;
+      if (bd.length < badgeNeed) {
+        out.eligible = false; out.date = null; out.reason = '技能章枚數未達';
+        return out;
+      }
+      if (bd[badgeNeed - 1] > date) date = bd[badgeNeed - 1];
     }
     if (today < date) { out.eligible = false; out.date = null; out.waitingUntil = date; return out; }
     out.eligible = true; out.date = date;
@@ -1337,6 +1371,9 @@ var Logic = (function () {
     if (!(iter > 0)) return false;
     return constantTimeEqual(hashPassword(pw, salt, iter, hmacHex), s);
   }
+
+  /** 文字裡還沒填的範本「【請填寫：……】」（附錄第 96 點） */
+  function consentPlaceholders(text) { return String(text || '').match(/【請填寫[^】]*】/g) || []; }
 
   function constantTimeEqual(a, b) {
     if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -1795,6 +1832,7 @@ var Logic = (function () {
   }
 
   return {
+    consentPlaceholders: consentPlaceholders,
     LEVELS: LEVELS, NEWBIE: NEWBIE, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,
     SETTINGS: SETTINGS, PERMISSIONS: PERMISSIONS, CUB_ID_COLUMNS: CUB_ID_COLUMNS,
@@ -1833,7 +1871,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Logic;
 var TZ = 'Asia/Taipei';
 
 /** 密碼雜湊次數（0B 實測 1000 次約 380 毫秒；雜湊字串會記錄次數，日後調整不影響舊密碼） */
-var HASH_ITERATIONS = 2000;
+// 密碼雜湊次數（附錄第 96 點由 2000 提高；舊帳號在下次登入成功時自動換成新的次數）
+var HASH_ITERATIONS = 4000;
 
 /** 第一位團長邀請碼的有效時數（setup 產生） */
 var FIRST_LEADER_INVITE_HOURS = 72;
@@ -1956,7 +1995,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-30d';
+var APP_VERSION = '2026-12-01a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -2814,6 +2853,8 @@ function apiCatalog_(req) {
   var hit = cache.get(ckey);
   if (hit) return JSON.parse(hit);
   var unitsInfo = loadUnits_(sec);
+  // 匯入的官方內容還沒核對（童軍、羅浮）：公開頁面顯示「核對中」（附錄第 96 點）
+  var verified = !Logic.progressModule(sec).needsVerify || Logic.sectionSetting(loadSettings_().values, '進程內容已核對', sec) === true;
   var byItem = loadDetails_().byItem;
   var groups = {}, order = [];
   loadItems_().items.forEach(function (it) {
@@ -2826,7 +2867,7 @@ function apiCatalog_(req) {
     }
     groups[k].items.push({ section: it.section, text: it.text, details: detailsView_(byItem, it.id) });
   });
-  var out = { units: order.map(function (k) { return groups[k]; }).sort(function (a, b) { return a.order - b.order; }), section: sec, levels: Logic.levelsOf(sec), badgeGroups: Logic.progressModule(sec).badgeGroups, badgeLabel: Logic.progressModule(sec).badgeLabel || '技能章' };
+  var out = { units: order.map(function (k) { return groups[k]; }).sort(function (a, b) { return a.order - b.order; }), section: sec, levels: Logic.levelsOf(sec), verified: verified, badgeGroups: Logic.progressModule(sec).badgeGroups, badgeLabel: Logic.progressModule(sec).badgeLabel || '技能章' };
   try { cache.put(ckey, JSON.stringify(out), 300); } catch (e) { /* 超過快取大小時不快取 */ }
   return out;
 }
@@ -2834,7 +2875,8 @@ function apiCatalog_(req) {
 function apiConsentText_(req) {
   var c = latestConsent_(req && req.audience);
   if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
-  return { version: c.version, content: c.content, effective: c.effective, audience: c.audience };
+  var ph = Logic.consentPlaceholders(c.content);
+  return { version: c.version, content: c.content, effective: c.effective, audience: c.audience, incomplete: ph.length > 0, placeholders: ph };
 }
 
 // ───────────── 綁定碼／邀請碼 ─────────────
@@ -2875,7 +2917,7 @@ function apiCheckCode_(req) {
     var out = { kind: r.kind };
     if (r.kind === 'parent') {
       var c = latestConsent_();
-      out.consent = c ? { version: c.version, content: c.content } : null;
+      out.consent = c ? { version: c.version, content: c.content, incomplete: Logic.consentPlaceholders(c.content).length > 0 } : null;
     }
     return out;
   });
@@ -2922,6 +2964,8 @@ function redeemInvite_(accountId, invite, nickname) {
 function requireConsentVersion_(agreedVersion, audience) {
   var c = latestConsent_(audience);
   if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
+  // 範本還沒填完（例如保存期限、聯絡方式）不能讓人同意（附錄第 96 點）
+  if (Logic.consentPlaceholders(c.content).length) throw new ApiError(ERR.BAD_INPUT, '個資說明還沒填寫完成，暫時不能同意。請聯絡團長。');
   if (Number(agreedVersion) !== c.version) throw new ApiError(ERR.NEED_CONSENT, '請先閱讀並勾選同意個資告知內容。');
   return c.version;
 }
@@ -2936,10 +2980,12 @@ function isReservedUsername_(username) { return Logic.clean(username).toLowerCas
  * 回答的內容和註冊最後一步的錯誤訊息一樣（不多透露什麼）；每分鐘全站最多 120 次，避免被拿來大量試帳號。
  */
 function apiUsernameCheck_(req) {
-  var cache = CacheService.getScriptCache(), key = 'UCHK_' + Math.floor(Date.now() / 60000);
-  var n = Number(cache.get(key)) || 0;
-  if (n >= 120) throw new ApiError(ERR.BAD_INPUT, '系統忙碌，請稍後再試。');
+  // 限速（附錄第 96 點）：全站每分鐘 30 次、每天 300 次；超過時不回答有沒有人用（送出註冊時還是會檢查），避免被拿來大量試帳號
+  var cache = CacheService.getScriptCache(), key = 'UCHK_' + Math.floor(Date.now() / 60000), dkey = 'UCHKD_' + new Date().toISOString().slice(0, 10);
+  var n = Number(cache.get(key)) || 0, nd = Number(cache.get(dkey)) || 0;
+  if (n >= 30 || nd >= 300) return { available: null, message: '現在沒辦法先檢查，送出時會再確認帳號能不能用。' };
   cache.put(key, String(n + 1), 120);
+  cache.put(dkey, String(nd + 1), 90000);
   var v = Logic.validateUsername(req.username);
   if (!v.ok) return { available: false, message: v.error + '。' };
   if (isReservedUsername_(req.username) || findAccountByName_(req.username)) return { available: false, message: '這個帳號名稱已經有人使用，請換一個。' };
@@ -2993,6 +3039,11 @@ function apiLogin_(req) {
     }
     var row = acc._raw.slice(0, HEADERS[SHEET.ACCOUNTS].length);
     row[7] = new Date();
+    // 舊的雜湊次數比較少：趁密碼剛驗證過，換成新的次數與新的鹽（附錄第 96 點；舊帳號不會失效）
+    if (Number(String(acc.passwordHash).split('$')[0]) < HASH_ITERATIONS) {
+      var salt2 = randomHex_(32);
+      row[3] = Logic.hashPassword(pw, salt2, HASH_ITERATIONS, hmacHex_); row[4] = salt2;
+    }
     updateRows_(SHEET.ACCOUNTS, [{ row: acc._row, values: row }]);
     purgeSessions_(null);
     var s = createSession_(acc.accountId, !!req.remember, settings);
@@ -3378,6 +3429,7 @@ function buildCubView_(cub, today) {
       order: info.order || 9999, status: u.status, statusText: Logic.statusTextForParents(u.status),
       done: u.done, total: u.total, awardDate: u.awardDate, awardOccasion: u.awardOccasion || '',
       attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
+      badgeRequired: u.badgeRequired || 0, badgeHave: u.badgeHave || 0,
       items: u.items.map(function (i) {
         // 家長回報（附錄第 83 點）：還沒完成的項目帶項目ID 供回報；pending＝已回報、等服務員確認
         var pr = !i.done ? pendingMap[i.id] : null; // 回報的日期與說明讓家長自己看得到（附錄第 88 點）
@@ -3463,6 +3515,7 @@ var DEFAULT_ADMIN_USERNAME = 'admin';
  * 密碼每次隨機產生、只顯示在這個視窗，不寫進程式、日誌或試算表（試算表只存雜湊）。
  */
 function menuDefaultAdmin() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var r = ensureDefaultAdmin_();
   ui.alert('團長預設帳號', '網址：' + webUrl_() +
@@ -3508,6 +3561,7 @@ function ensureDefaultAdmin_() {
  * 而能編輯試算表本來就能改所有資料，所以不另外驗證（SPEC 附錄第 36 點）。
  */
 function menuSetLeader() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var ans = ui.prompt('把帳號設為團長', '請輸入要設為團長的「帳號」（先在網站註冊好，例如 leader_hong）：', ui.ButtonSet.OK_CANCEL);
   if (ans.getSelectedButton() !== ui.Button.OK) return;
@@ -3543,13 +3597,14 @@ function setLeaderByUsername_(username) {
 }
 
 /** 分頁顯示切換：只改顯示狀態，不動資料（SPEC 附錄第 30 點） */
-function menuShowAllSheets() { var ui0 = SpreadsheetApp.getUi(); organizeSheets_(false); ui0.alert('已顯示全部分頁。查完後可以用「只顯示需要編輯的分頁」再收起來。\n\n⚠️ 系統分頁請不要手動修改。'); }
-function menuHideSystemSheets() { var ui0 = SpreadsheetApp.getUi(); var n = organizeSheets_(true); ui0.alert('已收起 ' + n + ' 個系統分頁（資料都還在）。'); }
+function menuShowAllSheets() { assertEditorRun_(); var ui0 = SpreadsheetApp.getUi(); organizeSheets_(false); ui0.alert('已顯示全部分頁。查完後可以用「只顯示需要編輯的分頁」再收起來。\n\n⚠️ 系統分頁請不要手動修改。'); }
+function menuHideSystemSheets() { assertEditorRun_(); var ui0 = SpreadsheetApp.getUi(); var n = organizeSheets_(true); ui0.alert('已收起 ' + n + ' 個系統分頁（資料都還在）。'); }
 
 // ───────────── 最高管理員（SPEC 附錄第 79 點） ─────────────
 // 最多 Logic.MAX_OWNERS 位、權限一樣。只能在這裡（能編輯試算表的人）新增或卸下；網站上只能自己卸任。
 
 function menuAddOwner() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var ans = ui.prompt('👑 新增最高管理員', '請輸入要成為最高管理員的「帳號」（要先在網站註冊好）。\n最高管理員可以指定團長與總團、完全刪除資料、調整權限，最多 ' + Logic.MAX_OWNERS + ' 位：', ui.ButtonSet.OK_CANCEL);
   if (ans.getSelectedButton() !== ui.Button.OK) return;
@@ -3557,6 +3612,7 @@ function menuAddOwner() {
 }
 
 function menuRemoveOwner() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var ans = ui.prompt('👑 卸下最高管理員', '目前的最高管理員：' + ownerIds_().map(function (id) { return (findAccountById_(id) || {}).username; }).join('、') + '\n請輸入要卸下的「帳號」（至少要留一位；他的總團與分團身分不會被移除）：', ui.ButtonSet.OK_CANCEL);
   if (ans.getSelectedButton() !== ui.Button.OK) return;
@@ -4181,7 +4237,7 @@ registerAdmin_('cubAdminDetail', 'viewOverview', function (req, who) {
       var info = units[u.category + '|' + u.unit] || {};
       return {
         category: u.category, unit: u.unit, group: info.group || '', order: info.order || 9999, status: u.status, done: u.done, total: u.total,
-        eligible: u.eligible, eligibleDate: u.eligibleDate, waitingUntil: u.waitingUntil || '', attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
+        eligible: u.eligible, eligibleDate: u.eligibleDate, waitingUntil: u.waitingUntil || '', attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0, badgeRequired: u.badgeRequired || 0, badgeHave: u.badgeHave || 0,
         deadline: u.deadline || '', deadlineState: u.deadlineState || '',
         lastCompletionDate: u.lastCompletionDate, awardDate: u.awardDate, awardOccasion: u.awardOccasion || '',
         items: u.items.map(function (i) {
@@ -4248,7 +4304,7 @@ registerAdmin_('award', 'award', function (req, who) {
       var v = Logic.validateAwardDate(date, u.lastCompletionDate, ctx.today);
       if (!v.ok) { errors.push(label + '：' + v.error); return; }
       if (!u.eligible) {
-        warnings.push(label + '：' + (u.waitingUntil ? '晉級間隔要到 ' + u.waitingUntil + ' 才滿' : '上一級頒發後出席 ' + (u.attendSinceLast || 0) + '／' + (u.attendRequired || 0) + ' 次，尚未達到'));
+        warnings.push(label + '：' + (u.waitingUntil ? '晉級間隔要到 ' + u.waitingUntil + ' 才滿' : u.badgeRequired && u.badgeHave < u.badgeRequired ? '已拿到 ' + u.badgeHave + '／' + u.badgeRequired + ' 個章，尚未達到' : '上一級頒發後出席 ' + (u.attendSinceLast || 0) + '／' + (u.attendRequired || 0) + ' 次，尚未達到'));
       }
       ok.push({ cub: cub, unit: u });
     });
@@ -4635,9 +4691,9 @@ registerAdmin_('settingsGet', 'manageSettings', function (req, who) {
         value: s.type === 'bool' ? (v ? '是' : '否') : String(v), sheetValue: raw[s.key] === undefined ? '' : raw[s.key], error: errs[s.key] || ''
       };
     }),
-    consent: c && canShared_(who, '個資告知') ? { version: c.version, content: c.content, effective: c.effective } : null,
+    consent: c && canShared_(who, '個資告知') ? { version: c.version, content: c.content, effective: c.effective, placeholders: Logic.consentPlaceholders(c.content) } : null,
     // 羅浮本人（成年人版）告知（附錄第 73 點⑲）
-    roverConsent: (function () { var rc = latestConsent_(Logic.ROVER_AUDIENCE); return rc && canShared_(who, '個資告知') ? { version: rc.version, content: rc.content, effective: rc.effective } : null; })()
+    roverConsent: (function () { var rc = latestConsent_(Logic.ROVER_AUDIENCE); return rc && canShared_(who, '個資告知') ? { version: rc.version, content: rc.content, effective: rc.effective, placeholders: Logic.consentPlaceholders(rc.content) } : null; })()
   };
 });
 
@@ -4672,6 +4728,7 @@ registerAdmin_('settingsSave', 'manageSettings', function (req, who) {
     });
     if (ups.length) updateRows_(SHEET.SETTINGS, ups);
     if (adds.length) appendRows_(SHEET.SETTINGS, adds);
+    if (keys.some(function (k) { return /^進程內容已核對|^晉級所需/.test(k); })) removeCatalogCache_();
     // [修補] 若修改了「共用功能權限：*」且已有「權限設定」分頁，同步更新對應列避免兩邊打架
     if (ss_().getSheetByName(SHEET.PERMS)) {
       var pRows = readRows_(SHEET.PERMS), pUps = [];
@@ -4698,6 +4755,9 @@ registerAdmin_('consentSave', 'manageSettings', function (req, who) {
   var content = String(req.content || '').replace(/\r\n/g, '\n').trim();
   if (content.length < 20) throw new ApiError(ERR.BAD_INPUT, '個資說明內容太短了。');
   if (content.length > 10000) throw new ApiError(ERR.BAD_INPUT, '個資說明最多 10000 字。');
+  // 還有範本沒填就存成新版，所有家長都會被要求重新同意、卻又不能同意（附錄第 96 點）：直接擋下
+  var ph = Logic.consentPlaceholders(content);
+  if (ph.length) throw new ApiError(ERR.BAD_INPUT, '還有 ' + ph.length + ' 個地方沒填：' + ph.join('、') + '。請換成實際內容再儲存。');
   // audience：空白＝家長版；「羅浮本人」＝成年人版（附錄第 73 點⑲），版本各自計算
   var aud = consentAudience_(req.audience);
   return withLock_(function () {
@@ -5427,6 +5487,22 @@ registerAdmin_('squadSave', 'manageCubs', function (req, who) {
     }
     logOp_(who.account.accountId, '小隊設定', Logic.clean(req.type), cur.join('、'), r.list.join('、') + (moved ? '（更新 ' + moved + ' 位小狼）' : ''));
     return { squads: r.list, moved: moved };
+  });
+});
+
+/** 童軍、羅浮進程內容核對完成（或取消）：{ verified: true|false }（附錄第 96 點） */
+registerAdmin_('progressVerify', 'manageItems', function (req, who) {
+  var sec = Logic.progressSec(curSec_()), m = Logic.progressModule(sec);
+  if (!m || !m.needsVerify) throw new ApiError(ERR.BAD_INPUT, '這個分團不需要核對。');
+  var key = '進程內容已核對（' + sec + '）', val = req.verified === false ? '否' : '是';
+  return withLock_(function () {
+    var r = readRows_(SHEET.SETTINGS).filter(function (x) { return Logic.clean(x[0]) === key; })[0];
+    var def = Logic.SETTINGS.filter(function (s) { return s.key === key; })[0];
+    if (r) updateRows_(SHEET.SETTINGS, [{ row: r._row, values: [key, val, r[2] === undefined ? '' : r[2]] }]);
+    else appendRows_(SHEET.SETTINGS, [[key, val, def ? def.desc : '']]);
+    logOp_(who.account.accountId, '進程內容核對', sec, r ? Logic.clean(r[1]) : '', val);
+    removeCatalogCache_();
+    return { verified: val === '是' };
   });
 });
 
@@ -6496,7 +6572,9 @@ registerAdmin_('itemsTree', 'manageItems', function () {
     items: parsed.items.map(function (it) { return { id: it.id, category: it.category, unit: it.unit, section: it.section, text: it.text, order: it.order, enabled: it.enabled }; }),
     details: details,
     errors: { items: parsed.errors, details: detailErrors },
-    section: sec, groups: mod.badgeGroups, levels: mod.levels
+    section: sec, groups: mod.badgeGroups, levels: mod.levels,
+    // 匯入的官方內容要團長核對（童軍、羅浮；附錄第 96 點）
+    verifyNeeded: !!mod.needsVerify, verified: !!mod.needsVerify && Logic.sectionSetting(loadSettings_().values, '進程內容已核對', sec) === true
   };
 });
 
@@ -7440,7 +7518,7 @@ function scanCubs_(ctx, cubs) {
       if (u.status === Logic.STATUS.AWARDED) return;
       if (u.deadlineState) due.push(Object.assign({}, base, { deadline: u.deadline, over: u.deadlineState === 'over', done: u.done, total: u.total }));
       if (u.eligible) pending.push(Object.assign(base, { eligibleDate: u.eligibleDate }));
-      else if (u.status === Logic.STATUS.DONE_PENDING) waiting.push(Object.assign(base, { waitingUntil: u.waitingUntil || '', attendSinceLast: u.attendSinceLast || 0, attendRequired: u.attendRequired || 0 }));
+      else if (u.status === Logic.STATUS.DONE_PENDING) waiting.push(Object.assign(base, { waitingUntil: u.waitingUntil || '', attendSinceLast: u.attendSinceLast || 0, attendRequired: u.attendRequired || 0, badgeRequired: u.badgeRequired || 0, badgeHave: u.badgeHave || 0 }));
       else if (Logic.isNearlyDone(u, threshold)) near.push(Object.assign(base, { remaining: u.remaining }));
     });
   });
@@ -7645,7 +7723,15 @@ function rollReplyText_(section) {
 // ───────────── 每日排程 ─────────────
 
 /** 每天掃一次：抓「項目早就全過、今天剛滿晉級間隔」與再提醒 */
-function dailyJob() { if (throttle_('LAST_DAILY_RUN', 60)) runDaily_(); }
+/** 每日排程：真的觸發器（帶著存在的觸發器編號）或擁有者手動執行才跑；網頁訪客叫不動（附錄第 96 點） */
+function dailyJob(e) { if (!isOwnTrigger_(e)) assertEditorRun_(); if (throttle_('LAST_DAILY_RUN', 60)) runDaily_(); }
+
+/** 事件是不是來自這個專案自己的觸發器（訪客無法知道觸發器編號） */
+function isOwnTrigger_(e) {
+  var uid = e && e.triggerUid;
+  if (!uid) return false;
+  try { return ScriptApp.getProjectTriggers().some(function (t) { return String(t.getUniqueId()) === String(uid); }); } catch (x) { return false; }
+}
 function runDaily_() {
   DB_CACHE_ = {};
   try { purgeEndedEvents_(); } catch (e) { console.error('活動封存失敗：' + (e && e.message)); }
@@ -7988,7 +8074,7 @@ registerAdmin_('permCheck', 'backup', function (req, who) {
 // ───────────── 排程（在 Apps Script 編輯器手動執行一次） ─────────────
 
 /** 每週備份排程呼叫（依設定「每週備份」決定是否執行），同時做權限檢查 */
-function weeklyBackup() { if (throttle_('LAST_WEEKLY_RUN', 60)) runWeekly_(); }
+function weeklyBackup(e) { if (!isOwnTrigger_(e)) assertEditorRun_(); if (throttle_('LAST_WEEKLY_RUN', 60)) runWeekly_(); } // 附錄第 96 點
 function runWeekly_() {
   DB_CACHE_ = {};
   if (loadSettings_().values['每週備份']) runBackup_();
@@ -8165,6 +8251,7 @@ function installRichMenu_(token) {
 
 /** 試算表選單：安裝 LINE 圖文選單（只有能編輯試算表的人看得到；網頁訪客呼叫時 getUi 會直接失敗） */
 function menuInstallRichMenu() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
   if (!token) { ui.alert('安裝 LINE 圖文選單', '還沒有設定 LINE_MESSAGING_TOKEN：請到 Apps Script「專案設定 → 指令碼屬性」填入官方帳號的 Channel access token。'); return; }

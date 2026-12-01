@@ -182,11 +182,27 @@ function loadGas(opts = {}) {
     DriveApp: drive.api,
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [...triggers], deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
       WeekDay: { SUNDAY: 'SUNDAY' },
-      newTrigger: (fn) => { const b = { timeBased: () => b, onWeekDay: () => b, atHour: () => b, everyDays: () => b, create: () => { const t = { getHandlerFunction: () => fn }; triggers.push(t); return t; } }; return b; } },
+      newTrigger: (fn) => { const b = { timeBased: () => b, onWeekDay: () => b, atHour: () => b, everyDays: () => b, create: () => { const t = { getHandlerFunction: () => fn, getUniqueId: () => 'T' + (triggers.length + 1) + fn }; triggers.push(t); return t; } }; return b; } },
   };
   vm.createContext(ctx);
   const files = opts.bundle ? ['../dist/Code.gs'] : require('../tools/build.js').ORDER;
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, 'gas', f), 'utf8'), ctx, { filename: f });
+  // 個資告知的「【請填寫】」範本還在時不能同意（附錄第 96 點）。大部分測試模擬「團長已經填好」：setup 之後把範本換掉；
+  // 要測「還沒填」的情況時用 loadGas({ keepPlaceholders: true })
+  const realSetupCore = ctx.setupCore_;
+  ctx.setupCore_ = function () {
+    const out = realSetupCore.apply(this, arguments);
+    if (!opts.keepPlaceholders) {
+      const sh = ss.getSheetByName('告知同意內容');
+      const n = sh.getLastRow();
+      if (n > 1) {
+        const vals = sh.getRange(2, 1, n - 1, 4).getValues();
+        sh.getRange(2, 1, n - 1, 4).setValues(vals.map((r) => [r[0], String(r[1]).replace(/【請填寫[^】]*】/g, '（測試內容）'), r[2], r[3]]));
+      }
+      ctx.DB_CACHE_ = {};
+    }
+    return out;
+  };
 
   const api = (body) => JSON.parse(ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify(body) } }).t);
   // 測試直接改試算表（模擬有人手動編輯）：開著暫存時和真實環境一樣觸發 onEdit 清暫存

@@ -92,7 +92,9 @@ registerAdmin_('itemsTree', 'manageItems', function () {
     items: parsed.items.map(function (it) { return { id: it.id, category: it.category, unit: it.unit, section: it.section, text: it.text, order: it.order, enabled: it.enabled }; }),
     details: details,
     errors: { items: parsed.errors, details: detailErrors },
-    section: sec, groups: mod.badgeGroups, levels: mod.levels
+    section: sec, groups: mod.badgeGroups, levels: mod.levels,
+    // 匯入的官方內容要團長核對（童軍、羅浮；附錄第 96 點）
+    verifyNeeded: !!mod.needsVerify, verified: !!mod.needsVerify && Logic.sectionSetting(loadSettings_().values, '進程內容已核對', sec) === true
   };
 });
 

@@ -8,7 +8,7 @@
 - 2026-11-14 改為帳號密碼登入（見 SPEC 附錄第 7 點），已改寫 SPEC 本文。
 - 階段 0B 技術驗證通過（2026-11-14 團長實測）：
   - ① GitHub Pages（text/plain POST）呼叫 GAS：電腦與手機瀏覽器皆成功，單次約 0.9～2.3 秒（含冷啟動）。
-  - ② 註冊、登入、記住我、憑證過期回登入畫面、錯誤訊息一致：皆通過。HMAC-SHA256 雜湊 1000 次約 380 毫秒 → 正式版預定 2000 次。
+  - ② 註冊、登入、記住我、憑證過期回登入畫面、錯誤訊息一致：皆通過。HMAC-SHA256 雜湊 1000 次約 380 毫秒 → 正式版 2000 次，附錄第 96 點起 4000 次（`HASH_ITERATIONS`）。
   - ③ LINE webhook 打到 GAS（302 轉址不影響）並以 reply API 回覆：通過。Verify 按鈕結果不作為判斷依據。
   - 0B 驗證程式已於階段 2 刪除；Script Properties 的 `WEBHOOK_KEY`、`LINE_MESSAGING_TOKEN` 沿用。
 - 階段 1 完成：`gas/Logic.js`（純邏輯，GAS 以全域 `Logic` 使用、Node 以 require 使用）＋ `tests/logic.test.js`（46 項，`npm test` 全過；另以故意改壞程式確認測試抓得到錯）。
@@ -94,6 +94,7 @@
 - **伺服器暫存（SPEC 附錄第 93 點）**：`readAll_` 先看 CacheService（`cacheMeta_`／`cacheGet_`／`cacheTagBeforeRead_`／`cachePut_`；鍵 `SC_V_分頁` 版本號、`SC_M_分頁`、`SC_D_分頁_版本_段`），`invalidate_` 換新版本號、`clearAllCaches_` 全部換新、`withLock_` 裡 `IN_LOCK_` 不讀暫存；`dispatch_` 開頭清 `CACHE_META_`。**所有寫入都必須經過 `appendRows_`／`updateRows_`／`deleteRows_`（或寫完呼叫 `invalidate_`），否則暫存不會更新**。模擬環境預設關閉（`env.flags.sheetCache`，鍵 `SC_` 開頭；暫存以 UTF-8 存）。網頁：`STALE_MS`、`onStaleChanged`（使用者沒動過才重畫，`state.keepScroll`）、`prefetchAdmin()`。
 - **公開資料存在手機（SPEC 附錄第 94 點）**：`pubStore`（localStorage `pub:site`、`pub:notices`、`pub:catalog:分團`、`pub:images`，6 小時）；`loadSite`／`loadNotices`／`loadCatalog` 拿到就存；開網站時先放進記憶體再背景更新，`markPublicRender()`（renderHome、renderSectionPage、renderCatalog）記下重畫方式，`lastTouchAt < pubRenderAt` 才重畫。**只能放公開資料**。
 - **家長連結 LINE（SPEC 附錄第 95 點）**：`gas/ParentLine.js`——`parentLineStart`／`parentLineUnlink`（AUTHED_ACTIONS）、`handleParentPairing_`（`PPAIR_`）、`loadLineLinks_`／`accountOfLine_`（也認管理員的 LINE）／`lineLinkedOf_`／`removeLineLinksOf_`、`parentKeyword_`（`handleKeyword_` 先呼叫；進度、集會、活動、請假、說明；`LV_` 請假清單）、`whoOfAccount_`（Auth.js，從 `requireAccount_` 抽出）；`lineReply_(token, text, quick)`。分頁 `SHEET.LINE_LINKS`「LINE 連結」。`me.parentLine`（`''`／`'parent'`／`'admin'`；**`me.lineLinked` 是管理員通知用的布林，兩個不要混用**）。前端 `#plineCard`、`#plineGo`、`#plineCode`、`#plineDone`、`#plineUn`。**LINE userId 不可回傳給網頁、不可寫進日誌**；只回覆不推播；不用 LINE Login。
+- **團長交辦改進清單（SPEC 附錄第 96 點，2026-12-01，PR 未合併前以分支為準）**：`Logic.consentPlaceholders`（個資說明有「【請填寫】」時 `requireConsentVersion_` 一律擋、`consentSave` 拒存；`consentText.incomplete`；前端 `blockIncompleteConsent(c, form)`／`#consentTodo`）；**測試的 `loadGas()` 會把種子告知內容的範本填掉，要測未填狀態用 `loadGas({ keepPlaceholders: true })`**。`HASH_ITERATIONS`＝4000（Config.js），舊雜湊登入成功時重新雜湊。選單函式開頭 `assertEditorRun_()`；`dailyJob(e)`／`weeklyBackup(e)` 用 `isOwnTrigger_(e)`（`e.triggerUid` 是本專案觸發器才放行，否則要擁有者）。`usernameCheck` 限速（`UCHK_`／`UCHKD_`，超過回 `available: null`）。前端記住我預設不勾；`offlineRoll.off()`（localStorage `rollCacheOff`）、`onExpired` 清 `rollCache`、我的帳號 `#offRollCard`／`#offRollTog`；`versionWarnText()`（首頁與 `#verWarn`）。設定「晉級所需技能章枚數：級別」（`progressParams` 的 `badgeNeed`；`computeCubProgress` 回 `badgeRequired`／`badgeHave`）。模組 `needsVerify`（童軍、羅浮）＋設定「進程內容已核對（分團）」、API `progressVerify`（`manageItems`）、`catalog.verified`、`itemsTree.verifyNeeded/verified`、前端 `srcText()`、`#verifyCard`。`.github/workflows/pages.yml` 只發佈 `web/`、根 `index.html`、`docs/line-richmenu.jpg`（**網站要用到 repo 其他檔案時要加進這個 workflow**）。`web/sw.js` v2（網頁超過 3.5 秒用快取）。測試 `tests/brief.test.js`、`tests/web/brief.js`。
 - **報名表網址（SPEC 附錄第 92 點）**：`eventUrl(id)`＝`web/#event=活動ID`；`start()` 解析 `#event=`，`renderInfo('events', { only })`、`renderEventForm` 的網址列；後台 `#evLinkBox`／`#evLink`。
 
 ## 架構

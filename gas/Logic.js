@@ -87,12 +87,12 @@ var Logic = (function () {
     // minMonths：「經 N 個月以上」的最少月數（第一級從入團日起算，其餘從上一級頒發日起算），未滿只提醒、頒章時再確認
     '童軍': {
       levels: ['初級', '中級', '高級', '獅級', '長城', '國花'], intervalLevels: [], badgeGroups: ['服務類', '技能類', '健身類', '興趣類'], idPrefix: '童軍-',
-      shareWith: ['行義'], badgeLabel: '專科章', levelAttendDef: 0,
+      shareWith: ['行義'], badgeLabel: '專科章', levelAttendDef: 0, needsVerify: true,
       minMonths: { '初級': 2, '中級': 4, '高級': 5, '獅級': 6, '長城': 8, '國花': 8 }
     },
     // 羅浮：見習羅浮的「途徑1」「途徑2」完成其中一條；服務羅浮的「主題活動」任選一項，其他（基本要求）全部完成
     '羅浮': {
-      levels: ['見習羅浮', '授銜羅浮', '服務羅浮'], intervalLevels: [], badgeGroups: [], idPrefix: '羅浮-', levelAttendDef: 0,
+      levels: ['見習羅浮', '授銜羅浮', '服務羅浮'], intervalLevels: [], badgeGroups: [], idPrefix: '羅浮-', levelAttendDef: 0, needsVerify: true,
       minMonths: { '授銜羅浮': 6, '服務羅浮': 12 },
       levelRules: { '見習羅浮': { anyGroup: true }, '服務羅浮': { pickOne: ['主題活動'] } }
     }
@@ -359,6 +359,11 @@ var Logic = (function () {
     { key: '開放小隊長點名', type: 'bool', def: true, desc: '是：童軍以上的正副小隊長，用自己的本人帳號可以幫自己的小隊點當天的名。否：只有團長、服務員能點名' },
     { key: '每日註冊申請上限', type: 'int', def: 30, min: 5, max: 500, desc: '24 小時內最多幾個新帳號送出註冊申請，超過就暫停註冊（防止濫用）' }
   ];
+  // 晉級所需技能章枚數（附錄第 96 點）：小狼用原本的鍵；預設 0＝不要求。官方枚數請團長自己查證後填
+  LEVELS.slice(1).forEach(function (lv) {
+    SETTINGS.push({ key: '晉級所需技能章枚數：' + lv, scope: 'cub', optional: true, type: 'int', def: 0, min: 0, max: 50,
+      desc: lv + '級：要拿到幾個技能章（累計，不分種類）才達標；填 0 表示不要求' });
+  });
   // 各分團自己的設定（附錄第 73 點⑥⑧）：小狼用原本的鍵，其他分團的鍵後面加「（分團）」；沒填就用預設值，不算錯誤
   SETTINGS.filter(function (s) { return s.scope === 'section'; }).forEach(function (s) {
     SECTIONS.filter(function (sec) { return sec !== DEFAULT_SECTION; }).forEach(function (sec) {
@@ -383,6 +388,15 @@ var Logic = (function () {
       });
       add('期限前幾天提醒', 30, { min: 0, max: 180, desc: sec + '：離完成期限剩幾天時列入「快到期」（後台首頁與團員頁）' });
     }
+    if (m.badgeGroups.length) {
+      var bl = m.badgeLabel || '技能章';
+      m.levels.forEach(function (lv, i) {
+        if (i === 0) return;
+        add('晉級所需技能章枚數：' + lv, 0, { min: 0, max: 50, desc: sec + '：' + lv + '要拿到幾個' + bl + '（累計，不分種類）才達標；填 0 表示不要求' });
+      });
+    }
+    // 匯入的官方進程內容由團長核對後勾選，公開查詢頁就不再顯示「核對中」（附錄第 96 點）
+    if (m.needsVerify) add('進程內容已核對', false, { type: 'bool', min: undefined, max: undefined, desc: sec + '：匯入的官方進程與章的內容已經核對過（勾「是」後公開查詢頁不再顯示「核對中」）' });
     if (m.minMonths) {
       m.levels.forEach(function (lv, i) {
         if (!(lv in m.minMonths)) return;
@@ -419,6 +433,10 @@ var Logic = (function () {
       p.deadlines = {};
       m.levels.forEach(function (lv) { p.deadlines[lv] = g('完成期限月數：' + lv) || 0; });
       p.deadlineWarnDays = g('期限前幾天提醒') || 0;
+    }
+    if (m.badgeGroups.length) {
+      p.badgeNeed = {};
+      m.levels.forEach(function (lv, i) { if (i > 0) p.badgeNeed[lv] = g('晉級所需技能章枚數：' + lv) || 0; });
     }
     if (m.minMonths) {
       p.minMonths = {};
@@ -932,6 +950,9 @@ var Logic = (function () {
 
     var currentLevel = null;
     LV.forEach(function (lv) { if (awarded[lv]) currentLevel = lv; });
+    // 已頒發的技能章（不是進程級別的頒章）的日期，由舊到新（晉級所需技能章枚數用；附錄第 96 點）
+    var badgeDates = Object.keys(awarded).filter(function (u) { return LV.indexOf(u) < 0 && u !== NEWBIE && awarded[u] && isDateStr(awarded[u].date); })
+      .map(function (u) { return awarded[u].date; }).sort();
     var nextLevel = currentLevel === null ? LV[0] : (LV[LV.indexOf(currentLevel) + 1] || null);
 
     // 依類別與名稱分組（只算這個分團的啟用項目）
@@ -981,9 +1002,11 @@ var Logic = (function () {
         var isNb = M.newbie && g.unit === NEWBIE;
         var e = eligibility(g.category, g.unit, allDone, u.lastCompletionDate, awarded, p.intervalMonths, p.today,
           isNb && p.newbieAfter ? attended.filter(function (d) { return d > p.newbieAfter; }) : attended,
-          isNb ? (p.newbieAttendCount || 0) : (p.levelAttendCount || 0), M, p.minMonths, p.joinDate);
+          isNb ? (p.newbieAttendCount || 0) : (p.levelAttendCount || 0), M, p.minMonths, p.joinDate,
+          g.category === CATEGORY.PROGRESS && p.badgeNeed ? (p.badgeNeed[g.unit] || 0) : 0, badgeDates);
         u.eligible = e.eligible; u.eligibleDate = e.date; u.waitingUntil = e.waitingUntil || null;
         if (e.attendRequired) { u.attendRequired = e.attendRequired; u.attendSinceLast = e.attendSinceLast; }
+        if (e.badgeRequired) { u.badgeRequired = e.badgeRequired; u.badgeHave = e.badgeHave; }
         // 完成期限（稚齡；附錄第 73 點⑨：只提醒、不擋頒章）：只看正在挑戰的那一級
         if (g.category === CATEGORY.PROGRESS && g.unit === nextLevel && p.deadlines) {
           var dl = levelDeadline(LV, g.unit, awarded, p.joinDate, p.deadlines[g.unit]);
@@ -1050,7 +1073,7 @@ var Logic = (function () {
    *    （0 表示不要求；請假不算）；狼、鹿、豹另需今天 ≥ 上一級頒發日期 + 間隔月數。
    * 回傳的 date 是「達標日期」= 以上各條件都滿足的最早日期。
    */
-  function eligibility(category, unit, allDone, lastDate, awarded, intervalMonths, today, attended, attendNeed, mod, minMonths, joinDate) {
+  function eligibility(category, unit, allDone, lastDate, awarded, intervalMonths, today, attended, attendNeed, mod, minMonths, joinDate, badgeNeed, badgeDates) {
     if (!allDone) return { eligible: false, date: null };
     if (category === CATEGORY.BADGE) return { eligible: true, date: lastDate };
     var M = mod || PROGRESS_MODULES[DEFAULT_SECTION], LV = M.levels;
@@ -1083,6 +1106,17 @@ var Logic = (function () {
         return out;
       }
       if (after[attendNeed - 1] > date) date = after[attendNeed - 1];
+    }
+    // 晉級所需技能章枚數（累計；附錄第 96 點）：達標日是拿到第 N 個章的那一天
+    if (badgeNeed > 0) {
+      var bd = badgeDates || [];
+      out.badgeRequired = badgeNeed;
+      out.badgeHave = bd.length;
+      if (bd.length < badgeNeed) {
+        out.eligible = false; out.date = null; out.reason = '技能章枚數未達';
+        return out;
+      }
+      if (bd[badgeNeed - 1] > date) date = bd[badgeNeed - 1];
     }
     if (today < date) { out.eligible = false; out.date = null; out.waitingUntil = date; return out; }
     out.eligible = true; out.date = date;
@@ -1330,6 +1364,9 @@ var Logic = (function () {
     if (!(iter > 0)) return false;
     return constantTimeEqual(hashPassword(pw, salt, iter, hmacHex), s);
   }
+
+  /** 文字裡還沒填的範本「【請填寫：……】」（附錄第 96 點） */
+  function consentPlaceholders(text) { return String(text || '').match(/【請填寫[^】]*】/g) || []; }
 
   function constantTimeEqual(a, b) {
     if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -1788,6 +1825,7 @@ var Logic = (function () {
   }
 
   return {
+    consentPlaceholders: consentPlaceholders,
     LEVELS: LEVELS, NEWBIE: NEWBIE, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,
     SETTINGS: SETTINGS, PERMISSIONS: PERMISSIONS, CUB_ID_COLUMNS: CUB_ID_COLUMNS,

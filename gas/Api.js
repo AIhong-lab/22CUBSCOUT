@@ -143,6 +143,8 @@ function apiCatalog_(req) {
   var hit = cache.get(ckey);
   if (hit) return JSON.parse(hit);
   var unitsInfo = loadUnits_(sec);
+  // 匯入的官方內容還沒核對（童軍、羅浮）：公開頁面顯示「核對中」（附錄第 96 點）
+  var verified = !Logic.progressModule(sec).needsVerify || Logic.sectionSetting(loadSettings_().values, '進程內容已核對', sec) === true;
   var byItem = loadDetails_().byItem;
   var groups = {}, order = [];
   loadItems_().items.forEach(function (it) {
@@ -155,7 +157,7 @@ function apiCatalog_(req) {
     }
     groups[k].items.push({ section: it.section, text: it.text, details: detailsView_(byItem, it.id) });
   });
-  var out = { units: order.map(function (k) { return groups[k]; }).sort(function (a, b) { return a.order - b.order; }), section: sec, levels: Logic.levelsOf(sec), badgeGroups: Logic.progressModule(sec).badgeGroups, badgeLabel: Logic.progressModule(sec).badgeLabel || '技能章' };
+  var out = { units: order.map(function (k) { return groups[k]; }).sort(function (a, b) { return a.order - b.order; }), section: sec, levels: Logic.levelsOf(sec), verified: verified, badgeGroups: Logic.progressModule(sec).badgeGroups, badgeLabel: Logic.progressModule(sec).badgeLabel || '技能章' };
   try { cache.put(ckey, JSON.stringify(out), 300); } catch (e) { /* 超過快取大小時不快取 */ }
   return out;
 }
@@ -163,7 +165,8 @@ function apiCatalog_(req) {
 function apiConsentText_(req) {
   var c = latestConsent_(req && req.audience);
   if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
-  return { version: c.version, content: c.content, effective: c.effective, audience: c.audience };
+  var ph = Logic.consentPlaceholders(c.content);
+  return { version: c.version, content: c.content, effective: c.effective, audience: c.audience, incomplete: ph.length > 0, placeholders: ph };
 }
 
 // ───────────── 綁定碼／邀請碼 ─────────────
@@ -204,7 +207,7 @@ function apiCheckCode_(req) {
     var out = { kind: r.kind };
     if (r.kind === 'parent') {
       var c = latestConsent_();
-      out.consent = c ? { version: c.version, content: c.content } : null;
+      out.consent = c ? { version: c.version, content: c.content, incomplete: Logic.consentPlaceholders(c.content).length > 0 } : null;
     }
     return out;
   });
@@ -251,6 +254,8 @@ function redeemInvite_(accountId, invite, nickname) {
 function requireConsentVersion_(agreedVersion, audience) {
   var c = latestConsent_(audience);
   if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
+  // 範本還沒填完（例如保存期限、聯絡方式）不能讓人同意（附錄第 96 點）
+  if (Logic.consentPlaceholders(c.content).length) throw new ApiError(ERR.BAD_INPUT, '個資說明還沒填寫完成，暫時不能同意。請聯絡團長。');
   if (Number(agreedVersion) !== c.version) throw new ApiError(ERR.NEED_CONSENT, '請先閱讀並勾選同意個資告知內容。');
   return c.version;
 }
@@ -265,10 +270,12 @@ function isReservedUsername_(username) { return Logic.clean(username).toLowerCas
  * 回答的內容和註冊最後一步的錯誤訊息一樣（不多透露什麼）；每分鐘全站最多 120 次，避免被拿來大量試帳號。
  */
 function apiUsernameCheck_(req) {
-  var cache = CacheService.getScriptCache(), key = 'UCHK_' + Math.floor(Date.now() / 60000);
-  var n = Number(cache.get(key)) || 0;
-  if (n >= 120) throw new ApiError(ERR.BAD_INPUT, '系統忙碌，請稍後再試。');
+  // 限速（附錄第 96 點）：全站每分鐘 30 次、每天 300 次；超過時不回答有沒有人用（送出註冊時還是會檢查），避免被拿來大量試帳號
+  var cache = CacheService.getScriptCache(), key = 'UCHK_' + Math.floor(Date.now() / 60000), dkey = 'UCHKD_' + new Date().toISOString().slice(0, 10);
+  var n = Number(cache.get(key)) || 0, nd = Number(cache.get(dkey)) || 0;
+  if (n >= 30 || nd >= 300) return { available: null, message: '現在沒辦法先檢查，送出時會再確認帳號能不能用。' };
   cache.put(key, String(n + 1), 120);
+  cache.put(dkey, String(nd + 1), 90000);
   var v = Logic.validateUsername(req.username);
   if (!v.ok) return { available: false, message: v.error + '。' };
   if (isReservedUsername_(req.username) || findAccountByName_(req.username)) return { available: false, message: '這個帳號名稱已經有人使用，請換一個。' };
@@ -322,6 +329,11 @@ function apiLogin_(req) {
     }
     var row = acc._raw.slice(0, HEADERS[SHEET.ACCOUNTS].length);
     row[7] = new Date();
+    // 舊的雜湊次數比較少：趁密碼剛驗證過，換成新的次數與新的鹽（附錄第 96 點；舊帳號不會失效）
+    if (Number(String(acc.passwordHash).split('$')[0]) < HASH_ITERATIONS) {
+      var salt2 = randomHex_(32);
+      row[3] = Logic.hashPassword(pw, salt2, HASH_ITERATIONS, hmacHex_); row[4] = salt2;
+    }
     updateRows_(SHEET.ACCOUNTS, [{ row: acc._row, values: row }]);
     purgeSessions_(null);
     var s = createSession_(acc.accountId, !!req.remember, settings);
@@ -707,6 +719,7 @@ function buildCubView_(cub, today) {
       order: info.order || 9999, status: u.status, statusText: Logic.statusTextForParents(u.status),
       done: u.done, total: u.total, awardDate: u.awardDate, awardOccasion: u.awardOccasion || '',
       attendRequired: u.attendRequired || 0, attendSinceLast: u.attendSinceLast || 0,
+      badgeRequired: u.badgeRequired || 0, badgeHave: u.badgeHave || 0,
       items: u.items.map(function (i) {
         // 家長回報（附錄第 83 點）：還沒完成的項目帶項目ID 供回報；pending＝已回報、等服務員確認
         var pr = !i.done ? pendingMap[i.id] : null; // 回報的日期與說明讓家長自己看得到（附錄第 88 點）
