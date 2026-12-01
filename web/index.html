@@ -33,16 +33,38 @@ try {
   var gasPage = window.__BOOT || (typeof google !== 'undefined' && google.script);
   if (!gasPage && GAS_URL && location.protocol !== 'file:') {
     var bootMs = window.__apiTimeout || 45000;
-    var bootCtl = typeof AbortController === 'function' ? new AbortController() : null;
-    if (bootCtl) setTimeout(function () { try { bootCtl.abort(); } catch (e2) {} }, bootMs);
+    var bootPost = function (body) {
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      if (ctl) setTimeout(function () { try { ctl.abort(); } catch (e2) {} }, bootMs);
+      return fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.json(); }).catch(function () { return null; });
+    };
+    // 上次看到後端支援「一包」（回應裡有公告）就只送一趟；不知道（第一次）或舊後端（2026-12-01b 以前）時，
+    // 公告和章圖同時送出，不要等行事曆回來才問（附錄第 97 點：避免舊後端時公佈欄反而變慢）
+    var bundleOk = false;
+    try { bundleOk = localStorage.getItem('pubBundleOk') === '1'; } catch (e3) {}
     // bundle：新後端會順便帶公告與章圖；舊後端忽略這個欄位，仍回行事曆，不會失敗
-    window.__earlyPublic = fetch(GAS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'siteInfo', bundle: true }),
-      signal: bootCtl ? bootCtl.signal : undefined
-    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+    window.__earlyPublic = bootPost({ action: 'siteInfo', bundle: true }).then(function (j) {
+      try {
+        if (j && j.ok !== false && Array.isArray(j.meetings)) {
+          if (Array.isArray(j.notices)) localStorage.setItem('pubBundleOk', '1'); else localStorage.removeItem('pubBundleOk');
+        }
+      } catch (e4) {}
+      return j;
+    });
+    if (!bundleOk) {
+      window.__earlyNotices = bootPost({ action: 'notices' });
+      window.__earlyImages = bootPost({ action: 'unitImages' });
+    }
   }
+  // 程式還在下載時按了首頁的按鈕：先記下來，程式跑起來後照著做（不要讓按鈕按了沒反應）
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-boot]') : null;
+    if (!b || !document.getElementById('bootHome')) return;
+    window.__bootTap = b.getAttribute('data-boot');
+    b.setAttribute('aria-busy', 'true');
+    b.classList.add('boot-tapped');
+  });
 } catch (e) {}
 </script>
 <!--
@@ -293,6 +315,9 @@ try {
   #bootLoading { display: none; }
   html.boot-wait #bootHome { display: none; }
   html.boot-wait #bootLoading { display: block; }
+  #bootHome .boot-tapped { opacity: .6; }
+  .new-ver { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 55; display: flex; gap: 10px; align-items: center; background: var(--text); color: #fff; padding: 8px 10px 8px 16px; border-radius: 999px; font-weight: 800; font-size: 16px; max-width: 92vw; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .loading .paw { font-size: 44px; display: inline-block; animation: bob 1s ease-in-out infinite; }
   .confetti { position: fixed; top: -20px; font-size: 24px; z-index: 60; pointer-events: none; animation: fall linear forwards; }
 
@@ -492,19 +517,20 @@ try {
 <header class="top"><div class="row"><h1 id="title">🐾 22團</h1><nav class="tabs" id="tabs" hidden><div class="inner"></div></nav><span id="headerRight" class="row-flex"></span></div></header>
 <main id="app">
   <!-- 程式下載完之前就看得到的首頁（沒有按鈕功能，程式跑起來會換成真正的畫面） -->
-  <div id="bootHome">
+  <div id="bootHome" aria-busy="true">
+    <p class="sr-only" role="status">網站載入中……</p>
     <section class="card"><h2 style="font-size:24px;margin-bottom:4px">🏕️ 22 團</h2>
       <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，五個分團一起成長。點分團看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
     <div class="quick" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
-      <button type="button" tabindex="-1"><span class="ic">🐣</span>稚齡童軍<br><span class="s">小一、小二</span></button>
-      <button type="button" tabindex="-1"><span class="ic">🐺</span>幼童軍<br><span class="s">小三到小六</span></button>
-      <button type="button" tabindex="-1"><span class="ic">⚜️</span>童軍<br><span class="s">國中</span></button>
-      <button type="button" tabindex="-1"><span class="ic">🧭</span>行義童軍<br><span class="s">高中</span></button>
-      <button type="button" tabindex="-1"><span class="ic">🎒</span>羅浮童軍<br><span class="s">18 歲以上</span></button>
+      <button type="button" data-boot="sec:稚齡"><span class="ic">🐣</span>稚齡童軍<br><span class="s">小一、小二</span></button>
+      <button type="button" data-boot="sec:小狼"><span class="ic">🐺</span>幼童軍<br><span class="s">小三到小六</span></button>
+      <button type="button" data-boot="sec:童軍"><span class="ic">⚜️</span>童軍<br><span class="s">國中</span></button>
+      <button type="button" data-boot="sec:行義"><span class="ic">🧭</span>行義童軍<br><span class="s">高中</span></button>
+      <button type="button" data-boot="sec:羅浮"><span class="ic">🎒</span>羅浮童軍<br><span class="s">18 歲以上</span></button>
     </div>
     <div class="quick" style="grid-template-columns:repeat(2,1fr)">
-      <button type="button" class="pri" tabindex="-1"><span class="ic">🔑</span>登入／註冊</button>
-      <button type="button" tabindex="-1"><span class="ic">📣</span>公佈欄</button>
+      <button type="button" class="pri" data-boot="login"><span class="ic">🔑</span>登入／註冊</button>
+      <button type="button" data-boot="notices"><span class="ic">📣</span>公佈欄</button>
     </div>
   </div>
   <div id="bootLoading" class="loading"><div class="paw">🐾</div><br>載入中……</div>
@@ -930,35 +956,64 @@ function applyBundle(j) {
   if (images && typeof images === 'object') { unitImgs = images; pubStore.set('images', unitImgs); applyUnitImages(); }
   return true;
 }
-/** 公告或章圖沒有在同一包裡（舊後端）時，兩趟一起問，不要排成一列，也不要擋住行事曆先畫出來 */
-let restFlight = null;
-function ensureRest() {
-  if (Array.isArray(noticeData) && unitImgs) return Promise.resolve();
-  if (!restFlight) {
-    const jobs = [];
-    if (!Array.isArray(noticeData)) jobs.push(api('notices').then((n) => { noticeData = n.notices; pubStore.set('notices', noticeData); }).catch(() => {}));
-    if (!unitImgs) jobs.push(api('unitImages').then((r) => { unitImgs = r.images || {}; pubStore.set('images', unitImgs); applyUnitImages(); }).catch(() => { unitImgs = unitImgs || {}; }));
-    restFlight = Promise.all(jobs).finally(() => { restFlight = null; });
-  }
-  return restFlight;
+/** 頁首小程式提早送出的請求（只用一次）：回應不對就當作沒有 */
+function takeEarly(name, ok) {
+  const p = window[name]; window[name] = null;
+  return p ? p.then((j) => (j && j.ok !== false && ok(j) ? j : null)).catch(() => null) : Promise.resolve(null);
 }
+/** 後端上次有沒有在一包裡帶公告（頁首小程式記下的；附錄第 97 點） */
+const bundleKnown = () => { try { return localStorage.getItem('pubBundleOk') === '1'; } catch (e) { return false; } };
+/**
+ * 公告、章圖沒有在同一包裡（舊後端）時：用頁首同時送出的那兩趟（拿到的是新的，蓋掉手機裡存的舊資料）；
+ * 沒有才再問。兩趟一起，不要排在行事曆後面。
+ */
+let noticeFlight = null, imgFlight = null;
+function ensureNotices() {
+  if (noticeFlight) return noticeFlight;
+  const early = !!window.__earlyNotices;
+  if (!early && Array.isArray(noticeData)) return Promise.resolve();
+  noticeFlight = takeEarly('__earlyNotices', (j) => Array.isArray(j.notices))
+    .then((j) => j || api('notices'))
+    .then((n) => { noticeData = n.notices; pubStore.set('notices', noticeData); })
+    .catch(() => {}).finally(() => { noticeFlight = null; });
+  return noticeFlight;
+}
+function ensureImages() {
+  if (imgFlight) return imgFlight;
+  const early = !!window.__earlyImages;
+  if (!early && unitImgs) return Promise.resolve();
+  imgFlight = takeEarly('__earlyImages', (j) => j.images && typeof j.images === 'object')
+    .then((j) => j || api('unitImages'))
+    .then((r) => { unitImgs = r.images || {}; pubStore.set('images', unitImgs); applyUnitImages(); })
+    .catch(() => { unitImgs = unitImgs || {}; }).finally(() => { imgFlight = null; });
+  return imgFlight;
+}
+function ensureRest() { return Promise.all([ensureNotices(), ensureImages()]); }
+/** 首頁那一趟同時只送一次（首頁、背景更新、公佈欄可能同時要） */
+function publicFlight() {
+  if (!siteFlight) siteFlight = fetchPublicBundle().finally(() => { siteFlight = null; });
+  return siteFlight;
+}
+/** 頁面一打開送出的請求還沒用完：那些就是最新的資料，不用再另外問 */
+const initialPending = () => !!(window.__earlyPublic || window.__earlyNotices || siteFlight || noticeFlight);
 /** 拿公開首頁資料。頁面一打開送出的那一趟只用一次；之後（例如剛發完公告）要重新向後端要 */
 async function fetchPublicBundle() {
   const early = window.__earlyPublic;
   window.__earlyPublic = null;
   const got = async (j) => { if (!applyBundle(j)) return false; ensureRest(); return true; };
   if (early) { try { if (await got(await early)) return; } catch (e) {} }
+  // 頁首沒有送（由 GAS 提供、或之後重新整理資料）而且不確定後端支援一包：公告、章圖和行事曆同時問
+  else if (!bundleKnown()) ensureRest();
   try { if (await got(await api('siteInfo', { bundle: true }))) return; } catch (e) {}
   try { if (await got(await api('siteInfo'))) return; } catch (e) {}
   ensureRest();
 }
 async function loadNotices(force) {
   if (noticeData && !force) return noticeData;
-  if (!force) {
-    if (!siteFlight) siteFlight = fetchPublicBundle();
-    try { await siteFlight; } finally { siteFlight = null; }
-    if (Array.isArray(noticeData)) return noticeData;
-    await ensureRest();
+  if (!force || initialPending()) {
+    // 公告不用等行事曆：舊後端時頁首已同時送出公告那一趟（附錄第 97 點）
+    if (window.__earlyNotices || noticeFlight) await ensureNotices();
+    else { try { await publicFlight(); } catch (e) {} if (window.__earlyNotices || noticeFlight) await ensureNotices(); }
     if (Array.isArray(noticeData)) return noticeData;
   }
   noticeData = (await api('notices')).notices;
@@ -978,10 +1033,10 @@ function noticesHtml(list, max) {
 /** 網站內容（公開）：認識 22 團、活動時間說明、FB 網址、這個月起的集會（SPEC 附錄第 49 點） */
 async function loadSite(force) {
   if (siteData && !force) return siteData;
-  if (!force) {
-    if (!siteFlight) siteFlight = fetchPublicBundle();
-    try { await siteFlight; } finally { siteFlight = null; }
-    if (siteData) return siteData;
+  if (!force || window.__earlyPublic || siteFlight) {
+    const had = siteData;
+    try { await publicFlight(); } catch (e) {}
+    if (siteData && (!force || siteData !== had)) return siteData;
   }
   const site = await api('siteInfo');
   siteData = site;
@@ -4795,7 +4850,7 @@ if (!BOOT) {
   if (st || no || cats.length) {
     const before = JSON.stringify([siteData, noticeData, catalogData]);
     const freshCat = (x) => api('catalog', x === '小狼' ? {} : { section: x }).then((c) => { catalogData[x] = c; pubStore.set('catalog:' + x, c); }).catch(() => null);
-    fetchPublicBundle().catch(() => null).then(() => Promise.all(cats.map(freshCat))).then(() => {
+    publicFlight().catch(() => null).then(() => Promise.all(cats.map(freshCat))).then(() => {
       if (JSON.stringify([siteData, noticeData, catalogData]) === before) return;
       if (lastPublicRender && lastTouchAt < pubRenderAt && !document.querySelector('.sheet-bg')) lastPublicRender();
     });
@@ -4803,23 +4858,38 @@ if (!BOOT) {
 }
 if (unitImgs) applyUnitImages();
 if ((!BOOT || !BOOT.images) && !unitImgs) {
-  const loadImgs = () => api('unitImages').then((r) => { unitImgs = r.images || {}; pubStore.set('images', unitImgs); applyUnitImages(); }).catch(() => { unitImgs = unitImgs || {}; });
-  // 有提早送出的請求時，缺的公告／章圖由 fetchPublicBundle 補，這裡不要再各打一次
-  if (window.__earlyPublic) window.__earlyPublic.then((j) => {
-    if (unitImgs || !j || j.ok === false || !j.images || typeof j.images !== 'object') return;
-    unitImgs = j.images; pubStore.set('images', unitImgs); applyUnitImages();
-  }).catch(() => {});
-  else loadImgs();
+  // 章圖：頁首已同時送出（舊後端或第一次）就用那一趟；新後端在首頁那一包裡。
+  // 都沒拿到時（例如只開進程查詢頁、沒有讀行事曆）一定要補問，不然章圖不會出現
+  if (window.__earlyImages) ensureImages();
+  else if (window.__earlyPublic) window.__earlyPublic.then((j) => {
+    if (unitImgs) return;
+    if (j && j.ok !== false && j.images && typeof j.images === 'object') { unitImgs = j.images; pubStore.set('images', unitImgs); applyUnitImages(); }
+    else ensureImages();
+  }).catch(() => ensureImages());
+  else ensureImages();
 }
 if (IN_GAS) {
   // 由 GAS 提供：先問清楚網址帶了什麼（#notices 或 ?p=notices，LINE 選單用），再開始
   if (!gasBase) api('ping').then((r) => { gasBase = r.webUrl || ''; }).catch(() => {});
   const boot = (loc) => { const p = loc && loc.parameter && loc.parameter.p; gasHash = p ? '#' + p : (loc && loc.hash ? '#' + loc.hash : ''); start(); };
   try { google.script.url.getLocation(boot); } catch (e) { boot(null); }
-} else start();
+} else start().then(() => {
+  // 程式下載完之前按了首頁的按鈕（附錄第 97 點）：首頁畫好之後照著做
+  const tap = window.__bootTap; window.__bootTap = null;
+  if (!tap || state.me || !document.getElementById('secCards')) return;
+  if (tap.startsWith('sec:') && SECTIONS.includes(tap.slice(4))) renderSectionPage(tap.slice(4));
+  else if (tap === 'login') onPublicTab('login');
+  else if (tap === 'notices') renderInfo('notices');
+});
 // PWA（SPEC 附錄第 62 點）：GitHub 版註冊 Service Worker，網頁存在手機裡、可以加入主畫面。由 GAS 提供時不做
 if (!IN_GAS && 'serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  // 這次打開的是手機裡的舊網頁，背景已下載到新版（附錄第 97 點）：提示一下，按了就換；不按的話下次打開自動是新版
+  navigator.serviceWorker.addEventListener('message', (ev) => {
+    if (!ev.data || ev.data.type !== 'new-version' || document.getElementById('newVer')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div id="newVer" class="new-ver" role="status"><span>網站有新版本</span><button type="button" class="btn small">重新整理</button></div>');
+    document.querySelector('#newVer button').onclick = () => { if (typeof canLeave !== 'function' || canLeave()) location.reload(); };
+  });
 }
 </script>
 </body>

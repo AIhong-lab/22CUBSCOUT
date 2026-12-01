@@ -2749,11 +2749,31 @@ function bootData_() {
 
 /** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
 var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME'];
+/** CacheService 一個值最多 100KB：超過就切段存（主鍵存「#段數」），章圖多的時候也能快取（附錄第 97 點） */
+var PUB_CHUNK_CHARS = 30000; // 中文一個字 3 bytes，30000 字最多約 90KB
 function cachedPublic_(key, build) {
   var cache = CacheService.getScriptCache();
-  try { var hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { /* 快取壞了就重算 */ }
+  try {
+    var hit = cache.get(key);
+    if (hit && hit.charAt(0) === '#') {
+      var n = Number(hit.slice(1)), keys = [];
+      for (var i = 0; i < n; i++) keys.push(key + '_' + i);
+      var parts = cache.getAll(keys), text = '';
+      for (var j = 0; j < n; j++) { if (parts[keys[j]] == null) { text = null; break; } text += parts[keys[j]]; }
+      if (text != null) return JSON.parse(text);
+    } else if (hit) return JSON.parse(hit);
+  } catch (e) { /* 快取壞了就重算 */ }
   var out = build();
-  try { cache.put(key, JSON.stringify(out), 300); } catch (e2) { /* 太大就不快取 */ }
+  try {
+    var json = JSON.stringify(out);
+    if (json.length <= PUB_CHUNK_CHARS) cache.put(key, json, 300);
+    else {
+      var obj = {}, cnt = Math.ceil(json.length / PUB_CHUNK_CHARS);
+      for (var k = 0; k < cnt; k++) obj[key + '_' + k] = json.slice(k * PUB_CHUNK_CHARS, (k + 1) * PUB_CHUNK_CHARS);
+      cache.putAll(obj, 300);
+      cache.put(key, '#' + cnt, 300); // 主鍵最後寫：讀到主鍵時各段一定已經在
+    }
+  } catch (e2) { /* 太大就不快取 */ }
   return out;
 }
 function clearPublicCache_() {
@@ -5914,18 +5934,19 @@ function siteValues_() {
 }
 
 /** 公開：認識 22 團、活動時間說明、FB 網址，以及這個月 1 日以後、啟用中的集會（只有日期、名稱、類型、備註） */
-function buildPublicHome_() {
-  // 舊網站只會呼叫 siteInfo、不帶 bundle：快取仍是原本的 PUB_SITE。帶 bundle 的合成一包，鍵分開。
-  var site = buildSiteInfo_();
-  var images = buildUnitImages_().images;
-  if (JSON.stringify(images).length > 250000) images = null;
-  site.notices = buildNotices_().notices;
-  site.images = images;
-  return site;
-}
+/**
+ * bundle：首頁一趟拿齊公開資料（附錄第 97 點）。內容就是分開呼叫 siteInfo、notices、unitImages 的結果（各自的公開快取），
+ * 沒有多給任何東西；章圖太大（超過約 25 萬字）時給 null，網頁再單獨要一次。
+ */
 function apiSiteInfo_(req) {
-  if (req && req.bundle) return cachedPublic_('PUB_HOME', buildPublicHome_);
-  return cachedPublic_('PUB_SITE', buildSiteInfo_);
+  var site = cachedPublic_('PUB_SITE', buildSiteInfo_);
+  if (!(req && req.bundle)) return site;
+  var out = {};
+  Object.keys(site).forEach(function (k) { out[k] = site[k]; });
+  out.notices = apiNotices_().notices;
+  var images = apiUnitImages_().images;
+  out.images = JSON.stringify(images).length > 250000 ? null : images;
+  return out;
 }
 function buildSiteInfo_() {
   var today = today_(), from = today.slice(0, 8) + '01';

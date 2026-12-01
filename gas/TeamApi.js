@@ -393,18 +393,19 @@ function siteValues_() {
 }
 
 /** 公開：認識 22 團、活動時間說明、FB 網址，以及這個月 1 日以後、啟用中的集會（只有日期、名稱、類型、備註） */
-function buildPublicHome_() {
-  // 舊網站只會呼叫 siteInfo、不帶 bundle：快取仍是原本的 PUB_SITE。帶 bundle 的合成一包，鍵分開。
-  var site = buildSiteInfo_();
-  var images = buildUnitImages_().images;
-  if (JSON.stringify(images).length > 250000) images = null;
-  site.notices = buildNotices_().notices;
-  site.images = images;
-  return site;
-}
+/**
+ * bundle：首頁一趟拿齊公開資料（附錄第 97 點）。內容就是分開呼叫 siteInfo、notices、unitImages 的結果（各自的公開快取），
+ * 沒有多給任何東西；章圖太大（超過約 25 萬字）時給 null，網頁再單獨要一次。
+ */
 function apiSiteInfo_(req) {
-  if (req && req.bundle) return cachedPublic_('PUB_HOME', buildPublicHome_);
-  return cachedPublic_('PUB_SITE', buildSiteInfo_);
+  var site = cachedPublic_('PUB_SITE', buildSiteInfo_);
+  if (!(req && req.bundle)) return site;
+  var out = {};
+  Object.keys(site).forEach(function (k) { out[k] = site[k]; });
+  out.notices = apiNotices_().notices;
+  var images = apiUnitImages_().images;
+  out.images = JSON.stringify(images).length > 250000 ? null : images;
+  return out;
 }
 function buildSiteInfo_() {
   var today = today_(), from = today.slice(0, 8) + '01';

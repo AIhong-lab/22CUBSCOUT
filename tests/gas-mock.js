@@ -179,9 +179,9 @@ function loadGas(opts = {}) {
     CacheService: { getScriptCache: () => ({
       get: (k) => (cache[k] && cache[k].exp > clock ? cache[k].v : null),
       // 分頁暫存（SC_）預設關閉：很多測試直接改試算表內容，真實環境由 onEdit 清掉暫存，模擬環境沒有 onEdit。要測暫存時設 env.flags.sheetCache = true
-      put: (k, v, sec) => { if (sec > 21600) throw new Error('Argument too large: expirationInSeconds'); if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(v), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }, // 和真實暫存一樣以 UTF-8 存（不成對的半個表情符號會壞掉）
+      put: (k, v, sec) => { if (sec > 21600) throw new Error('Argument too large: expirationInSeconds'); if (Buffer.byteLength(String(v), 'utf8') > 100 * 1024) throw new Error('Argument too large: value'); if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(v), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }, // 和真實暫存一樣以 UTF-8 存（不成對的半個表情符號會壞掉）
       getAll: (keys) => { const o = {}; keys.forEach((k) => { if (cache[k] && cache[k].exp > clock) o[k] = cache[k].v; }); return o; },
-      putAll: (obj, sec) => { if (sec > 21600) throw new Error('Argument too large: expirationInSeconds'); Object.keys(obj).forEach((k) => { if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(obj[k]), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }); },
+      putAll: (obj, sec) => { if (sec > 21600) throw new Error('Argument too large: expirationInSeconds'); if (Object.keys(obj).some((k) => Buffer.byteLength(String(obj[k]), 'utf8') > 100 * 1024)) throw new Error('Argument too large: value'); Object.keys(obj).forEach((k) => { if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(obj[k]), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }); },
       remove: (k) => { delete cache[k]; },
       removeAll: (keys) => { keys.forEach((k) => { delete cache[k]; }); } }) },
     DriveApp: drive.api,

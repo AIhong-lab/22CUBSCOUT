@@ -1099,3 +1099,9 @@ docs/TESTING.md（手動）至少涵蓋：
    - **再開一次**：`web/sw.js` 改 v3。有快取就立刻回網頁，同時背景下載新版，下次打開才換。沒有快取或離線失敗時行為與以前相同：離線仍打得開已存的網頁，POST 給 Google 的 API 不快取。後端版本提醒仍是網頁裡的 `APP_VERSION` 對 `me.serverVersion`，不靠 Service Worker。
    - **不拆檔**：後台程式仍在同一份 `index.html`（附錄第 56、96 點）。拆出去要改內容安全政策、也破 GAS 單檔，實測省下的解析時間很小。
    - 後端版本 **2026-12-01c**。沒有新分頁，不用為了這項再跑 setup。測試 `publicHome` 在 `tests/admin.test.js`；慢網路立刻開舊網頁在 `tests/web/pwa.js`。
+   - **接手檢查後修正（2026-12-01，仍為 2026-12-01c）**：
+     - **舊後端不變慢**：頁首小程式讀瀏覽器旗標 `pubBundleOk`（後端回的一包裡有公告就記 1，沒有就清掉）。旗標不是 1 時，`siteInfo`（bundle）、`notices`、`unitImages` 三趟同時送（`window.__earlyNotices`、`__earlyImages`）；是 1 時只送一趟。網頁 `ensureNotices`／`ensureImages` 先用這兩趟，拿到的資料一定蓋掉手機裡存的舊資料；`loadNotices(true)`、`loadSite(true)` 在頁首那幾趟還沒用完時（`initialPending()`）直接用它們，不再多問一次。只開進程查詢頁時章圖一定會補問（原本舊後端不會出現）。慢速 4G＋後端每趟 1.8 秒模擬（第一次打開、沒有快取）：合併前 main 舊後端公佈欄、行事曆、首頁公告都約 4.1 秒；原 PR 舊後端 4.1／4.1／5.6 秒、新後端 4.1／4.1／3.1 秒；修正後新舊後端都約 3.1 秒。
+     - **Service Worker v3**：比對用的舊版另外從快取拿（給網頁的那份會被讀掉）；複製回應在交給網頁之前做；背景下載到的新版和剛打開的不同時 `postMessage({type:'new-version'})`，網頁顯示 `#newVer`「網站有新版本／重新整理」（有未存的修改時照 `canLeave()` 問）。舊版快取在啟用時刪除。POST 與其他網域（Google 後端）完全不經過 Service Worker。
+     - **後端**：`cachedPublic_` 超過 30000 字切段存（主鍵存 `#段數`，各段 `鍵_序號`；CacheService 一個值最多 100KB）。`siteInfo`＋`bundle` 改由 `PUB_SITE`、`PUB_NOTICES`、`PUB_IMAGES` 組成（不再另存 `PUB_HOME`），內容與分開呼叫相同；章圖超過約 25 萬字給 `null`。TTL 都是 300 秒。
+     - **骨架**：按鈕加 `data-boot`，程式下載完前按了先記在 `window.__bootTap`，`start()` 之後照著開（分團、登入、公佈欄）；`#bootHome` 有 `aria-busy` 與 `role="status"` 的「網站載入中」；按鈕位置與真正首頁相同（測試比對位置，版面偏移分數 0）。
+     - 測試 `tests/faster.test.js`（一包內容、章圖切段快取、Pages 發佈清單）、`tests/web/fast.js`（新舊後端的時間與請求次數、章圖、骨架、版面）、`tests/web/pwa.js`（清舊快取、新版提示）；`tests/gas-mock.js` 的 CacheService 超過 100KB 會丟錯。
