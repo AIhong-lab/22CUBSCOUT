@@ -1132,6 +1132,22 @@ test('章的圖片（附錄第 50 點）：團長上傳、公開讀取、格式�
   assert.deepEqual(Object.keys(env.api({ action: 'unitImages' }).images), ['技能章|嚮導']);
 });
 
+test('公開首頁一次拿公告、行事曆與章圖（publicHome）', () => {
+  const { env, call, L } = world();
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  assert.equal(call(L, 'unitImageSave', { category: '技能章', unit: '嚮導', image: png }).ok, true);
+  const home = env.api({ action: 'publicHome' });
+  assert.ok(Array.isArray(home.notices), '公告是陣列');
+  assert.ok(Array.isArray(home.site.meetings), '行事曆在 site 裡');
+  assert.equal(home.site.today, env.api({ action: 'siteInfo' }).today);
+  assert.equal(home.images['技能章|嚮導'], png);
+  assert.deepEqual(home.images, env.api({ action: 'unitImages' }).images);
+  const bundled = env.api({ action: 'siteInfo', bundle: true });
+  assert.ok(Array.isArray(bundled.meetings) && Array.isArray(bundled.notices), '舊的 siteInfo 多帶 bundle 也要能一次拿到');
+  assert.equal(bundled.images['技能章|嚮導'], png);
+  assert.ok(!env.api({ action: 'siteInfo' }).notices, '沒帶 bundle 的行事曆回應維持原樣');
+});
+
 test('每個活動一份獨立的存檔試算表（附錄第 51 點）：建立活動時產生，報名、取消、繳費後自動更新', () => {
   const { env, call, L, A, P } = world();
   const base = { title: '春季健行', date: '2026-12-20', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 300, questions: [{ label: '飲食', type: 'choice', options: ['葷', '素'] }] };

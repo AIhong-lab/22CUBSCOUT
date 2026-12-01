@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '../..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/manifest+json', '.js': 'text/javascript', '.png': 'image/png' };
+let htmlDelay = 0;
 
 (async () => {
   // manifest 內容與圖示檔
@@ -26,7 +27,11 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/manif
   const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(/^const GAS_URL = '[^']*';/m, "const GAS_URL = 'https://script.google.com/macros/s/PWA-TEST/exec';");
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/web\/?/, '');
-    if (!rel || rel === 'index.html') { res.writeHead(200, { 'Content-Type': TYPES['.html'] }); return res.end(html); }
+    if (!rel || rel === 'index.html') {
+      const send = () => { res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' }); res.end(html); };
+      if (htmlDelay) return setTimeout(send, htmlDelay);
+      return send();
+    }
     const file = path.join(ROOT, 'web', rel);
     if (rel.includes('..') || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -61,6 +66,13 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/manif
   await page.reload();
   await page.locator('#secCards').waitFor();
   await context.setOffline(false);
+
+  // 網路很慢（網頁要 4 秒才回來）：手機裡已經有舊版時應立刻打開，不必空等
+  htmlDelay = 4000;
+  const tSlow = Date.now();
+  await page.reload();
+  await page.locator('#secCards').waitFor();
+  assert.ok(Date.now() - tSlow < 2000, '網路很慢時應立刻打開手機裡的網頁');
 
   assert.deepEqual(errors, [], '沒有錯誤或內容安全政策阻擋');
   assert.ok(posts > 0);

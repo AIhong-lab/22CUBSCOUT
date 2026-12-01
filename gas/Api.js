@@ -37,8 +37,8 @@ function bootData_() {
   return { catalog: apiCatalog_(), notices: apiNotices_().notices, site: apiSiteInfo_(), images: images, webUrl: url, publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
 }
 
-/** 公開資料快取（5 分鐘）：公佈欄、月曆與活動。後台任何動作之後由 clearPublicCache_ 清掉 */
-var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE'];
+/** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
+var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME'];
 function cachedPublic_(key, build) {
   var cache = CacheService.getScriptCache();
   try { var hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { /* 快取壞了就重算 */ }
@@ -98,7 +98,9 @@ var PUBLIC_ACTIONS = {
   register: apiRegister_,
   login: apiLogin_,
   resetPassword: apiResetPassword_,
-  catalog: apiCatalog_
+  catalog: apiCatalog_,
+  // 首頁一次拿齊公開資料，少等三次後端（冷啟動常常 1～3 秒，三次會排隊）
+  publicHome: apiPublicHome_
 };
 
 /** 需要登入的動作（第二個參數為 requireAccount_ 的結果） */
@@ -129,6 +131,16 @@ function dispatch_(req) {
 }
 
 // ───────────── 告知同意 ─────────────
+
+/**
+ * 公開首頁一次要的資料：行事曆與活動、公告、章圖。跟分開呼叫 siteInfo、notices、unitImages 相同，只是一趟。
+ * 舊網站不認得這個動作時，網頁會改回分開呼叫。
+ */
+function apiPublicHome_() {
+  var b = apiSiteInfo_({ bundle: true });
+  var site = { about: b.about, activity: b.activity, fb: b.fb, today: b.today, meetings: b.meetings, events: b.events, publicTabs: b.publicTabs };
+  return { site: site, notices: b.notices || [], images: b.images };
+}
 
 /**
  * 公開標準查詢（不用登入，SPEC 附錄第 21 點）：只回傳啟用中的進程與技能章項目、說明與晉級條件。

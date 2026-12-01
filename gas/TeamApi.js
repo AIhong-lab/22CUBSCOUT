@@ -393,7 +393,19 @@ function siteValues_() {
 }
 
 /** 公開：認識 22 團、活動時間說明、FB 網址，以及這個月 1 日以後、啟用中的集會（只有日期、名稱、類型、備註） */
-function apiSiteInfo_() { return cachedPublic_('PUB_SITE', buildSiteInfo_); }
+function buildPublicHome_() {
+  // 舊網站只會呼叫 siteInfo、不帶 bundle：快取仍是原本的 PUB_SITE。帶 bundle 的合成一包，鍵分開。
+  var site = buildSiteInfo_();
+  var images = buildUnitImages_().images;
+  if (JSON.stringify(images).length > 250000) images = null;
+  site.notices = buildNotices_().notices;
+  site.images = images;
+  return site;
+}
+function apiSiteInfo_(req) {
+  if (req && req.bundle) return cachedPublic_('PUB_HOME', buildPublicHome_);
+  return cachedPublic_('PUB_SITE', buildSiteInfo_);
+}
 function buildSiteInfo_() {
   var today = today_(), from = today.slice(0, 8) + '01';
   var v = siteValues_();

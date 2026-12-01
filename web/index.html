@@ -17,6 +17,34 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>22團</title>
 <script id="boot"></script>
+<script>
+'use strict';
+// 唯一的設定值：後端網址。放在這段小程式，公開資料才能在後面那一大段程式下載完之前先送出。測試會改這一行。
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
+window.__GAS_URL = GAS_URL;
+window.__earlyPublic = null;
+try {
+  var bootHash = location.hash || '';
+  var bootDeep = bootHash && bootHash !== '#home' && bootHash !== '#catalog';
+  var bootToken = null;
+  try { bootToken = localStorage.getItem('token') || sessionStorage.getItem('token'); } catch (e1) {}
+  if (bootToken || bootDeep) document.documentElement.classList.add('boot-wait');
+  // 由 GAS 提供時資料已內嵌，或走 google.script.run，這裡不要再 fetch
+  var gasPage = window.__BOOT || (typeof google !== 'undefined' && google.script);
+  if (!gasPage && GAS_URL && location.protocol !== 'file:') {
+    var bootMs = window.__apiTimeout || 45000;
+    var bootCtl = typeof AbortController === 'function' ? new AbortController() : null;
+    if (bootCtl) setTimeout(function () { try { bootCtl.abort(); } catch (e2) {} }, bootMs);
+    // bundle：新後端會順便帶公告與章圖；舊後端忽略這個欄位，仍回行事曆，不會失敗
+    window.__earlyPublic = fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'siteInfo', bundle: true }),
+      signal: bootCtl ? bootCtl.signal : undefined
+    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+} catch (e) {}
+</script>
 <!--
   幼童軍進程與技能章查詢系統：前端（查詢端與後台同一頁，依身分顯示）
   ⚠️ 本 repo 為公開：這個檔案只能放 GAS 網址，其他任何設定值、金鑰都不可以出現在這裡。
@@ -261,6 +289,10 @@
   .sheet h2 { margin: 0 0 10px; font-size: 23px; color: var(--blue-dark); }
   .toast { pointer-events: none; position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 800; z-index: 50; max-width: 90vw; text-align: center; animation: pop .2s ease-out; }
   .loading { text-align: center; padding: 60px 0; color: var(--gray); font-weight: 700; }
+  /* 大程式還在下載時先看得到首頁；已登入或深連結改顯示載入中，避免閃一下公開頁再被換掉 */
+  #bootLoading { display: none; }
+  html.boot-wait #bootHome { display: none; }
+  html.boot-wait #bootLoading { display: block; }
   .loading .paw { font-size: 44px; display: inline-block; animation: bob 1s ease-in-out infinite; }
   .confetti { position: fixed; top: -20px; font-size: 24px; z-index: 60; pointer-events: none; animation: fall linear forwards; }
 
@@ -458,15 +490,32 @@
 </head>
 <body>
 <header class="top"><div class="row"><h1 id="title">🐾 22團</h1><nav class="tabs" id="tabs" hidden><div class="inner"></div></nav><span id="headerRight" class="row-flex"></span></div></header>
-<main id="app"><div class="loading"><div class="paw">🐾</div><br>載入中……</div></main>
+<main id="app">
+  <!-- 程式下載完之前就看得到的首頁（沒有按鈕功能，程式跑起來會換成真正的畫面） -->
+  <div id="bootHome">
+    <section class="card"><h2 style="font-size:24px;margin-bottom:4px">🏕️ 22 團</h2>
+      <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，五個分團一起成長。點分團看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
+    <div class="quick" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+      <button type="button" tabindex="-1"><span class="ic">🐣</span>稚齡童軍<br><span class="s">小一、小二</span></button>
+      <button type="button" tabindex="-1"><span class="ic">🐺</span>幼童軍<br><span class="s">小三到小六</span></button>
+      <button type="button" tabindex="-1"><span class="ic">⚜️</span>童軍<br><span class="s">國中</span></button>
+      <button type="button" tabindex="-1"><span class="ic">🧭</span>行義童軍<br><span class="s">高中</span></button>
+      <button type="button" tabindex="-1"><span class="ic">🎒</span>羅浮童軍<br><span class="s">18 歲以上</span></button>
+    </div>
+    <div class="quick" style="grid-template-columns:repeat(2,1fr)">
+      <button type="button" class="pri" tabindex="-1"><span class="ic">🔑</span>登入／註冊</button>
+      <button type="button" tabindex="-1"><span class="ic">📣</span>公佈欄</button>
+    </div>
+  </div>
+  <div id="bootLoading" class="loading"><div class="paw">🐾</div><br>載入中……</div>
+</main>
 <div id="print"></div>
 
 <script>
 'use strict';
-// ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
+// 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-01b';
+const APP_VERSION = '2026-12-01c';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -732,12 +781,12 @@ async function apiRaw(action, data) {
     try { json = JSON.parse(await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 45000); google.script.run.withSuccessHandler((r) => { clearTimeout(t); ok(r); }).withFailureHandler((e) => { clearTimeout(t); no(e); }).apiFromPage(body); })); }
     catch (e) { throw new ApiErr('NETWORK', '連線失敗或系統忙碌，請稍後再試一次。'); }
   } else {
-    if (!GAS_URL) throw new ApiErr('NO_URL', '網站尚未設定後端網址，請聯絡團長。');
+    if (!window.__GAS_URL) throw new ApiErr('NO_URL', '網站尚未設定後端網址，請聯絡團長。');
     let res;
     // 後端太久沒回應就當作逾時（SPEC 附錄第 66 點），不讓畫面一直停在「載入中」
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => ctl.abort(), window.__apiTimeout || 45000) : 0;
-    try { res = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, signal: ctl ? ctl.signal : undefined }); }
+    try { res = await fetch(window.__GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, signal: ctl ? ctl.signal : undefined }); }
     catch (e) { clearTimeout(timer); throw new ApiErr('NETWORK', e && e.name === 'AbortError' ? '系統回應太慢，請稍後再試一次（重新整理頁面）。' : '連線失敗，請確認網路後再試一次。'); }
     clearTimeout(timer);
     try { json = await res.json(); } catch (e) { throw new ApiErr('NETWORK', '系統暫時無法使用，請稍後再試。'); }
@@ -862,7 +911,60 @@ let lastTouchAt = 0, pubRenderAt = 0, lastPublicRender = null;
 /** 公開頁面（首頁、分團頁、進程查詢）畫完時記下「怎麼重畫」 */
 function markPublicRender(fn) { lastPublicRender = fn; pubRenderAt = Date.now(); }
 let noticeData = null;
-async function loadNotices(force) { if (!noticeData || force) { noticeData = (await api('notices')).notices; pubStore.set('notices', noticeData); } return noticeData; }
+let siteData = null;
+let siteFlight = null;
+/** 把後端回的公開資料放進畫面。siteInfo（可含 notices、images）或 publicHome 的 {site, notices, images} 都可以 */
+function applyBundle(j) {
+  if (!j || j.ok === false) return false;
+  let site = null, notices = j.notices, images = j.images;
+  if (j.site && Array.isArray(j.site.meetings)) site = j.site;
+  else if (Array.isArray(j.meetings)) {
+    site = Object.assign({}, j);
+    delete site.notices; delete site.images; delete site.ok;
+  }
+  if (!site) return false;
+  siteData = site;
+  if (siteData.publicTabs) state.publicTabs = siteData.publicTabs;
+  pubStore.set('site', siteData);
+  if (Array.isArray(notices)) { noticeData = notices; pubStore.set('notices', noticeData); }
+  if (images && typeof images === 'object') { unitImgs = images; pubStore.set('images', unitImgs); applyUnitImages(); }
+  return true;
+}
+/** 公告或章圖沒有在同一包裡（舊後端）時，兩趟一起問，不要排成一列，也不要擋住行事曆先畫出來 */
+let restFlight = null;
+function ensureRest() {
+  if (Array.isArray(noticeData) && unitImgs) return Promise.resolve();
+  if (!restFlight) {
+    const jobs = [];
+    if (!Array.isArray(noticeData)) jobs.push(api('notices').then((n) => { noticeData = n.notices; pubStore.set('notices', noticeData); }).catch(() => {}));
+    if (!unitImgs) jobs.push(api('unitImages').then((r) => { unitImgs = r.images || {}; pubStore.set('images', unitImgs); applyUnitImages(); }).catch(() => { unitImgs = unitImgs || {}; }));
+    restFlight = Promise.all(jobs).finally(() => { restFlight = null; });
+  }
+  return restFlight;
+}
+/** 拿公開首頁資料。頁面一打開送出的那一趟只用一次；之後（例如剛發完公告）要重新向後端要 */
+async function fetchPublicBundle() {
+  const early = window.__earlyPublic;
+  window.__earlyPublic = null;
+  const got = async (j) => { if (!applyBundle(j)) return false; ensureRest(); return true; };
+  if (early) { try { if (await got(await early)) return; } catch (e) {} }
+  try { if (await got(await api('siteInfo', { bundle: true }))) return; } catch (e) {}
+  try { if (await got(await api('siteInfo'))) return; } catch (e) {}
+  ensureRest();
+}
+async function loadNotices(force) {
+  if (noticeData && !force) return noticeData;
+  if (!force) {
+    if (!siteFlight) siteFlight = fetchPublicBundle();
+    try { await siteFlight; } finally { siteFlight = null; }
+    if (Array.isArray(noticeData)) return noticeData;
+    await ensureRest();
+    if (Array.isArray(noticeData)) return noticeData;
+  }
+  noticeData = (await api('notices')).notices;
+  pubStore.set('notices', noticeData);
+  return noticeData;
+}
 /** 只留全團與指定分團的公告（附錄第 73 點⑭）；secs 為 null 時全部都留 */
 const noticesFor = (list, secs) => (list || []).filter((n) => !secs || !n.target || n.target === '全團' || secs.includes(n.target));
 function noticesHtml(list, max) {
@@ -874,8 +976,19 @@ function noticesHtml(list, max) {
     ${n.content ? `<div style="white-space:pre-wrap">${esc(n.content)}</div>` : ''}</div>`).join('')}</section>`;
 }
 /** 網站內容（公開）：認識 22 團、活動時間說明、FB 網址、這個月起的集會（SPEC 附錄第 49 點） */
-let siteData = null;
-async function loadSite(force) { if (!siteData || force) { siteData = await api('siteInfo'); if (siteData.publicTabs) state.publicTabs = siteData.publicTabs; pubStore.set('site', siteData); } return siteData; }
+async function loadSite(force) {
+  if (siteData && !force) return siteData;
+  if (!force) {
+    if (!siteFlight) siteFlight = fetchPublicBundle();
+    try { await siteFlight; } finally { siteFlight = null; }
+    if (siteData) return siteData;
+  }
+  const site = await api('siteInfo');
+  siteData = site;
+  if (site.publicTabs) state.publicTabs = site.publicTabs;
+  pubStore.set('site', siteData);
+  return siteData;
+}
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 /** 月曆：ym = 'YYYY-MM'；有集會的日子上色，下面列出當月集會 */
 /** secs：只顯示全團與這些分團的集會與活動（null＝全部，並標出分團） */
@@ -4677,19 +4790,27 @@ if (!BOOT) {
   if (Array.isArray(no)) noticeData = no;
   SECTIONS.forEach((x) => { const c = pubStore.get('catalog:' + x); if (c && c.units) { catalogData = catalogData || {}; catalogData[x] = c; } });
   if (im) unitImgs = im;
-  // 有上次的資料：背景拿新的；有變、而且還停在同一個公開頁面沒動過，就重畫
+  // 有上次的資料：先畫出來，背景用頁面一開始就送出的那一趟更新（不要再各打一次）
   const cats = catalogData ? Object.keys(catalogData) : [];
   if (st || no || cats.length) {
     const before = JSON.stringify([siteData, noticeData, catalogData]);
     const freshCat = (x) => api('catalog', x === '小狼' ? {} : { section: x }).then((c) => { catalogData[x] = c; pubStore.set('catalog:' + x, c); }).catch(() => null);
-    Promise.all([loadSite(true).catch(() => null), loadNotices(true).catch(() => null)].concat(cats.map(freshCat))).then(() => {
+    fetchPublicBundle().catch(() => null).then(() => Promise.all(cats.map(freshCat))).then(() => {
       if (JSON.stringify([siteData, noticeData, catalogData]) === before) return;
       if (lastPublicRender && lastTouchAt < pubRenderAt && !document.querySelector('.sheet-bg')) lastPublicRender();
     });
   }
 }
 if (unitImgs) applyUnitImages();
-if (!BOOT || !BOOT.images) api('unitImages').then((r) => { unitImgs = r.images || {}; pubStore.set('images', unitImgs); applyUnitImages(); }).catch(() => { unitImgs = unitImgs || {}; });
+if ((!BOOT || !BOOT.images) && !unitImgs) {
+  const loadImgs = () => api('unitImages').then((r) => { unitImgs = r.images || {}; pubStore.set('images', unitImgs); applyUnitImages(); }).catch(() => { unitImgs = unitImgs || {}; });
+  // 有提早送出的請求時，缺的公告／章圖由 fetchPublicBundle 補，這裡不要再各打一次
+  if (window.__earlyPublic) window.__earlyPublic.then((j) => {
+    if (unitImgs || !j || j.ok === false || !j.images || typeof j.images !== 'object') return;
+    unitImgs = j.images; pubStore.set('images', unitImgs); applyUnitImages();
+  }).catch(() => {});
+  else loadImgs();
+}
 if (IN_GAS) {
   // 由 GAS 提供：先問清楚網址帶了什麼（#notices 或 ?p=notices，LINE 選單用），再開始
   if (!gasBase) api('ping').then((r) => { gasBase = r.webUrl || ''; }).catch(() => {});
