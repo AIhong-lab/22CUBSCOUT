@@ -3,6 +3,14 @@
 > 這份文件給「接手管理這套系統的人」。照著做，不需要會寫程式。
 > ⚠️ 這份文件放在公開的 GitHub 上，**不要在這裡寫任何密碼、金鑰或孩子的姓名**。密碼請當面或用私人管道交接。
 
+## 變更紀錄
+
+新的在最上面。助理「22」每次改這個專案，都在這一節加一筆，不要另開一份交接紀錄。規格細節仍以 `docs/SPEC.md` 附錄與 `docs/CHANGELOG.md` 為準。
+
+- **尚未完成（Rick 要親自做）**：用試算表擁有者帳號部署後端 2026-12-01b（沿用既有部署）並執行 setup；填完個資說明與「認識 22 團」的【請填寫】並存新版；若 WEB_URL 以 /web/ 結尾要改成根目錄。
+- 2026-12-01 約 14:00 by Rick：GitHub Settings > Pages > Source 改為 GitHub Actions。
+- 2026-12-01 13:57（台北時間） by 22：合併 PR #25（合併提交 025671c，後端版本 2026-12-01b）。內容摘要：個資告知仍有【請填寫】時擋住家長／羅浮同意與註冊、不能存新版；Pages 改由 GitHub Actions 只發佈 web/、index.html、docs/line-richmenu.jpg；「記住我」預設不勾；密碼雜湊 4000 次、舊帳號登入後升級；選單與 setup 只限試算表擁有者或 OWNER_EMAILS；usernameCheck 限速修正（null 不擋、TTL 21600）；登出／過期清離線點名暫存；晉級所需技能章枚數設定（預設 0）；progressVerify 核對完成按鈕；SW 3.5 秒快取；WEB_URL 應為網站根目錄。
+
 ## 一、這套系統是什麼
 
 * **網站**（家長、服務員、團長都用同一個）：https://aihong-lab.github.io/22CUBSCOUT/web/ （網頁放在 GitHub，資料與後端在團務 Google 帳號的試算表與 Apps Script）
@@ -137,7 +145,7 @@
 
 * **忘記團長密碼**：打開試算表 → 選單「🐺 幼童軍系統 → 🔑 團長預設帳號（admin）」重設。
 
-* **要改功能或修問題**：這個專案由 AI 助理（Claude）維護，開新的對話時請它先讀 repo 裡的 `CLAUDE.md` 與 `docs/SPEC.md`。所有決定的來龍去脈都記在 `docs/SPEC.md` 的附錄與 `docs/CHANGELOG.md`。
+* **要改功能或修問題**：這個專案由 AI 助理（Claude、Gemini，以及助理 22）維護。開新的對話時先讀 `CLAUDE.md`（Gemini 另讀 `GEMINI.md`）與 `docs/SPEC.md`。助理 22 的每次變更記在本檔上面的「變更紀錄」（新的在最上面）。所有決定的來龍去脈都記在 `docs/SPEC.md` 的附錄與 `docs/CHANGELOG.md`。
 
 ## 七、不可以做的事
 

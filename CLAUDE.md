@@ -2,6 +2,7 @@
 
 > 給接手維護的工程師（含 Claude）看的專案說明。**唯一的需求來源是 `docs/SPEC.md`**；本檔與 SPEC 衝突時以 SPEC 為準，並立即修正本檔。
 > 全程用繁體中文溝通，程式碼註解也用繁體中文。
+> 助理「22」的每次變更記在 `docs/HANDOVER.md` 的「變更紀錄」（新的在最上面）。Gemini 的入口是根目錄 `GEMINI.md`，指向同一節。
 
 ## 目前進度
 - 階段 0A 完成：規格、專案結構、種子資料。
@@ -94,7 +95,7 @@
 - **伺服器暫存（SPEC 附錄第 93 點）**：`readAll_` 先看 CacheService（`cacheMeta_`／`cacheGet_`／`cacheTagBeforeRead_`／`cachePut_`；鍵 `SC_V_分頁` 版本號、`SC_M_分頁`、`SC_D_分頁_版本_段`），`invalidate_` 換新版本號、`clearAllCaches_` 全部換新、`withLock_` 裡 `IN_LOCK_` 不讀暫存；`dispatch_` 開頭清 `CACHE_META_`。**所有寫入都必須經過 `appendRows_`／`updateRows_`／`deleteRows_`（或寫完呼叫 `invalidate_`），否則暫存不會更新**。模擬環境預設關閉（`env.flags.sheetCache`，鍵 `SC_` 開頭；暫存以 UTF-8 存）。網頁：`STALE_MS`、`onStaleChanged`（使用者沒動過才重畫，`state.keepScroll`）、`prefetchAdmin()`。
 - **公開資料存在手機（SPEC 附錄第 94 點）**：`pubStore`（localStorage `pub:site`、`pub:notices`、`pub:catalog:分團`、`pub:images`，6 小時）；`loadSite`／`loadNotices`／`loadCatalog` 拿到就存；開網站時先放進記憶體再背景更新，`markPublicRender()`（renderHome、renderSectionPage、renderCatalog）記下重畫方式，`lastTouchAt < pubRenderAt` 才重畫。**只能放公開資料**。
 - **家長連結 LINE（SPEC 附錄第 95 點）**：`gas/ParentLine.js`——`parentLineStart`／`parentLineUnlink`（AUTHED_ACTIONS）、`handleParentPairing_`（`PPAIR_`）、`loadLineLinks_`／`accountOfLine_`（也認管理員的 LINE）／`lineLinkedOf_`／`removeLineLinksOf_`、`parentKeyword_`（`handleKeyword_` 先呼叫；進度、集會、活動、請假、說明；`LV_` 請假清單）、`whoOfAccount_`（Auth.js，從 `requireAccount_` 抽出）；`lineReply_(token, text, quick)`。分頁 `SHEET.LINE_LINKS`「LINE 連結」。`me.parentLine`（`''`／`'parent'`／`'admin'`；**`me.lineLinked` 是管理員通知用的布林，兩個不要混用**）。前端 `#plineCard`、`#plineGo`、`#plineCode`、`#plineDone`、`#plineUn`。**LINE userId 不可回傳給網頁、不可寫進日誌**；只回覆不推播；不用 LINE Login。
-- **團長交辦改進清單（SPEC 附錄第 96 點，2026-12-01，PR 未合併前以分支為準）**：`Logic.consentPlaceholders`（個資說明有「【請填寫】」時 `requireConsentVersion_` 一律擋、`consentSave` 拒存；`consentText.incomplete`；前端 `blockIncompleteConsent(c, form)`／`#consentTodo`）；**測試的 `loadGas()` 會把種子告知內容的範本填掉，要測未填狀態用 `loadGas({ keepPlaceholders: true })`**。`HASH_ITERATIONS`＝4000（Config.js），舊雜湊登入成功時重新雜湊。選單函式開頭 `assertEditorRun_()`（除了「目前使用者＝執行身分」，還要是 `ownerEmails_()`：指令碼屬性 `OWNER_EMAILS` 或試算表檔案擁有者；mock 有 `flags.effectiveUser`／`flags.fileOwner`，CacheService 超過 21600 秒會丟錯）；`dailyJob(e)`／`weeklyBackup(e)` 用 `isOwnTrigger_(e)`（`e.triggerUid` 是本專案觸發器才放行，否則要擁有者）。`usernameCheck` 限速（`UCHK_`／`UCHKD_`，超過回 `available: null`；**前端只有 `available === false` 才擋**）。前端記住我預設不勾；`offlineRoll.off()`（localStorage `rollCacheOff`）、`onExpired` 清 `rollCache`、我的帳號 `#offRollCard`／`#offRollTog`；`versionWarnText()`（首頁與 `#verWarn`）。設定「晉級所需技能章枚數：級別」（`progressParams` 的 `badgeNeed`；`computeCubProgress` 回 `badgeRequired`／`badgeHave`）。模組 `needsVerify`（童軍、羅浮）＋設定「進程內容已核對（分團）」、API `progressVerify`（`manageItems`）、`catalog.verified`、`itemsTree.verifyNeeded/verified`、前端 `srcText()`、`#verifyCard`。`.github/workflows/pages.yml` 只發佈 `web/`、根 `index.html`、`docs/line-richmenu.jpg`（**網站要用到 repo 其他檔案時要加進這個 workflow**）。`web/sw.js` v2（網頁超過 3.5 秒用快取）。測試 `tests/brief.test.js`、`tests/web/brief.js`。
+- **團長交辦改進清單（SPEC 附錄第 96 點，2026-12-01，已合併 PR #25／025671c，後端 2026-12-01b）**：`Logic.consentPlaceholders`（個資說明有「【請填寫】」時 `requireConsentVersion_` 一律擋、`consentSave` 拒存；`consentText.incomplete`；前端 `blockIncompleteConsent(c, form)`／`#consentTodo`）；**測試的 `loadGas()` 會把種子告知內容的範本填掉，要測未填狀態用 `loadGas({ keepPlaceholders: true })`**。`HASH_ITERATIONS`＝4000（Config.js），舊雜湊登入成功時重新雜湊。選單函式開頭 `assertEditorRun_()`（除了「目前使用者＝執行身分」，還要是 `ownerEmails_()`：指令碼屬性 `OWNER_EMAILS` 或試算表檔案擁有者；mock 有 `flags.effectiveUser`／`flags.fileOwner`，CacheService 超過 21600 秒會丟錯）；`dailyJob(e)`／`weeklyBackup(e)` 用 `isOwnTrigger_(e)`（`e.triggerUid` 是本專案觸發器才放行，否則要擁有者）。`usernameCheck` 限速（`UCHK_`／`UCHKD_`，超過回 `available: null`；**前端只有 `available === false` 才擋**）。前端記住我預設不勾；`offlineRoll.off()`（localStorage `rollCacheOff`）、`onExpired` 清 `rollCache`、我的帳號 `#offRollCard`／`#offRollTog`；`versionWarnText()`（首頁與 `#verWarn`）。設定「晉級所需技能章枚數：級別」（`progressParams` 的 `badgeNeed`；`computeCubProgress` 回 `badgeRequired`／`badgeHave`）。模組 `needsVerify`（童軍、羅浮）＋設定「進程內容已核對（分團）」、API `progressVerify`（`manageItems`）、`catalog.verified`、`itemsTree.verifyNeeded/verified`、前端 `srcText()`、`#verifyCard`。`.github/workflows/pages.yml` 只發佈 `web/`、根 `index.html`、`docs/line-richmenu.jpg`（**網站要用到 repo 其他檔案時要加進這個 workflow**）。`web/sw.js` v2（網頁超過 3.5 秒用快取）。測試 `tests/brief.test.js`、`tests/web/brief.js`。
 - **報名表網址（SPEC 附錄第 92 點）**：`eventUrl(id)`＝`web/#event=活動ID`；`start()` 解析 `#event=`，`renderInfo('events', { only })`、`renderEventForm` 的網址列；後台 `#evLinkBox`／`#evLink`。
 
 ## 架構
@@ -112,7 +113,8 @@
 | `docs/SPEC.md` | 規格，唯一需求來源；末尾「附錄」記錄與團長的澄清決議 |
 | `docs/MANUAL.md`、`MANUAL-parent.md`、`MANUAL-staff.md` | 操作手冊：完整版（團長）、家長版、服務員版；**改到使用者看得到的功能時三份都要同步更新** |
 | `docs/SOP.md` | 標準作業流程（14 個流程，每步標出誰來做）；由 `tools/sop-flows.js` 產生，不要直接改 |
-| `docs/HANDOVER.md` | 交接手冊：給下一任團長（帳號與服務清單、移交步驟、每年要做的事） |
+| `docs/HANDOVER.md` | 交接手冊：給下一任團長（帳號與服務清單、移交步驟、每年要做的事）。助理 22 的變更記在「變更紀錄」（新的在最上面） |
+| `GEMINI.md` | Gemini 的入口，指向本檔、`docs/SPEC.md` 與交接手冊「變更紀錄」 |
 | `docs/SETUP.md` | 從零設定步驟（團長本人操作） |
 | `docs/TESTING.md` | 手動測試清單 |
 | `docs/PRIVACY.md` | 個資告知同意草稿與資料處理說明 |
