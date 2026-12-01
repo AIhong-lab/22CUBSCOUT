@@ -56,6 +56,36 @@ async function open(env, run) {
     });
   }
 
+  // ═════ ⑦ 帳號檢查被限速時（回 available: null），家長、羅浮的註冊照樣能走到同意那一步（外部複檢） ═════
+  {
+    const env = loadGas();
+    env.ctx.setupCore_();
+    for (let i = 0; i < 31; i++) env.api({ action: 'usernameCheck', username: 'probe' + i });
+    assert.equal(env.api({ action: 'usernameCheck', username: 'probe99' }).available, null, '已經在限速');
+    await open(env, async ({ page, fresh }) => {
+      await page.goto(PAGE);
+      await page.locator('nav.tabs button[data-v=login]').click();
+      await page.getByText('註冊新帳號').click();
+      await page.locator('[data-id=家長]').click();
+      await page.locator('form#f input[name=username]').waitFor();
+      await page.locator('form#f input[type=text]').first().fill('測試小狼丙');
+      await page.fill('form#f input[name=nickname]', '小丙媽媽');
+      await page.fill('form#f input[name=username]', 'newmom3');
+      await page.fill('form#f input[name=password]', 'newmompass1'); await page.fill('form#f input[name=password2]', 'newmompass1');
+      await page.click('form#f button[type=submit]');
+      await page.locator('.consent').waitFor();
+      await fresh();
+      await page.locator('nav.tabs button[data-v=login]').click();
+      await page.getByText('註冊新帳號').click();
+      await page.locator('[data-id=羅浮本人]').click();
+      await page.fill('input[name=selfName]', '測試羅浮甲');
+      await page.fill('input[name=username]', 'rover01');
+      await page.fill('input[name=password]', 'roverpass9'); await page.fill('input[name=password2]', 'roverpass9');
+      await page.click('button[type=submit]');
+      await page.locator('.consent').waitFor();
+    });
+  }
+
   // ═════ ③ 惡意碼：放進姓名、小隊、公告、活動、網站內容，打開各頁都不會執行 ═════
   const env = loadGas();
   const r = env.ctx.setupCore_();

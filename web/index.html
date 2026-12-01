@@ -466,7 +466,7 @@
 // ───── 唯一的設定值：後端（Google Apps Script）網址。不得放其他任何設定或金鑰。 ─────
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-01a';
+const APP_VERSION = '2026-12-01b';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1384,7 +1384,7 @@ function renderSignup2(ctx) {
     if (!/^[A-Za-z0-9_]{4,20}$/.test(fd.get('username').trim())) return msg(out, '帳號需為 4～20 個英文字母、數字或底線。');
     if (fd.get('password').length < 8) return msg(out, '密碼至少 8 個字。');
     const uc = await api('usernameCheck', { username: fd.get('username').trim() });
-    if (!uc.available) return msg(out, uc.message);
+    if (uc.available === false) return msg(out, uc.message); // null＝暫時不能先檢查（限速），送出時後端會再確認，照常往下一步
     const next = Object.assign({}, ctx, { withKids: !!fd.get('withKids'), childNames: kids, childSections: kids.length ? childSecsOf($('#f')) : [], staffSection: parent ? undefined : fd.get('staffSection'), username: fd.get('username').trim(), password: fd.get('password'), nickname: fd.get('nickname').trim(), remember: !!fd.get('remember') });
     if (!kids.length) return doSignup(next);
     if (!next.consent) next.consent = await api('consentText');
@@ -1416,7 +1416,7 @@ function renderSignupRover(ctx) {
     if (!/^[A-Za-z0-9_]{4,20}$/.test(fd.get('username').trim())) return msg(out, '帳號需為 4～20 個英文字母、數字或底線。');
     if (fd.get('password').length < 8) return msg(out, '密碼至少 8 個字。');
     const uc = await api('usernameCheck', { username: fd.get('username').trim() });
-    if (!uc.available) return msg(out, uc.message);
+    if (uc.available === false) return msg(out, uc.message); // null＝暫時不能先檢查（限速），送出時後端會再確認，照常往下一步
     const name = fd.get('selfName').trim();
     const next = Object.assign({}, ctx, { selfName: name, nickname: name, username: fd.get('username').trim(), password: fd.get('password'), remember: !!fd.get('remember') });
     if (!next.consent) next.consent = await api('consentText', { audience: '羅浮本人' });

@@ -267,7 +267,7 @@ function isReservedUsername_(username) { return Logic.clean(username).toLowerCas
 
 /**
  * 註冊第 2 步先問帳號能不能用（附錄第 86 點），不用等到最後一步才知道。
- * 回答的內容和註冊最後一步的錯誤訊息一樣（不多透露什麼）；每分鐘全站最多 120 次，避免被拿來大量試帳號。
+ * 回答的內容和註冊最後一步的錯誤訊息一樣（不多透露什麼）；有限速，避免被拿來大量試帳號（見下）。
  */
 function apiUsernameCheck_(req) {
   // 限速（附錄第 96 點）：全站每分鐘 30 次、每天 300 次；超過時不回答有沒有人用（送出註冊時還是會檢查），避免被拿來大量試帳號
@@ -275,7 +275,7 @@ function apiUsernameCheck_(req) {
   var n = Number(cache.get(key)) || 0, nd = Number(cache.get(dkey)) || 0;
   if (n >= 30 || nd >= 300) return { available: null, message: '現在沒辦法先檢查，送出時會再確認帳號能不能用。' };
   cache.put(key, String(n + 1), 120);
-  cache.put(dkey, String(nd + 1), 90000);
+  cache.put(dkey, String(nd + 1), 21600); // 暫存最多 6 小時（GAS 上限）
   var v = Logic.validateUsername(req.username);
   if (!v.ok) return { available: false, message: v.error + '。' };
   if (isReservedUsername_(req.username) || findAccountByName_(req.username)) return { available: false, message: '這個帳號名稱已經有人使用，請換一個。' };

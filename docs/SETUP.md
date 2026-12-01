@@ -22,7 +22,8 @@ Apps Script →「專案設定」（齒輪）→ 最下方「指令碼屬性」�
 | `LINE_MESSAGING_TOKEN` | 團長手動 | LINE Developers → Messaging API → Channel access token |
 | `BACKUP_FOLDER_ID` | `setup()` 自動 | 備份資料夾 ID（自動建立「幼童軍進程系統備份」資料夾） |
 | `EVENT_FOLDER_ID` | 第一次建立活動時自動 | 活動報名存檔資料夾 ID（「幼童軍活動報名存檔」） |
-| `WEB_URL` | 團長手動（選用） | 網頁網址 `https://aihong-lab.github.io/22CUBSCOUT/web/`，LINE 通知的按鈕會用到 |
+| `WEB_URL` | 團長手動（選用） | 網站**根目錄**網址 `https://aihong-lab.github.io/22CUBSCOUT/`（**不要**加 `web/`，程式會自己加）；沒填就是這個網址。LINE 通知的按鈕會用到 |
+| `OWNER_EMAILS` | 團長手動（選用） | 可以從試算表選單、編輯器執行管理功能（重設 admin 密碼、新增最高管理員、setup 等）的 Google 帳號，多個用逗號分隔。**沒填就只有試算表檔案的擁有者可以**；試算表放在共用雲端硬碟（沒有擁有者）或交接期間要讓別人執行時才需要填 |
 
 ## 4. 更新後端程式（不需安裝任何工具）
 每次我說「後端有更新」時照做：
@@ -55,10 +56,10 @@ clasp deployments
 ```
 從清單找到網站在用的那一個部署ID（`AKfy…` 開頭，不是 `@HEAD`），再：
 ```bash
-clasp deploy -i <部署ID> -d "2026-12-01a"
+clasp deploy -i <部署ID> -d "2026-12-01b"
 ```
 - **一定要用 `-i` 指定原本的部署**，網址才不會變；不加 `-i` 會產生新網址，網頁和 LINE webhook 都連不到。
-- 部署完執行一次 `setup`（Apps Script 編輯器裡選 `setup` →「執行」），再照第 5 步確認版本一致。
+- 部署完由**試算表擁有者**執行一次 `setup`（Apps Script 編輯器裡選 `setup` →「執行」），再照第 5 步確認版本一致。
 
 ## 4-1. 把網頁也放在 GAS（目前不使用）
 ⚠️ 2026-11-17 實測時 GAS 版一直停在「載入中」，正式網站維持 GitHub Pages（SPEC 附錄第 59 點）。以下步驟保留給之後想再試的人；**「允許外部網頁連線」一定要維持「是」**。

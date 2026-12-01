@@ -1995,7 +1995,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-01a';
+var APP_VERSION = '2026-12-01b';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -2977,7 +2977,7 @@ function isReservedUsername_(username) { return Logic.clean(username).toLowerCas
 
 /**
  * 註冊第 2 步先問帳號能不能用（附錄第 86 點），不用等到最後一步才知道。
- * 回答的內容和註冊最後一步的錯誤訊息一樣（不多透露什麼）；每分鐘全站最多 120 次，避免被拿來大量試帳號。
+ * 回答的內容和註冊最後一步的錯誤訊息一樣（不多透露什麼）；有限速，避免被拿來大量試帳號（見下）。
  */
 function apiUsernameCheck_(req) {
   // 限速（附錄第 96 點）：全站每分鐘 30 次、每天 300 次；超過時不回答有沒有人用（送出註冊時還是會檢查），避免被拿來大量試帳號
@@ -2985,7 +2985,7 @@ function apiUsernameCheck_(req) {
   var n = Number(cache.get(key)) || 0, nd = Number(cache.get(dkey)) || 0;
   if (n >= 30 || nd >= 300) return { available: null, message: '現在沒辦法先檢查，送出時會再確認帳號能不能用。' };
   cache.put(key, String(n + 1), 120);
-  cache.put(dkey, String(nd + 1), 90000);
+  cache.put(dkey, String(nd + 1), 21600); // 暫存最多 6 小時（GAS 上限）
   var v = Logic.validateUsername(req.username);
   if (!v.ok) return { available: false, message: v.error + '。' };
   if (isReservedUsername_(req.username) || findAccountByName_(req.username)) return { available: false, message: '這個帳號名稱已經有人使用，請換一個。' };
@@ -8283,6 +8283,23 @@ function assertEditorRun_() {
   var a = '', e = '';
   try { a = Session.getActiveUser().getEmail(); e = Session.getEffectiveUser().getEmail(); } catch (x) { /* 取不到就當成不是本人 */ }
   if (!a || a !== e) throw new Error('請由擁有者在 Apps Script 編輯器或試算表選單執行這個函式。');
+  // 從試算表選單執行時，執行身分就是按選單的人，所以還要確認他是擁有者（附錄第 96 點外部複檢）：
+  // 指令碼屬性 OWNER_EMAILS（用逗號分隔，給共用雲端硬碟或交接期間用）有設就照它，沒設就是試算表檔案的擁有者。
+  var me = String(a).toLowerCase(), list = ownerEmails_();
+  if (!list.length) throw new Error('找不到試算表的擁有者（可能放在共用雲端硬碟）。請在 Apps Script「專案設定 → 指令碼屬性」新增 OWNER_EMAILS，填可以執行管理功能的 Google 帳號（多個用逗號分隔）。');
+  if (list.indexOf(me) < 0) throw new Error('這個功能只有試算表的擁有者可以執行。');
+}
+
+/** 可以執行管理功能的 Google 帳號：指令碼屬性 OWNER_EMAILS，沒有就是試算表檔案的擁有者 */
+function ownerEmails_() {
+  var p = PropertiesService.getScriptProperties().getProperty('OWNER_EMAILS');
+  if (p) return String(p).split(/[,，、\s]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(String);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet() || ss_();
+    var o = ss && ss.getOwner && ss.getOwner();
+    var em = o && o.getEmail();
+    return em ? [String(em).toLowerCase()] : [];
+  } catch (x) { return []; }
 }
 
 function setupCore_() {

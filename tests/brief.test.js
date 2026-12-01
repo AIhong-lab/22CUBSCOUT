@@ -142,3 +142,30 @@ test('⑪ 童軍、羅浮進程「核對中」：團長確認後公開查詢不�
   assert.equal(call(O, 'progressVerify', { _sec: '童軍', verified: false }).ok, true, '可以取消');
   assert.equal(env.api({ action: 'catalog', section: '童軍' }).verified, false);
 });
+
+test('外部複檢 ⑤：試算表的其他編輯者從選單執行也不行，只有檔案擁有者（或指令碼屬性 OWNER_EMAILS 列的人）', () => {
+  const env = loadGas();
+  env.ctx.setupCore_();
+  // 別的編輯者按選單：目前使用者＝執行身分＝他自己
+  env.flags.activeUser = 'editor@example.test'; env.flags.effectiveUser = 'editor@example.test';
+  for (const fn of ['menuDefaultAdmin', 'menuAddOwner', 'menuShowAllSheets']) assert.throws(() => env.ctx[fn](), /擁有者/, fn);
+  assert.throws(() => env.ctx.setup(), /擁有者/);
+  // 檔案擁有者本人
+  env.flags.activeUser = 'owner@example.test'; env.flags.effectiveUser = 'owner@example.test';
+  assert.doesNotThrow(() => env.ctx.menuShowAllSheets());
+  // 共用雲端硬碟（檔案沒有擁有者）：要在指令碼屬性列出
+  env.flags.fileOwner = '';
+  assert.throws(() => env.ctx.menuShowAllSheets(), /OWNER_EMAILS/);
+  env.props.OWNER_EMAILS = 'owner@example.test, deputy@example.test';
+  assert.doesNotThrow(() => env.ctx.menuShowAllSheets());
+  env.flags.activeUser = 'deputy@example.test'; env.flags.effectiveUser = 'deputy@example.test';
+  assert.doesNotThrow(() => env.ctx.menuShowAllSheets(), '列出的人可以');
+});
+
+test('外部複檢 ⑦：限速的計數不能超過暫存上限 6 小時（真實環境會出錯，註冊會卡住）', () => {
+  const env = loadGas();
+  env.ctx.setupCore_();
+  const r = env.api({ action: 'usernameCheck', username: 'someone1' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.available, true);
+});
