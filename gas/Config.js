@@ -7,7 +7,8 @@
 var TZ = 'Asia/Taipei';
 
 /** 密碼雜湊次數（0B 實測 1000 次約 380 毫秒；雜湊字串會記錄次數，日後調整不影響舊密碼） */
-var HASH_ITERATIONS = 2000;
+// 密碼雜湊次數（附錄第 96 點由 2000 提高；舊帳號在下次登入成功時自動換成新的次數）
+var HASH_ITERATIONS = 4000;
 
 /** 第一位團長邀請碼的有效時數（setup 產生） */
 var FIRST_LEADER_INVITE_HOURS = 72;
@@ -130,7 +131,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-11-30d';
+var APP_VERSION = '2026-12-01b';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {

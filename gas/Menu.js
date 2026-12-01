@@ -32,6 +32,7 @@ var DEFAULT_ADMIN_USERNAME = 'admin';
  * 密碼每次隨機產生、只顯示在這個視窗，不寫進程式、日誌或試算表（試算表只存雜湊）。
  */
 function menuDefaultAdmin() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var r = ensureDefaultAdmin_();
   ui.alert('團長預設帳號', '網址：' + webUrl_() +
@@ -77,6 +78,7 @@ function ensureDefaultAdmin_() {
  * 而能編輯試算表本來就能改所有資料，所以不另外驗證（SPEC 附錄第 36 點）。
  */
 function menuSetLeader() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var ans = ui.prompt('把帳號設為團長', '請輸入要設為團長的「帳號」（先在網站註冊好，例如 leader_hong）：', ui.ButtonSet.OK_CANCEL);
   if (ans.getSelectedButton() !== ui.Button.OK) return;
@@ -112,13 +114,14 @@ function setLeaderByUsername_(username) {
 }
 
 /** 分頁顯示切換：只改顯示狀態，不動資料（SPEC 附錄第 30 點） */
-function menuShowAllSheets() { var ui0 = SpreadsheetApp.getUi(); organizeSheets_(false); ui0.alert('已顯示全部分頁。查完後可以用「只顯示需要編輯的分頁」再收起來。\n\n⚠️ 系統分頁請不要手動修改。'); }
-function menuHideSystemSheets() { var ui0 = SpreadsheetApp.getUi(); var n = organizeSheets_(true); ui0.alert('已收起 ' + n + ' 個系統分頁（資料都還在）。'); }
+function menuShowAllSheets() { assertEditorRun_(); var ui0 = SpreadsheetApp.getUi(); organizeSheets_(false); ui0.alert('已顯示全部分頁。查完後可以用「只顯示需要編輯的分頁」再收起來。\n\n⚠️ 系統分頁請不要手動修改。'); }
+function menuHideSystemSheets() { assertEditorRun_(); var ui0 = SpreadsheetApp.getUi(); var n = organizeSheets_(true); ui0.alert('已收起 ' + n + ' 個系統分頁（資料都還在）。'); }
 
 // ───────────── 最高管理員（SPEC 附錄第 79 點） ─────────────
 // 最多 Logic.MAX_OWNERS 位、權限一樣。只能在這裡（能編輯試算表的人）新增或卸下；網站上只能自己卸任。
 
 function menuAddOwner() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var ans = ui.prompt('👑 新增最高管理員', '請輸入要成為最高管理員的「帳號」（要先在網站註冊好）。\n最高管理員可以指定團長與總團、完全刪除資料、調整權限，最多 ' + Logic.MAX_OWNERS + ' 位：', ui.ButtonSet.OK_CANCEL);
   if (ans.getSelectedButton() !== ui.Button.OK) return;
@@ -126,6 +129,7 @@ function menuAddOwner() {
 }
 
 function menuRemoveOwner() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var ans = ui.prompt('👑 卸下最高管理員', '目前的最高管理員：' + ownerIds_().map(function (id) { return (findAccountById_(id) || {}).username; }).join('、') + '\n請輸入要卸下的「帳號」（至少要留一位；他的總團與分團身分不會被移除）：', ui.ButtonSet.OK_CANCEL);
   if (ans.getSelectedButton() !== ui.Button.OK) return;

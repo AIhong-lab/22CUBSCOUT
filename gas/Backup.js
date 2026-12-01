@@ -94,7 +94,7 @@ registerAdmin_('permCheck', 'backup', function (req, who) {
 // ───────────── 排程（在 Apps Script 編輯器手動執行一次） ─────────────
 
 /** 每週備份排程呼叫（依設定「每週備份」決定是否執行），同時做權限檢查 */
-function weeklyBackup() { if (throttle_('LAST_WEEKLY_RUN', 60)) runWeekly_(); }
+function weeklyBackup(e) { if (!isOwnTrigger_(e)) assertEditorRun_(); if (throttle_('LAST_WEEKLY_RUN', 60)) runWeekly_(); } // 附錄第 96 點
 function runWeekly_() {
   DB_CACHE_ = {};
   if (loadSettings_().values['每週備份']) runBackup_();

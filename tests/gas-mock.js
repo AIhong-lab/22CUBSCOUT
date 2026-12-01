@@ -91,6 +91,7 @@ class Spreadsheet {
 function loadGas(opts = {}) {
   const root = path.join(__dirname, '..');
   const ss = new Spreadsheet();
+  ss.getOwner = () => (flags.fileOwner ? { getEmail: () => flags.fileOwner } : null);
   const props = {};
   let clock = opts.now || Date.parse('2026-11-14T02:00:00Z'); // 台灣時間 10:00
   const RealDate = Date;
@@ -114,7 +115,11 @@ function loadGas(opts = {}) {
   const html = {};
   // activeUser：目前執行的人（空字串＝GAS 網頁版的匿名訪客）；effectiveUser 是指令碼擁有者
   const flags = { sheetCache: !!process.env.SHEET_CACHE_ALL, // npm run test:cache：整套測試開著暫存跑（附錄第 93 點）
-    activeUser: 'owner@example.test' };
+    activeUser: 'owner@example.test',
+    // 執行身分：網頁版（以擁有者執行）是擁有者；別人從試算表選單執行時是那個人自己
+    effectiveUser: 'owner@example.test',
+    // 試算表檔案的擁有者（共用雲端硬碟的檔案沒有擁有者時設成 ''）
+    fileOwner: 'owner@example.test' };
   const mkHtml = (content) => { const o = { kind: 'html', content, meta: {}, getContent: () => o.content, setTitle(t) { o.title = t; return o; }, addMetaTag(k, v) { o.meta[k] = v; return o; } }; return o; };
   drive.api = {
     Access: { ANYONE: 'ANYONE', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' },
@@ -144,7 +149,7 @@ function loadGas(opts = {}) {
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); },
       deleteProperty: (k) => { delete props[k]; }, getProperties: () => ({ ...props }) }) },
-    Session: { getActiveUser: () => ({ getEmail: () => flags.activeUser }), getEffectiveUser: () => ({ getEmail: () => 'owner@example.test' }) },
+    Session: { getActiveUser: () => ({ getEmail: () => flags.activeUser }), getEffectiveUser: () => ({ getEmail: () => flags.effectiveUser }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) },
     Logger: { log: (m) => logs.push(['log', m]) },
     // 模擬 HtmlService：html[檔名] 有內容才找得到檔案
@@ -174,19 +179,35 @@ function loadGas(opts = {}) {
     CacheService: { getScriptCache: () => ({
       get: (k) => (cache[k] && cache[k].exp > clock ? cache[k].v : null),
       // 分頁暫存（SC_）預設關閉：很多測試直接改試算表內容，真實環境由 onEdit 清掉暫存，模擬環境沒有 onEdit。要測暫存時設 env.flags.sheetCache = true
-      put: (k, v, sec) => { if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(v), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }, // 和真實暫存一樣以 UTF-8 存（不成對的半個表情符號會壞掉）
+      put: (k, v, sec) => { if (sec > 21600) throw new Error('Argument too large: expirationInSeconds'); if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(v), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }, // 和真實暫存一樣以 UTF-8 存（不成對的半個表情符號會壞掉）
       getAll: (keys) => { const o = {}; keys.forEach((k) => { if (cache[k] && cache[k].exp > clock) o[k] = cache[k].v; }); return o; },
-      putAll: (obj, sec) => { Object.keys(obj).forEach((k) => { if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(obj[k]), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }); },
+      putAll: (obj, sec) => { if (sec > 21600) throw new Error('Argument too large: expirationInSeconds'); Object.keys(obj).forEach((k) => { if (String(k).startsWith('SC_') && !flags.sheetCache) return; cache[k] = { v: Buffer.from(String(obj[k]), 'utf8').toString('utf8'), exp: clock + sec * 1000 }; }); },
       remove: (k) => { delete cache[k]; },
       removeAll: (keys) => { keys.forEach((k) => { delete cache[k]; }); } }) },
     DriveApp: drive.api,
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => [...triggers], deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
       WeekDay: { SUNDAY: 'SUNDAY' },
-      newTrigger: (fn) => { const b = { timeBased: () => b, onWeekDay: () => b, atHour: () => b, everyDays: () => b, create: () => { const t = { getHandlerFunction: () => fn }; triggers.push(t); return t; } }; return b; } },
+      newTrigger: (fn) => { const b = { timeBased: () => b, onWeekDay: () => b, atHour: () => b, everyDays: () => b, create: () => { const t = { getHandlerFunction: () => fn, getUniqueId: () => 'T' + (triggers.length + 1) + fn }; triggers.push(t); return t; } }; return b; } },
   };
   vm.createContext(ctx);
   const files = opts.bundle ? ['../dist/Code.gs'] : require('../tools/build.js').ORDER;
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, 'gas', f), 'utf8'), ctx, { filename: f });
+  // 個資告知的「【請填寫】」範本還在時不能同意（附錄第 96 點）。大部分測試模擬「團長已經填好」：setup 之後把範本換掉；
+  // 要測「還沒填」的情況時用 loadGas({ keepPlaceholders: true })
+  const realSetupCore = ctx.setupCore_;
+  ctx.setupCore_ = function () {
+    const out = realSetupCore.apply(this, arguments);
+    if (!opts.keepPlaceholders) {
+      const sh = ss.getSheetByName('告知同意內容');
+      const n = sh.getLastRow();
+      if (n > 1) {
+        const vals = sh.getRange(2, 1, n - 1, 4).getValues();
+        sh.getRange(2, 1, n - 1, 4).setValues(vals.map((r) => [r[0], String(r[1]).replace(/【請填寫[^】]*】/g, '（測試內容）'), r[2], r[3]]));
+      }
+      ctx.DB_CACHE_ = {};
+    }
+    return out;
+  };
 
   const api = (body) => JSON.parse(ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify(body) } }).t);
   // 測試直接改試算表（模擬有人手動編輯）：開著暫存時和真實環境一樣觸發 onEdit 清暫存

@@ -62,6 +62,7 @@ function installRichMenu_(token) {
 
 /** 試算表選單：安裝 LINE 圖文選單（只有能編輯試算表的人看得到；網頁訪客呼叫時 getUi 會直接失敗） */
 function menuInstallRichMenu() {
+  assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
   var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
   if (!token) { ui.alert('安裝 LINE 圖文選單', '還沒有設定 LINE_MESSAGING_TOKEN：請到 Apps Script「專案設定 → 指令碼屬性」填入官方帳號的 Channel access token。'); return; }

@@ -174,7 +174,7 @@ test('密碼與登入憑證不以明碼存在試算表', () => {
   const all = [...env.ss.sheets.values()].flatMap((s) => s.data.flat()).map(String).join('|');
   assert.ok(!all.includes('parentpass1'));
   assert.ok(!all.includes(r.token));
-  assert.ok(env.rows('帳號')[1][3].startsWith('2000$'), '雜湊 2000 次');
+  assert.ok(env.rows('帳號')[1][3].startsWith(env.ctx.HASH_ITERATIONS + '$'), '雜湊次數寫在前面（附錄第 96 點提高到 4000）');
 });
 
 test('查詢：只能看自己綁定的小狼；回傳欄位採白名單', () => {

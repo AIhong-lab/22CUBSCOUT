@@ -37,7 +37,7 @@ function scanCubs_(ctx, cubs) {
       if (u.status === Logic.STATUS.AWARDED) return;
       if (u.deadlineState) due.push(Object.assign({}, base, { deadline: u.deadline, over: u.deadlineState === 'over', done: u.done, total: u.total }));
       if (u.eligible) pending.push(Object.assign(base, { eligibleDate: u.eligibleDate }));
-      else if (u.status === Logic.STATUS.DONE_PENDING) waiting.push(Object.assign(base, { waitingUntil: u.waitingUntil || '', attendSinceLast: u.attendSinceLast || 0, attendRequired: u.attendRequired || 0 }));
+      else if (u.status === Logic.STATUS.DONE_PENDING) waiting.push(Object.assign(base, { waitingUntil: u.waitingUntil || '', attendSinceLast: u.attendSinceLast || 0, attendRequired: u.attendRequired || 0, badgeRequired: u.badgeRequired || 0, badgeHave: u.badgeHave || 0 }));
       else if (Logic.isNearlyDone(u, threshold)) near.push(Object.assign(base, { remaining: u.remaining }));
     });
   });
@@ -242,7 +242,15 @@ function rollReplyText_(section) {
 // ───────────── 每日排程 ─────────────
 
 /** 每天掃一次：抓「項目早就全過、今天剛滿晉級間隔」與再提醒 */
-function dailyJob() { if (throttle_('LAST_DAILY_RUN', 60)) runDaily_(); }
+/** 每日排程：真的觸發器（帶著存在的觸發器編號）或擁有者手動執行才跑；網頁訪客叫不動（附錄第 96 點） */
+function dailyJob(e) { if (!isOwnTrigger_(e)) assertEditorRun_(); if (throttle_('LAST_DAILY_RUN', 60)) runDaily_(); }
+
+/** 事件是不是來自這個專案自己的觸發器（訪客無法知道觸發器編號） */
+function isOwnTrigger_(e) {
+  var uid = e && e.triggerUid;
+  if (!uid) return false;
+  try { return ScriptApp.getProjectTriggers().some(function (t) { return String(t.getUniqueId()) === String(uid); }); } catch (x) { return false; }
+}
 function runDaily_() {
   DB_CACHE_ = {};
   try { purgeEndedEvents_(); } catch (e) { console.error('活動封存失敗：' + (e && e.message)); }

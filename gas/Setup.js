@@ -15,6 +15,23 @@ function assertEditorRun_() {
   var a = '', e = '';
   try { a = Session.getActiveUser().getEmail(); e = Session.getEffectiveUser().getEmail(); } catch (x) { /* 取不到就當成不是本人 */ }
   if (!a || a !== e) throw new Error('請由擁有者在 Apps Script 編輯器或試算表選單執行這個函式。');
+  // 從試算表選單執行時，執行身分就是按選單的人，所以還要確認他是擁有者（附錄第 96 點外部複檢）：
+  // 指令碼屬性 OWNER_EMAILS（用逗號分隔，給共用雲端硬碟或交接期間用）有設就照它，沒設就是試算表檔案的擁有者。
+  var me = String(a).toLowerCase(), list = ownerEmails_();
+  if (!list.length) throw new Error('找不到試算表的擁有者（可能放在共用雲端硬碟）。請在 Apps Script「專案設定 → 指令碼屬性」新增 OWNER_EMAILS，填可以執行管理功能的 Google 帳號（多個用逗號分隔）。');
+  if (list.indexOf(me) < 0) throw new Error('這個功能只有試算表的擁有者可以執行。');
+}
+
+/** 可以執行管理功能的 Google 帳號：指令碼屬性 OWNER_EMAILS，沒有就是試算表檔案的擁有者 */
+function ownerEmails_() {
+  var p = PropertiesService.getScriptProperties().getProperty('OWNER_EMAILS');
+  if (p) return String(p).split(/[,，、\s]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(String);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet() || ss_();
+    var o = ss && ss.getOwner && ss.getOwner();
+    var em = o && o.getEmail();
+    return em ? [String(em).toLowerCase()] : [];
+  } catch (x) { return []; }
 }
 
 function setupCore_() {
