@@ -75,10 +75,10 @@ const PAGE = 'https://pages.test/web/';
   await login('smom01', 'smom01pass12');
   await page.locator('nav.tabs button[data-v=progress]').click();
   await page.locator('#pseg button[data-seg=badges]').click();
-  await page.waitForFunction(() => /收藏冊/.test(document.querySelector('#app').innerText));
+  await page.waitForFunction(() => /章的取得紀錄/.test(document.querySelector('#app').innerText));
   const t = await text();
   assert.ok(/技能類/.test(t) && /興趣類/.test(t), '要有童軍的分類');
-  assert.ok(!/其他 已收藏/.test(t.replace(/\s+/g, ' ')), '不應該有「其他」');
+  assert.ok(!/其他 已取得/.test(t.replace(/\s+/g, ' ')), '不應該有「其他」');
   assert.ok(!/技巧類/.test(t), '不是幼童軍的分類');
 
   // ③ 團長：點名後簽核，預設只勾今天有來的人；簽核只有兩步（附錄第 88 點）
