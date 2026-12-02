@@ -100,6 +100,7 @@
 - **報名表網址（SPEC 附錄第 92 點）**：`eventUrl(id)`＝`web/#event=活動ID`；`start()` 解析 `#event=`，`renderInfo('events', { only })`、`renderEventForm` 的網址列；後台 `#evLinkBox`／`#evLink`。
 
 - **介面「正式簿冊」風格（SPEC 附錄第 98 點，2026-12-02）**：只改外觀。CSS「2026-12 改版」區塊（接在「2026-11 改版」後面，**調整外觀改這一區**）：標題列藍底白字（`body.admin` 用 `--ctx` 加深當底色，下緣黃線）、`.card > h2:first-child` 是淺藍標題橫條（**新卡片把標題放第一個子元素就會有橫條；不要橫條就不要讓 h2 當第一個**）、`.hero` 白底＋`.stats3` 數字格、`table.tbl` 表頭底色與隔行底色（`--zebra`）、`.quick button:has(> .ic)` 圖示在左、邊角 6px。`#bootHome` 與 `renderHome` 的標記要保持一樣（`tests/web/fast.js`）。字級不變。
+- **更專業的外觀（SPEC 附錄第 99 點，2026-12-02）**：`LINE_ICON(emoji)`（選單、`.quick`、`.more-list`、`.menu-grid` 的 `.ic` 換成內嵌線條 SVG；**新增選單圖示時在 `LINE_ICON` 的 `E`／`P` 加對應，沒有對應的會維持表情符號**）；`tidyChrome()`＋MutationObserver 把 `TIDY_TEXT_SEL`（`#title`、`.card > h2`、`.sheet h2`、`.seg button`、`.btn`、`.chip`、`.pill` 等）最前面的表情符號拿掉——程式字串照寫，畫面上不會出現；章與級別的圖（`.uic`）不受影響。**測試不要用標題或按鈕前面的表情符號找元素**。標題列固定 `--navy`，`--ctx` 只用在下緣線、切換鈕、側欄。字重：標題 700、按鈕與標籤 600，不要再用 900。`#bootHome` 的標題與圖示是手寫成整理後的樣子，改首頁要一起改。
 
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。

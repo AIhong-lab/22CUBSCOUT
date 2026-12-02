@@ -133,12 +133,12 @@ function seed(env) {
   await shot('00c-cub'); await noHScroll('小狼頁');
   // 童軍、行義共用一套進程（附錄第 80 點）：#venture/progress 顯示同一套六級；羅浮沒有章
   await page.goto('about:blank'); await page.goto(PAGE + '#venture/progress');
-  await page.getByText('🗺️ 童軍、行義童軍進程').waitFor();
+  await page.getByText('童軍、行義童軍進程').first().waitFor();
   assert.equal(await page.locator('.map .stage').count(), 6);
   await page.goto('about:blank'); await page.goto(PAGE + '#rover/badges');
   await page.getByText('羅浮童軍沒有技能章').waitFor();
   await page.goto('about:blank'); await page.goto(PAGE + '#scout/badges');
-  await page.getByText('🎖️ 童軍、行義童軍專科章').waitFor();
+  await page.getByText('童軍、行義童軍專科章').first().waitFor();
   assert.match(await text(), /共 95 個專科章/);
   await page.goto('about:blank'); await page.goto(PAGE + '#scout/progress');
   await page.locator('.stage').first().waitFor();
@@ -400,7 +400,7 @@ function seed(env) {
   // 計入進程開關（附錄第 61 點）
   await page.locator('details.rowmore summary').first().click();
   await page.locator('[data-ct]').first().click();
-  await page.getByText('🚫 不計入進程').first().waitFor();
+  await page.getByText('不計入進程').first().waitFor();
   await page.locator('details.rowmore summary').first().click();
   await page.getByText('改為計入').first().click();
   await page.waitForFunction(() => !document.body.innerText.includes('🚫 不計入進程'));
@@ -498,7 +498,7 @@ function seed(env) {
 
   // ═════ 後台也能改密碼（修正：原本只有家長畫面的「我的」才有） ═════
   await openPage('mine');
-  await page.getByText('🔒 修改密碼').click();
+  await page.getByText('修改密碼').first().click();
   await page.fill('#fp input[name=oldPassword]', 'leaderpass1');
   await page.fill('#fp input[name=newPassword]', 'leaderpass2'); await page.fill('#fp input[name=newPassword2]', 'leaderpass2');
   await page.click('#fp button[type=submit]');
@@ -524,7 +524,7 @@ function seed(env) {
   // ═════ 體驗者：新增 → 小狼頁顯示體驗進度與「轉為入團」 ═════
   await tab('cubs');
   await page.locator('#addTrial').click();
-  await page.getByText('🧪 新增體驗者').waitFor();
+  await page.getByText('新增體驗者').first().waitFor();
   await page.fill('#f input[name=name]', '測試體驗丁');
   await page.click('#f button[type=submit]');
   await page.locator('#join').waitFor();
@@ -532,13 +532,13 @@ function seed(env) {
   assert.ok(!/🗺️ 進程/.test(await text()), '體驗者還不顯示進程');
   await shot('50-trial'); await noHScroll('體驗者');
   await page.locator('#join').click(); // prompt 用預設日期；未滿 4 次跳確認（預設按確定）
-  await page.getByText('🗺️ 進程').waitFor();
+  await page.getByText('進程').first().waitFor();
   assert.equal(env.rows('小狼名單').find((r) => r[1] === '測試體驗丁')[7], '在團');
   assert.ok(dialogs.some((m) => /0／4 次一般團集會/.test(m)), '未滿 4 次先確認');
 
   // ═════ 4B：項目管理與設定 ═════
   await openPage('items');
-  await page.getByText('📝 項目管理').waitFor();
+  await page.getByText('項目管理').first().waitFor();
   assert.match(await text(), /剛入團任務|任務（5 項啟用）/);
   await page.locator('[data-cat=技能章]').click();
   await page.locator('#units [data-unit=嚮導]').click();
@@ -563,7 +563,7 @@ function seed(env) {
   await page.locator('.sheet [data-close]').click();
   // 設定
   await openPage('settings');
-  await page.getByText('⚙️ 設定').waitFor();
+  await page.getByText('設定').first().waitFor();
   const inp = page.locator('[data-k="晉級所需出席次數"]');
   assert.equal(await inp.inputValue(), '8');
   await inp.fill('6');

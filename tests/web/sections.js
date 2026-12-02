@@ -63,7 +63,7 @@ const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page
   await login(made.username, made.password);
   await page.locator('nav.tabs button[data-v=accounts]').click(); // 全團模式的「帳號權限」入口（附錄第 76、91 點）
   await page.locator('#gseg button[data-g=staff]').click();
-  await page.getByText('🎟️ 產生邀請碼').waitFor();
+  await page.getByText('產生邀請碼').first().waitFor();
   assert.match(await text(), /小狼[\s\S]*團長/, '列出小狼的團長');
   await page.selectOption('#fi select[name=section]', '童軍');
   await page.fill('#fi input[name=title]', '副團長');

@@ -563,6 +563,50 @@ try {
   .quick button:has(> .ic) { position: relative; padding: 12px 10px 12px 56px; min-height: 62px; line-height: 1.4; }
   .quick button:has(> .ic) > .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 30px; line-height: 1; margin: 0; }
 
+  /* ── 2026-12 改版之二（附錄第 99 點）：更專業、少一點「玩具感」──
+     選單與快捷方塊改單色線條圖示、標題與按鈕前面不放表情符號（由 tidyChrome() 處理，章與級別的圖照舊）、
+     區塊標題橫條改白底、字重由最粗改為粗體、標題列一律深藍（分團顏色只留在下緣那條線與切換鈕）。 */
+  :root { --navy: #17325c; --bg: #f2f4f7; --gray-line: #d9dee6; --zebra: #f8f9fb; --ink-2: #47526a; }
+  header.top, body.admin header.top { background: var(--navy); border-bottom: 0; }
+  body.admin header.top { border-bottom: 3px solid var(--ctx); }
+  header.top h1 { font-weight: 700; letter-spacing: .5px; }
+  .ctx-chip { border: 0; border-radius: 6px; padding: 5px 12px; font-weight: 700; font-size: 17px; }
+  .chip-btn { border-color: rgba(255,255,255,.45); font-weight: 600; }
+  /* 字重：900 只留給大數字 */
+  .card h2, .card h3, .sheet h2, .list-row .t, .hero .name, .unit .name, .stage .lv, .stage .st, .badge .nm, .congrats, .section-title, .roll-btn, .zone-title, .back, .more-list button, .ctx-list button, .back-all, .cnt-badge, .pill, .levelchip, details > summary.fold, .mission .no { font-weight: 700; }
+  label, .check, .btn, .chip, .quick button, .menu-grid button, .linkbtn, .msg, .alert, .tip, .mission .txt, .seg button, nav.tabs button, .counts span, .finish { font-weight: 600; }
+  nav.tabs button.on { font-weight: 700; }
+  /* 區塊標題：白底、深色字、下面一條線 */
+  .card h2 { color: var(--text); }
+  .card > h2:first-child { background: #fff; padding-top: 11px; padding-bottom: 11px; }
+  .sheet h2 { color: var(--text); }
+  .zone-title { color: var(--text); }
+  /* 表格 */
+  table.tbl th, table.tbl th:first-child { background: #f1f3f6; color: var(--ink-2); font-weight: 600; }
+  /* 按鈕與標籤 */
+  .btn.alt, .btn.ghost { border-color: #b9c2d0; color: var(--blue-dark); }
+  .btn.alt:hover, .btn.ghost:hover { background: var(--zebra); filter: none; }
+  .chip { color: var(--ink-2); }
+  .chip.on { color: #fff; }
+  .seg { background: #e6e9ee; }
+  .seg button.on { color: var(--text); }
+  .levelchip { background: var(--gray-soft); color: var(--ink-2); border: 1px solid var(--gray-line); }
+  .avatar { border: 1px solid var(--gray-line); background: var(--zebra); }
+  .mission .no { background: var(--gray-soft); color: var(--ink-2); }
+  .banner { background: var(--zebra); border-color: var(--gray-line); }
+  .bar { height: 8px; border: 0; box-shadow: none; }
+  .bar > span { background: var(--green); }
+  .bar.full > span { background: var(--yellow-dark); }
+  .msg, .alert, .tip { border-radius: 4px; }
+  /* 線條圖示 */
+  .ic svg { display: inline-block; width: 22px; height: 22px; vertical-align: -5px; }
+  .quick button:has(> .ic) > .ic svg { display: block; width: 28px; height: 28px; color: var(--blue); }
+  .quick button.pri > .ic svg { color: #fff; }
+  .more-list button .ic svg, .menu-grid button .ic svg { width: 24px; height: 24px; color: var(--ink-2); }
+  .menu-grid button .ic svg { display: block; margin: 0 auto 4px; width: 28px; height: 28px; }
+  @media (max-width: 759px) { nav.tabs button .ic svg { display: block; margin: 2px auto 3px; width: 24px; height: 24px; } }
+  @media (min-width: 1000px) { body.admin nav.tabs button .ic svg { color: var(--ink-2); } body.admin nav.tabs button.on .ic svg { color: var(--ctx); } }
+
   /* ───── 列印簽核單（A4） ───── */
   #print { display: none; }
   @media print {
@@ -583,12 +627,12 @@ try {
 </style>
 </head>
 <body>
-<header class="top"><div class="row"><h1 id="title">🐾 22團</h1><nav class="tabs" id="tabs" hidden><div class="inner"></div></nav><span id="headerRight" class="row-flex"></span></div></header>
+<header class="top"><div class="row"><h1 id="title">22團</h1><nav class="tabs" id="tabs" hidden><div class="inner"></div></nav><span id="headerRight" class="row-flex"></span></div></header>
 <main id="app">
   <!-- 程式下載完之前就看得到的首頁（沒有按鈕功能，程式跑起來會換成真正的畫面） -->
   <div id="bootHome" aria-busy="true">
     <p class="sr-only" role="status">網站載入中……</p>
-    <section class="card"><h2>🏕️ 22 團</h2>
+    <section class="card"><h2>22 團</h2>
       <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，五個分團一起成長。點分團看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
     <div class="quick" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
       <button type="button" data-boot="sec:稚齡"><span class="ic">🐣</span>稚齡童軍<br><span class="s">小一、小二</span></button>
@@ -598,8 +642,8 @@ try {
       <button type="button" data-boot="sec:羅浮"><span class="ic">🎒</span>羅浮童軍<br><span class="s">18 歲以上</span></button>
     </div>
     <div class="quick" style="grid-template-columns:repeat(2,1fr)">
-      <button type="button" class="pri" data-boot="login"><span class="ic">🔑</span>登入／註冊</button>
-      <button type="button" data-boot="notices"><span class="ic">📣</span>公佈欄</button>
+      <button type="button" class="pri" data-boot="login"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg></span>登入／註冊</button>
+      <button type="button" data-boot="notices"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4h3l8 5V5L6 10H3zM17.5 9a4 4 0 010 6"/></svg></span>公佈欄</button>
     </div>
   </div>
   <div id="bootLoading" class="loading"><div class="paw">🐾</div><br>載入中……</div>
@@ -617,6 +661,60 @@ const $app = document.getElementById('app');
 const $ = (sel, root) => (root || document).querySelector(sel);
 const $$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ═════════════ 外觀整理（附錄第 99 點）═════════════
+// 選單、快捷方塊的圖示改成單色線條圖；標題、按鈕、切換鈕、狀態標籤前面裝飾用的表情符號拿掉。
+// 章與級別的圖（.uic）、分團的圖示、內容裡的符號都不動。只改顯示，不影響任何功能。
+const LINE_ICON = (() => {
+  const P = {
+    home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+    notice: 'M3 10v4h3l8 5V5L6 10H3zM17.5 9a4 4 0 010 6',
+    map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+    medal: 'M8 3l4 6 4-6M12 21a6 6 0 100-12 6 6 0 000 12zM12 13v4',
+    login: 'M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5',
+    user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
+    clip: 'M9 3h6v4H9zM9 5H6v16h12V5h-3M9 12h6M9 16h6',
+    check: 'M4 4h16v16H4zM8 12l3 3 5-6',
+    users: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 6.5M18 14a7 7 0 014 6',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z',
+    gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+    book: 'M5 3h14v18H5zM9 3v18M12 8h4M12 12h4',
+    grid: 'M4 4h7v7H4zM13 4h7v4h-7zM13 12h7v8h-7zM4 15h7v5H4z',
+    cal: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
+    edit: 'M4 20h4l11-11-4-4L4 16v4zM14 6l4 4',
+    chart: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
+    flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
+  };
+  const E = { '🏠': 'home', '📣': 'notice', '🗺': 'map', '🎖': 'medal', '🏅': 'medal', '🔑': 'login', '👤': 'user', '📋': 'clip', '✅': 'check', '👥': 'users', '☰': 'menu', '🛡': 'shield', '⚙': 'gear', '📖': 'book', '🏕': 'grid', '📅': 'cal', '📝': 'edit', '📊': 'chart', '🎪': 'flag' };
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  return (emoji) => { const k = E[String(emoji).replace(/️/g, '').trim()]; return k ? svg(P[k]) : ''; };
+})();
+const TIDY_ICON_SEL = 'nav.tabs .ic, .quick .ic, .more-list .ic, .menu-grid .ic';
+const TIDY_TEXT_SEL = '#title, .card > h2, .sheet h2, .zone-title, .seg button, .btn, .chip, .pill, .linkbtn, summary.fold, .more-menu .pop button, nav.tabs .grp';
+const LEAD_EMOJI = /^\s*(?:\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*\s*)+/u;
+function tidyOne(el) {
+  if (el.matches(TIDY_ICON_SEL)) {
+    if (!el.firstElementChild) { const s = LINE_ICON(el.textContent); if (s) el.innerHTML = s; }
+    return;
+  }
+  const n = el.firstChild;
+  if (!n || n.nodeType !== 3) return;
+  const t = n.nodeValue.replace(LEAD_EMOJI, '');
+  if (t !== n.nodeValue && (t.trim() || el.childNodes.length > 1)) n.nodeValue = t;
+}
+function tidyChrome(root) {
+  if (!root || root.nodeType !== 1) return;
+  const sel = TIDY_ICON_SEL + ', ' + TIDY_TEXT_SEL;
+  if (root.matches(sel)) tidyOne(root);
+  root.querySelectorAll(sel).forEach(tidyOne);
+}
+try {
+  tidyChrome(document.body);
+  new MutationObserver((list) => {
+    for (const m of list) { tidyChrome(m.target); }
+  }).observe(document.body, { childList: true, subtree: true });
+} catch (e) {}
 const fmtDate = (d) => (d ? String(d).replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m, y, mo, da) => `${y}/${+mo}/${+da}`) : '');
 const shortDate = (d) => (d ? String(d).replace(/^\d{4}-(\d{2})-(\d{2})$/, (m, mo, da) => `${+mo}/${+da}`) : '');
 const fmtTime = (ms) => (ms ? new Date(ms).toLocaleString('zh-TW', { hour12: false }) : '－');

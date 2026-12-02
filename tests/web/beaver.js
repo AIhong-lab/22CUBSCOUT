@@ -52,19 +52,19 @@ const PAGE = 'https://pages.test/web/';
   await page.getByText('22 團稚齡童軍　進程與技能章').waitFor();
   assert.match(await text(), /地球級[\s\S]*星星級[\s\S]*月亮級[\s\S]*太陽級/);
   await page.locator('button[data-go=progress]').click();
-  await page.getByText('🗺️ 稚齡童軍進程').waitFor();
+  await page.getByText('稚齡童軍進程').first().waitFor();
   assert.equal(await page.locator('.map .stage').count(), 4);
   assert.match(await page.locator('#lvPanel').innerText(), /地球級任務（6 項）[\s\S]*能背誦稚齡童軍諾言及規律/);
   assert.match(page.url(), /#beaver\/progress$/);
   await shot('catalog');
   await page.locator('#other').click();
-  await page.getByText('🎖️ 稚齡童軍技能章').waitFor();
+  await page.getByText('稚齡童軍技能章').first().waitFor();
   assert.match(await text(), /共 15 個技能章/);
   assert.match(await text(), /運動類\s*5 個/);
   // 舊網址 #progress 仍是小狼
   await page.goto('about:blank');
   await page.goto(PAGE + '#progress');
-  await page.getByText('🗺️ 幼童軍進程').waitFor();
+  await page.getByText('幼童軍進程').first().waitFor();
   assert.ok((await text()).includes('剛入團'));
 
   // ═════ 稚齡家長：闖關地圖是地球、星星；不顯示完成期限 ═════
@@ -92,7 +92,7 @@ const PAGE = 'https://pages.test/web/';
   assert.match(await text(), /地球級 完成期限 2026\/11\/20（已完成 2／6）/);
   assert.match(await text(), /快到期/);
   await page.locator('[data-cub]').first().click();
-  await page.getByText('📅 完成期限').waitFor();
+  await page.getByText('完成期限').first().waitFor();
   assert.match(await text(), /尚未頒發地球級/);
   await shot('cub');
   assert.match(await text(), /⭐ 2／6/);
@@ -119,7 +119,7 @@ const PAGE = 'https://pages.test/web/';
   await page.fill('input[name=username]', made.username); await page.fill('input[name=password]', made.password);
   await page.click('button[type=submit]');
   await page.locator('#secBtn', { hasText: '稚齡童軍' }).waitFor();
-  await page.getByText('🏅 頒章').first().waitFor();
+  await page.getByText('頒章').first().waitFor();
   assert.match(await text(), /測試稚齡甲/);
 
   assert.deepEqual(errors, [], '網頁沒有錯誤');
