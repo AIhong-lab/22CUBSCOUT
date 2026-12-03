@@ -145,7 +145,7 @@ function progressOf_(ctx, cubId) {
 }
 
 /** 進程級別的顯示名稱（剛入團不加「級」） */
-function levelLabel_(lv) { return lv === Logic.NEWBIE ? lv : lv + '級'; }
+function levelLabel_(lv) { return Logic.levelLabel(lv); }
 
 /** 依頒章紀錄重算目前級別（頒章、撤銷、補登後呼叫；只看這位團員所屬分團的級別） */
 function refreshCubLevel_(cubId) {

@@ -269,7 +269,7 @@ function seed(env) {
   assert.ok(await page.locator('#lvPanel details.sub').count() > 10, '家長的闖關地圖也看得到本團細項');
   await shot('04-map'); await noHScroll('闖關地圖');
   await page.locator('#printBtn').click();
-  assert.equal(await page.evaluate(() => window.__printed), 1);
+  await page.waitForFunction(() => window.__printed === 1); // 列印視窗稍後才開（先出現提示）
   const printed = await page.locator('#print').innerHTML();
   assert.match(printed, /狼級進程簽核單/); assert.match(printed, /測試小狼甲/);
   assert.equal((printed.match(/<tr>/g) || []).length, 33, '標題列＋狼級 32 項');
@@ -321,6 +321,7 @@ function seed(env) {
   // 新增孩子：送出申請（新方式）
   await page.getByText('＋ 新增孩子').click();
   await page.fill('#kidBox2 input[name=child]', '測試小狼己');
+  await page.selectOption('#kidBox2 select[name=childSec]', '小狼');
   await page.locator('#fr button[type=submit]').click();
   assert.match(await page.locator('#fr .msg.err').innerText(), /請先勾選同意/);
   await page.check('#fr input[name=agree]');
@@ -467,16 +468,27 @@ function seed(env) {
   await page.selectOption('#flt', '進程|羚羊');
   await page.locator('#items input').nth(0).check();
   await page.locator('#items input').nth(1).check();
-  assert.match(await page.locator('#sum').innerText(), /2 個項目 × 2 位團員：將新增 4 筆/);
+  assert.match(await page.locator('#sum').innerText(), /已選 2 個項目，下一步選團員/);
   assert.match(await page.locator('#items').innerText(), /已完成 0／2 位/, '每個項目顯示已完成幾位');
   await shot('13-sign'); await noHScroll('簽核第 1 步');
   await page.locator('#next').click();
-  assert.equal(await page.locator('#cubs input:checked').count(), 2, '預設全選該小隊');
+  // 預設不勾任何人，避免誤簽整團（附錄第 102 點）
+  assert.equal(await page.locator('#cubs input:checked').count(), 0, '預設不勾');
+  await page.locator('#go').click();
+  assert.match(dialogs[dialogs.length - 1], /請至少選一個項目和一位團員/, '沒勾團員不能送出');
+  await page.locator('#allCubs').click();
+  assert.equal(await page.locator('#cubs input:checked').count(), 2, '全部勾選＝該小隊的人');
+  assert.match(await page.locator('#sum').innerText(), /2 個項目 × 2 位團員：將新增 4 筆/);
+  await page.locator('#noCubs').click();
+  assert.equal(await page.locator('#cubs input:checked').count(), 0);
+  await page.locator('#allCubs').click();
   await page.locator('#prev').click();
   assert.equal(await page.locator('#items input:checked').count(), 2, '回上一步保留已選的項目');
   await page.locator('#next').click();
+  assert.equal(await page.locator('#cubs input:checked').count(), 2, '回來後勾選的團員還在');
   await page.locator('#go').click();
   await page.getByText('新增 4 筆、略過 0 筆').waitFor();
+  assert.ok(await page.locator('#gseg').count() <= 1);
   await page.selectOption('#flt', '進程|羚羊');
   assert.match(await page.locator('#items').innerText(), /已完成 2／2 位 ✓/, '送出後項目顯示全部完成');
   await page.locator('#undo').click();
@@ -647,6 +659,7 @@ function seed(env) {
   await page.click('form#f button[type=submit]');
   assert.match(await page.locator('.out').innerText(), /請填寫孩子的姓名/);
   await page.fill('#kidBox input[name=child]', '測試小狼戊');
+  await page.selectOption('#kidBox select[name=childSec]', '小狼');
   await page.click('#addKid');
   assert.equal(await page.locator('#kidBox input[name=child]').count(), 2);
   // 多加的孩子欄位可以刪除（修正：原本加了就刪不掉）
@@ -869,7 +882,7 @@ function seed(env) {
   assert.ok(await page.locator('#homeLinks [data-info=events]').count() === 1);
   await shot('50-home-calendar'); await noHScroll('首頁月曆');
   await page.locator('#homeLinks [data-info=about]').click();
-  await page.getByText('這是範本').waitFor();
+  await page.getByText('這一頁的內容團長還在準備中').waitFor(); // 範本還沒填：訪客看不到「【請填寫】」的字樣（附錄第 102 點）
   assert.equal(new URL(page.url()).hash, '#about');
   // 沒登入按「我要報名」→ 先登入 → 直接開報名表
   await page.goto('about:blank'); await page.goto(PAGE + '#events'); await page.locator('[data-reg]').first().waitFor();

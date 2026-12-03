@@ -25,6 +25,9 @@ var Logic = (function () {
   /** 進程級別，依序 */
   // 進程級別順序。「剛入團」是本團在羚羊前加的一級（頒黃領巾，準備闖羚羊級；SPEC 附錄第 37 點）
   var NEWBIE = '剛入團';
+  /** 級別的顯示名稱：本來就有「級」或不叫「級」的（初級、長城、見習羅浮……）不再加字（附錄第 102 點） */
+  var LEVEL_PLAIN = ['剛入團', '長城', '國花', '見習羅浮', '授銜羅浮', '服務羅浮'];
+  function levelLabel(lv) { var x = String(lv || ''); return LEVEL_PLAIN.indexOf(x) >= 0 || /級$/.test(x) ? x : x + '級'; }
   var LEVELS = [NEWBIE, '羚羊', '狼', '鹿', '豹'];
   /** 晉級間隔月數只套用在這些級別（狼、鹿、豹：距上一級頒發滿 N 個月） */
   var INTERVAL_LEVELS = ['狼', '鹿', '豹'];
@@ -1903,7 +1906,7 @@ var Logic = (function () {
 
   return {
     consentPlaceholders: consentPlaceholders,
-    LEVELS: LEVELS, NEWBIE: NEWBIE, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
+    LEVELS: LEVELS, NEWBIE: NEWBIE, levelLabel: levelLabel, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,
     SETTINGS: SETTINGS, PERMISSIONS: PERMISSIONS, CUB_ID_COLUMNS: CUB_ID_COLUMNS,
     isDateStr: isDateStr, cmpDate: cmpDate, addMonths: addMonths, tenure: tenure,
@@ -2070,7 +2073,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-03a';
+var APP_VERSION = '2026-12-03b';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3912,7 +3915,7 @@ function progressOf_(ctx, cubId) {
 }
 
 /** 進程級別的顯示名稱（剛入團不加「級」） */
-function levelLabel_(lv) { return lv === Logic.NEWBIE ? lv : lv + '級'; }
+function levelLabel_(lv) { return Logic.levelLabel(lv); }
 
 /** 依頒章紀錄重算目前級別（頒章、撤銷、補登後呼叫；只看這位團員所屬分團的級別） */
 function refreshCubLevel_(cubId) {
@@ -6654,7 +6657,7 @@ function itemImpact_(newItems, category, unit) {
     if (b === Logic.STATUS.DONE_PENDING && a !== Logic.STATUS.DONE_PENDING) fromPending.push(c.name);
     if (b !== Logic.STATUS.DONE_PENDING && a === Logic.STATUS.DONE_PENDING) toPending.push(c.name);
   });
-  var label = category === Logic.CATEGORY.PROGRESS ? (unit === Logic.NEWBIE ? unit : unit + '級') : unit;
+  var label = category === Logic.CATEGORY.PROGRESS ? Logic.levelLabel(unit) : unit;
   var w = [];
   if (fromPending.length) w.push('這會讓 ' + fromPending.length + ' 位團員的「' + label + '」從「已完成待頒發」變成「進行中」：' + fromPending.join('、'));
   if (toPending.length) w.push('這會讓 ' + toPending.length + ' 位團員的「' + label + '」從「進行中」變成「已完成待頒發」：' + toPending.join('、'));
@@ -8070,7 +8073,7 @@ function scanCubs_(ctx, cubs) {
   return { pending: pending, waiting: waiting, near: near, due: due };
 }
 
-function unitLabel_(p) { return p.category === Logic.CATEGORY.PROGRESS ? (p.unit === Logic.NEWBIE ? p.unit : p.unit + '級') : p.unit + '技能章'; }
+function unitLabel_(p) { return p.category === Logic.CATEGORY.PROGRESS ? Logic.levelLabel(p.unit) : p.unit + '技能章'; }
 /** 網站網址（結尾有 /）：指令碼屬性 WEB_URL → GitHub 正式網站（SPEC 附錄第 59 點：正式網站是 GitHub Pages） */
 function webUrl_() {
   var p = PropertiesService.getScriptProperties().getProperty('WEB_URL');
@@ -8458,7 +8461,7 @@ function lineProgressText_(cub, view) {
   if (cub.status === Logic.TRIAL) return head + '\n體驗中' + (view.trial ? '：已出席 ' + view.trial.count + '／' + view.trial.need + ' 次' : '');
   if (view.hasProgress === false || !view.units.length) return head + '\n出席 ' + view.attendance.counts.attended + ' 次、請假 ' + view.attendance.counts.leave + ' 次';
   var S = Logic.STATUS, prog = view.units.filter(function (u) { return u.category === Logic.CATEGORY.PROGRESS; });
-  var lv = function (u) { return u === Logic.NEWBIE ? u : u + '級'; };
+  var lv = function (u) { return Logic.levelLabel(u); };
   var lines = [head, '目前：' + (view.cub.currentLevel ? lv(view.cub.currentLevel) : '還沒拿到第一個級別')];
   prog.filter(function (u) { return u.status === S.IN_PROGRESS || u.status === S.DONE_PENDING; }).slice(0, 2).forEach(function (u) {
     lines.push(u.status === S.DONE_PENDING ? '🎉 ' + lv(u.unit) + '項目都完成了，等待頒章' : '挑戰中：' + lv(u.unit) + ' ⭐ ' + u.done + '／' + u.total);

@@ -68,6 +68,7 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('button', { hasText: '下一步' }).first().click().catch(() => {});
   await page.locator('form#f input[name=username]').waitFor();
   await page.locator('form#f input[type=text]').first().fill('測試小狼丙');
+  await page.selectOption('form#f select[name=childSec]', '小狼');
   await page.fill('form#f input[name=nickname]', '小丙媽媽');
   await page.fill('form#f input[name=username]', 'leader01');
   await page.fill('form#f input[name=password]', 'newmompass1'); await page.fill('form#f input[name=password2]', 'newmompass1');

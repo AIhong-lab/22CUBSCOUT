@@ -45,7 +45,7 @@ function scanCubs_(ctx, cubs) {
   return { pending: pending, waiting: waiting, near: near, due: due };
 }
 
-function unitLabel_(p) { return p.category === Logic.CATEGORY.PROGRESS ? (p.unit === Logic.NEWBIE ? p.unit : p.unit + '級') : p.unit + '技能章'; }
+function unitLabel_(p) { return p.category === Logic.CATEGORY.PROGRESS ? Logic.levelLabel(p.unit) : p.unit + '技能章'; }
 /** 網站網址（結尾有 /）：指令碼屬性 WEB_URL → GitHub 正式網站（SPEC 附錄第 59 點：正式網站是 GitHub Pages） */
 function webUrl_() {
   var p = PropertiesService.getScriptProperties().getProperty('WEB_URL');

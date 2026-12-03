@@ -69,6 +69,7 @@ async function open(env, run) {
       await page.locator('[data-id=家長]').click();
       await page.locator('form#f input[name=username]').waitFor();
       await page.locator('form#f input[type=text]').first().fill('測試小狼丙');
+      await page.selectOption('form#f select[name=childSec]', '小狼');
       await page.fill('form#f input[name=nickname]', '小丙媽媽');
       await page.fill('form#f input[name=username]', 'newmom3');
       await page.fill('form#f input[name=password]', 'newmompass1'); await page.fill('form#f input[name=password2]', 'newmompass1');

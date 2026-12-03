@@ -129,7 +129,7 @@ function lineProgressText_(cub, view) {
   if (cub.status === Logic.TRIAL) return head + '\n體驗中' + (view.trial ? '：已出席 ' + view.trial.count + '／' + view.trial.need + ' 次' : '');
   if (view.hasProgress === false || !view.units.length) return head + '\n出席 ' + view.attendance.counts.attended + ' 次、請假 ' + view.attendance.counts.leave + ' 次';
   var S = Logic.STATUS, prog = view.units.filter(function (u) { return u.category === Logic.CATEGORY.PROGRESS; });
-  var lv = function (u) { return u === Logic.NEWBIE ? u : u + '級'; };
+  var lv = function (u) { return Logic.levelLabel(u); };
   var lines = [head, '目前：' + (view.cub.currentLevel ? lv(view.cub.currentLevel) : '還沒拿到第一個級別')];
   prog.filter(function (u) { return u.status === S.IN_PROGRESS || u.status === S.DONE_PENDING; }).slice(0, 2).forEach(function (u) {
     lines.push(u.status === S.DONE_PENDING ? '🎉 ' + lv(u.unit) + '項目都完成了，等待頒章' : '挑戰中：' + lv(u.unit) + ' ⭐ ' + u.done + '／' + u.total);
