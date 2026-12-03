@@ -68,11 +68,11 @@ const PAGE = 'https://pages.test/web/';
   assert.match(await page.locator('#flt option:checked').innerText(), /團集會預排的項目/);
   await logout();
 
-  // ═════ 家長：看到這次要做的任務、回報進程、報名後的繳費提醒與回報 ═════
+  // ═════ 家長：看到這次預排的項目、回報進程、報名後的繳費提醒與回報 ═════
   await login('mom01', 'mom01pass12');
   await page.locator('.hero').waitFor();
   await page.evaluate(() => { state.seg = 'attendance'; state.view = 'progress'; renderParent(true); });
-  await page.getByText('這次要做的任務（2 項）').waitFor();
+  await page.getByText('這次預排的項目（2 項）').waitFor();
   await page.evaluate(() => { state.seg = 'map'; state.view = 'progress'; renderParent(true); });
   await page.locator(`[data-rep="${newbie[0][0]}"]`).waitFor();
   await noHScroll('闖關');

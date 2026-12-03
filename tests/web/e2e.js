@@ -133,12 +133,12 @@ function seed(env) {
   await shot('00c-cub'); await noHScroll('小狼頁');
   // 童軍、行義共用一套進程（附錄第 80 點）：#venture/progress 顯示同一套六級；羅浮沒有章
   await page.goto('about:blank'); await page.goto(PAGE + '#venture/progress');
-  await page.getByText('🗺️ 童軍、行義童軍進程').waitFor();
+  await page.getByText('童軍、行義童軍進程').first().waitFor();
   assert.equal(await page.locator('.map .stage').count(), 6);
   await page.goto('about:blank'); await page.goto(PAGE + '#rover/badges');
   await page.getByText('羅浮童軍沒有技能章').waitFor();
   await page.goto('about:blank'); await page.goto(PAGE + '#scout/badges');
-  await page.getByText('🎖️ 童軍、行義童軍專科章').waitFor();
+  await page.getByText('童軍、行義童軍專科章').first().waitFor();
   assert.match(await text(), /共 95 個專科章/);
   await page.goto('about:blank'); await page.goto(PAGE + '#scout/progress');
   await page.locator('.stage').first().waitFor();
@@ -164,7 +164,7 @@ function seed(env) {
   assert.equal(await page.locator('.stage').count(), 5, '剛入團＋四級');
   assert.equal(await page.locator('.stage').first().getAttribute('data-unit'), '剛入團');
   assert.equal(await page.locator('.badge').count(), 0, '進程頁不混入技能章');
-  assert.match(await page.locator('#lvPanel').innerText(), /剛入團任務（5 項）[\s\S]*背誦與了解諾言規律/);
+  assert.match(await page.locator('#lvPanel').innerText(), /剛入團項目（5 項）[\s\S]*背誦與了解諾言規律/);
   // 本團細項：收合在官方項目下面，點開才看到細項與通過標準
   const sub = page.locator('#lvPanel details.sub').first();
   assert.match(await sub.locator('summary').innerText(), /本團細項 4 條/);
@@ -173,7 +173,7 @@ function seed(env) {
   assert.match(await sub.innerText(), /能完整背出諾言[\s\S]*通過標準：不看稿背誦＋口述舉例[\s\S]*生活應用：/);
   await shot('00a1-details'); await noHScroll('細項展開');
   await page.locator('.stage[data-unit=豹]').click();
-  assert.match(await page.locator('#lvPanel').innerText(), /豹級任務（26 項）[\s\S]*晉級條件：參與鹿級/);
+  assert.match(await page.locator('#lvPanel').innerText(), /豹級項目（26 項）[\s\S]*晉級條件：參與鹿級/);
   await page.fill('#q', '結繩');
   assert.match(await page.locator('#hits').innerText(), /找到 6 項/);
   await shot('00a-progress'); await noHScroll('進程查詢');
@@ -231,23 +231,23 @@ function seed(env) {
   await page.click('button[type=submit]');
 
   // 首頁（冒險）
-  await page.getByText('下一步挑戰').waitFor();
+  await page.getByText('待完成項目').waitFor();
   const home = await text();
   assert.match(home, /測試小狼甲/); assert.match(home, /2025\/3\/1/); assert.match(home, /1 年 8 個月/); assert.match(home, /目前級別：羚羊級/);
   assert.match(home, /恭喜你完成羚羊進程/);
-  const order = ['下一步挑戰', '正在挑戰的', '已經拿到的', '還沒開始的'].map((t) => home.indexOf(t));
+  const order = ['待完成項目', '\n進行中\n', '\n已取得\n', '還沒開始的'].map((t) => home.indexOf(t));
   assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), '首頁區塊順序');
   assert.match(home, /項目已全部完成，等待團長評核頒發/, '環保章待頒發文字');
   assert.ok(!/可晉級/.test(home));
-  assert.ok(home.indexOf('嚮導') > home.indexOf('已經拿到的'), '已頒發的嚮導章在已經拿到的');
+  assert.ok(home.indexOf('嚮導') > home.indexOf('已取得'), '已頒發的嚮導章在已經拿到的');
   assert.match(home, /20／32\s*狼級進度[\s\S]*1\s*技能章[\s\S]*28%\s*出席率/, '首頁三個數字：這一級進度、技能章、出席率');
   assert.match(home, /下次集會[\s\S]*12\/6 團集會/, '首頁就看得到下次集會');
   await shot('03-home'); await noHScroll('首頁');
   await page.locator('#toMap').click();
   await page.locator('#lvPanel').waitFor();
-  assert.match(await page.locator('#lvPanel').innerText(), /狼級任務[\s\S]*請團長或服務員幫你簽核/, '首頁「看全部任務」跳到闖關地圖的那一關');
+  assert.match(await page.locator('#lvPanel').innerText(), /狼級項目[\s\S]*由團長或服務員簽核/, '首頁「看全部任務」跳到闖關地圖的那一關');
   await tab('home');
-  await page.getByText('下一步挑戰').waitFor();
+  await page.getByText('待完成項目').waitFor();
 
   // 闖關地圖
   await tab('progress');
@@ -262,10 +262,10 @@ function seed(env) {
   assert.match(await page.locator('.stage[data-unit=狼]').getAttribute('class'), /active/);
   assert.equal(await page.locator('.stage[data-unit=鹿]').count(), 0, '下下一級不顯示');
   const panel = await page.locator('#lvPanel').innerText();
-  assert.match(panel, /狼級任務/, '預設打開正在挑戰的那一關');
+  assert.match(panel, /狼級項目/, '預設打開正在挑戰的那一關');
   assert.match(panel, /晉級條件：參與羚羊級幼童軍6個月以上/);
-  assert.match(panel, /完成！2026\/1\/10/);
-  assert.match(panel, /待挑戰/);
+  assert.match(panel, /已完成　2026\/1\/10/);
+  assert.match(panel, /未完成/);
   assert.ok(await page.locator('#lvPanel details.sub').count() > 10, '家長的闖關地圖也看得到本團細項');
   await shot('04-map'); await noHScroll('闖關地圖');
   await page.locator('#printBtn').click();
@@ -278,7 +278,7 @@ function seed(env) {
   await shot('05-print');
   await page.emulateMedia({ media: 'screen' });
   await page.locator('.stage[data-unit=羚羊]').click();
-  assert.match(await page.locator('#lvPanel').innerText(), /羚羊級任務[\s\S]*6 月團集會/);
+  assert.match(await page.locator('#lvPanel').innerText(), /羚羊級項目[\s\S]*6 月團集會/);
 
   // 徽章收藏冊（進度 → 徽章）
   assert.equal(await page.locator('nav.tabs button').count(), 4, '家長四個分頁：首頁、公佈欄、進度、我的');
@@ -287,12 +287,12 @@ function seed(env) {
   assert.match(await text(), /公佈欄/);
   await noHScroll('家長公佈欄');
   await tab('home');
-  await page.getByText('下一步挑戰').waitFor();
+  await page.getByText('待完成項目').waitFor();
   await seg('badges');
-  await page.getByText('我的徽章收藏冊').waitFor();
+  await page.getByText('章的取得紀錄').waitFor();
   const b = await text();
   assert.ok(b.indexOf('服務類') < b.indexOf('健身類') && b.indexOf('健身類') < b.indexOf('技巧類'));
-  assert.match(b, /已收藏 1／8 個/);
+  assert.match(b, /已取得 1／8 個/);
   assert.equal(await page.locator('.badge').count(), 26);
   assert.match(await page.locator('.badge[data-unit=嚮導]').getAttribute('class'), /got/);
   assert.match(await page.locator('.badge[data-unit=環保]').getAttribute('class'), /pending/);
@@ -303,9 +303,9 @@ function seed(env) {
   await shot('06b-badge-sheet');
   await page.locator('.sheet [data-close]').click();
 
-  // 出席集點卡（進度 → 出席）
+  // 出席紀錄（進度 → 出席）
   await seg('attendance');
-  await page.getByText('出席集點卡').waitFor();
+  await page.getByText('出席紀錄').waitFor();
   const a = await text();
   assert.match(a, /28%/, '(3 出席 + 2 額外) ÷ 18');
   assert.match(a, /12\/6 團集會/, '即將到來');
@@ -340,7 +340,7 @@ function seed(env) {
   await page.locator('#cubSel').waitFor();
   assert.match(await text(), /測試小狼乙/);
   await page.selectOption('#cubSel', 'C1');
-  await page.getByText('下一步挑戰').waitFor();
+  await page.getByText('待完成項目').waitFor();
   assert.match(await text(), /測試小狼甲/);
   await tab('mine');
   await page.locator('.unbind[data-id=C2]').click();
@@ -365,7 +365,7 @@ function seed(env) {
   await page.getByText('個資說明已更新').waitFor();
   await page.check('input[name=agree]');
   await page.click('button[type=submit]');
-  await page.getByText('下一步挑戰').waitFor();
+  await page.getByText('待完成項目').waitFor();
 
   // 登出 → 錯誤密碼
   await tab('mine');
@@ -400,10 +400,10 @@ function seed(env) {
   // 計入進程開關（附錄第 61 點）
   await page.locator('details.rowmore summary').first().click();
   await page.locator('[data-ct]').first().click();
-  await page.getByText('🚫 不計入進程').first().waitFor();
+  await page.locator('.list-row .pill', { hasText: '不計入進程' }).first().waitFor();
   await page.locator('details.rowmore summary').first().click();
   await page.getByText('改為計入').first().click();
-  await page.waitForFunction(() => !document.body.innerText.includes('🚫 不計入進程'));
+  await page.waitForFunction(() => ![...document.querySelectorAll('.list-row .pill')].some((x) => x.innerText.includes('不計入進程')));
 
   // 點名：預設今天的集會、切換狀態、儲存
   await tab('roll');
@@ -478,7 +478,7 @@ function seed(env) {
   await page.locator('#go').click();
   await page.getByText('新增 4 筆、略過 0 筆').waitFor();
   await page.selectOption('#flt', '進程|羚羊');
-  assert.match(await page.locator('#items').innerText(), /已完成 2／2 位 ✅/, '送出後項目顯示全部完成');
+  assert.match(await page.locator('#items').innerText(), /已完成 2／2 位 ✓/, '送出後項目顯示全部完成');
   await page.locator('#undo').click();
   await page.getByText('已復原 4 筆').waitFor();
 
@@ -498,7 +498,7 @@ function seed(env) {
 
   // ═════ 後台也能改密碼（修正：原本只有家長畫面的「我的」才有） ═════
   await openPage('mine');
-  await page.getByText('🔒 修改密碼').click();
+  await page.getByText('修改密碼').first().click();
   await page.fill('#fp input[name=oldPassword]', 'leaderpass1');
   await page.fill('#fp input[name=newPassword]', 'leaderpass2'); await page.fill('#fp input[name=newPassword2]', 'leaderpass2');
   await page.click('#fp button[type=submit]');
@@ -524,22 +524,22 @@ function seed(env) {
   // ═════ 體驗者：新增 → 小狼頁顯示體驗進度與「轉為入團」 ═════
   await tab('cubs');
   await page.locator('#addTrial').click();
-  await page.getByText('🧪 新增體驗者').waitFor();
+  await page.getByText('新增體驗者').first().waitFor();
   await page.fill('#f input[name=name]', '測試體驗丁');
   await page.click('#f button[type=submit]');
   await page.locator('#join').waitFor();
   assert.match(await text(), /一般團集會出席 0／4 次/);
-  assert.ok(!/🗺️ 進程/.test(await text()), '體驗者還不顯示進程');
+  assert.ok(!/進程進度/.test(await text()), '體驗者還不顯示進程');
   await shot('50-trial'); await noHScroll('體驗者');
   await page.locator('#join').click(); // prompt 用預設日期；未滿 4 次跳確認（預設按確定）
-  await page.getByText('🗺️ 進程').waitFor();
+  await page.locator('#join').waitFor({ state: 'detached' });
   assert.equal(env.rows('小狼名單').find((r) => r[1] === '測試體驗丁')[7], '在團');
   assert.ok(dialogs.some((m) => /0／4 次一般團集會/.test(m)), '未滿 4 次先確認');
 
   // ═════ 4B：項目管理與設定 ═════
   await openPage('items');
-  await page.getByText('📝 項目管理').waitFor();
-  assert.match(await text(), /剛入團任務|任務（5 項啟用）/);
+  await page.getByText('項目管理').first().waitFor();
+  assert.match(await text(), /剛入團項目|項目（5 項啟用）/);
   await page.locator('[data-cat=技能章]').click();
   await page.locator('#units [data-unit=嚮導]').click();
   await page.getByText('合格標準（2 項啟用）').waitFor();
@@ -563,7 +563,7 @@ function seed(env) {
   await page.locator('.sheet [data-close]').click();
   // 設定
   await openPage('settings');
-  await page.getByText('⚙️ 設定').waitFor();
+  await page.getByText('設定').first().waitFor();
   const inp = page.locator('[data-k="晉級所需出席次數"]');
   assert.equal(await inp.inputValue(), '8');
   await inp.fill('6');
@@ -696,7 +696,7 @@ function seed(env) {
   await page.check('form#fn input[name=pinned]');
   await page.click('form#fn button[type=submit]');
   await page.getByText('全部公告（1）').waitFor();
-  assert.match(await text(), /📌 12 月團集會通知/);
+  assert.match(await text(), /置頂\s*12 月團集會通知/);
   await shot('40-notices'); await noHScroll('公告欄');
   assert.equal(env.rows('公告').length, 1);
 
@@ -803,7 +803,7 @@ function seed(env) {
   env.ctx.ensureDefaultAdmin_();
   await sideTab('admins');
   await page.locator('#ownerNote').waitFor();
-  assert.match(await text(), /🔒 最高權限/);
+  assert.match(await text(), /最高權限/);
   assert.equal(await page.locator('#gseg button[data-g=admins]').count(), 1, '帳號與權限入口內有分頁切換');
   assert.equal(await page.locator('.list-row', { hasText: '帳號 admin' }).locator('[data-ad]').count(), 0, 'admin 不能被管理');
   assert.equal(await page.locator('.list-row', { hasText: '帳號 leader01' }).locator('[data-ad]').count(), 0, '一般團長不能動團長');
@@ -817,7 +817,7 @@ function seed(env) {
   await tab('login');
   await page.fill('input[name=username]', 'mom_new'); await page.fill('input[name=password]', 'mompass12');
   await page.click('button[type=submit]');
-  await page.getByText('下一步挑戰').waitFor();
+  await page.getByText('待完成項目').waitFor();
   assert.match(await text(), /測試小狼戊/, '家長核准後看到孩子');
 
   // 家長首頁看得到公告；出席頁可以先請假、也可以取消
