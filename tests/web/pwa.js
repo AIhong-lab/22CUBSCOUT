@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '../..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/manifest+json', '.js': 'text/javascript', '.png': 'image/png' };
+let htmlDelay = 0;
 
 (async () => {
   // manifest 內容與圖示檔
@@ -23,10 +24,14 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/manif
   assert.ok(mf.icons.some((i) => i.purpose === 'maskable'));
 
   // 本機伺服器（localhost 算安全環境，Service Worker 可以用）；後端網址改成不存在的位址
-  const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(/^const GAS_URL = '[^']*';/m, "const GAS_URL = 'https://script.google.com/macros/s/PWA-TEST/exec';");
+  let html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(/^const GAS_URL = '[^']*';/m, "const GAS_URL = 'https://script.google.com/macros/s/PWA-TEST/exec';");
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/web\/?/, '');
-    if (!rel || rel === 'index.html') { res.writeHead(200, { 'Content-Type': TYPES['.html'] }); return res.end(html); }
+    if (!rel || rel === 'index.html') {
+      const send = () => { res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' }); res.end(html); };
+      if (htmlDelay) return setTimeout(send, htmlDelay);
+      return send();
+    }
     const file = path.join(ROOT, 'web', rel);
     if (rel.includes('..') || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -44,6 +49,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/manif
   let posts = 0;
   await context.route('https://script.google.com/**', (r) => { posts++; r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, notices: [], images: {}, meetings: [], events: [], units: [], items: [] }) }); });
 
+  // 先放一個舊版（v2）的快取：新的 Service Worker 啟用時要清掉（附錄第 97 點）
+  await page.goto(url + 'manifest.json');
+  await page.evaluate(() => caches.open('22cub-v2').then((c) => c.put('./old', new Response('舊網頁'))));
   await page.goto(url);
   await page.locator('#secCards').waitFor();
   assert.equal(await page.evaluate(() => document.querySelector('link[rel=manifest]').href.endsWith('/web/manifest.json')), true);
@@ -61,6 +69,32 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/manif
   await page.reload();
   await page.locator('#secCards').waitFor();
   await context.setOffline(false);
+
+  // 網路很慢（網頁要 4 秒才回來）：手機裡已經有舊版時應立刻打開，不必空等
+  htmlDelay = 4000;
+  const tSlow = Date.now();
+  await page.reload();
+  await page.locator('#secCards').waitFor();
+  assert.ok(Date.now() - tSlow < 2000, '網路很慢時應立刻打開手機裡的網頁');
+  htmlDelay = 0;
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ['22cub-v3'], '舊版快取清掉，只剩這一版');
+
+  // 網站更新了：先開手機裡的舊版，背景下載到新版後提示「網站有新版本」，按了就換成新版
+  html = html.replace('<title>22團</title>', '<title>22團</title><meta name="x-test" content="new">');
+  await page.reload();
+  await page.locator('#newVer').waitFor();
+  assert.equal(await page.evaluate(() => !!document.querySelector('meta[name=x-test]')), false, '這次打開的是舊版');
+  await page.locator('#newVer button').click();
+  await page.locator('#secCards').waitFor();
+  assert.equal(await page.evaluate(() => !!document.querySelector('meta[name=x-test]')), true, '按了之後是新版');
+  assert.equal(await page.locator('#newVer').count(), 0);
+  // 再開一次、沒有更新：不提示
+  await page.reload();
+  await page.locator('#secCards').waitFor();
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator('#newVer').count(), 0, '沒有新版就不提示');
+  const cached2 = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(r.url); return out; });
+  assert.ok(!cached2.some((u) => /script\.google/.test(u)), '後端資料沒有被快取');
 
   assert.deepEqual(errors, [], '沒有錯誤或內容安全政策阻擋');
   assert.ok(posts > 0);

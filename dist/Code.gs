@@ -1995,7 +1995,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-01b';
+var APP_VERSION = '2026-12-01c';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -2747,13 +2747,33 @@ function bootData_() {
   return { catalog: apiCatalog_(), notices: apiNotices_().notices, site: apiSiteInfo_(), images: images, webUrl: url, publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
 }
 
-/** 公開資料快取（5 分鐘）：公佈欄、月曆與活動。後台任何動作之後由 clearPublicCache_ 清掉 */
-var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE'];
+/** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
+var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME'];
+/** CacheService 一個值最多 100KB：超過就切段存（主鍵存「#段數」），章圖多的時候也能快取（附錄第 97 點） */
+var PUB_CHUNK_CHARS = 30000; // 中文一個字 3 bytes，30000 字最多約 90KB
 function cachedPublic_(key, build) {
   var cache = CacheService.getScriptCache();
-  try { var hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { /* 快取壞了就重算 */ }
+  try {
+    var hit = cache.get(key);
+    if (hit && hit.charAt(0) === '#') {
+      var n = Number(hit.slice(1)), keys = [];
+      for (var i = 0; i < n; i++) keys.push(key + '_' + i);
+      var parts = cache.getAll(keys), text = '';
+      for (var j = 0; j < n; j++) { if (parts[keys[j]] == null) { text = null; break; } text += parts[keys[j]]; }
+      if (text != null) return JSON.parse(text);
+    } else if (hit) return JSON.parse(hit);
+  } catch (e) { /* 快取壞了就重算 */ }
   var out = build();
-  try { cache.put(key, JSON.stringify(out), 300); } catch (e2) { /* 太大就不快取 */ }
+  try {
+    var json = JSON.stringify(out);
+    if (json.length <= PUB_CHUNK_CHARS) cache.put(key, json, 300);
+    else {
+      var obj = {}, cnt = Math.ceil(json.length / PUB_CHUNK_CHARS);
+      for (var k = 0; k < cnt; k++) obj[key + '_' + k] = json.slice(k * PUB_CHUNK_CHARS, (k + 1) * PUB_CHUNK_CHARS);
+      cache.putAll(obj, 300);
+      cache.put(key, '#' + cnt, 300); // 主鍵最後寫：讀到主鍵時各段一定已經在
+    }
+  } catch (e2) { /* 太大就不快取 */ }
   return out;
 }
 function clearPublicCache_() {
@@ -2808,7 +2828,9 @@ var PUBLIC_ACTIONS = {
   register: apiRegister_,
   login: apiLogin_,
   resetPassword: apiResetPassword_,
-  catalog: apiCatalog_
+  catalog: apiCatalog_,
+  // 首頁一次拿齊公開資料，少等三次後端（冷啟動常常 1～3 秒，三次會排隊）
+  publicHome: apiPublicHome_
 };
 
 /** 需要登入的動作（第二個參數為 requireAccount_ 的結果） */
@@ -2839,6 +2861,16 @@ function dispatch_(req) {
 }
 
 // ───────────── 告知同意 ─────────────
+
+/**
+ * 公開首頁一次要的資料：行事曆與活動、公告、章圖。跟分開呼叫 siteInfo、notices、unitImages 相同，只是一趟。
+ * 舊網站不認得這個動作時，網頁會改回分開呼叫。
+ */
+function apiPublicHome_() {
+  var b = apiSiteInfo_({ bundle: true });
+  var site = { about: b.about, activity: b.activity, fb: b.fb, today: b.today, meetings: b.meetings, events: b.events, publicTabs: b.publicTabs };
+  return { site: site, notices: b.notices || [], images: b.images };
+}
 
 /**
  * 公開標準查詢（不用登入，SPEC 附錄第 21 點）：只回傳啟用中的進程與技能章項目、說明與晉級條件。
@@ -5902,7 +5934,20 @@ function siteValues_() {
 }
 
 /** 公開：認識 22 團、活動時間說明、FB 網址，以及這個月 1 日以後、啟用中的集會（只有日期、名稱、類型、備註） */
-function apiSiteInfo_() { return cachedPublic_('PUB_SITE', buildSiteInfo_); }
+/**
+ * bundle：首頁一趟拿齊公開資料（附錄第 97 點）。內容就是分開呼叫 siteInfo、notices、unitImages 的結果（各自的公開快取），
+ * 沒有多給任何東西；章圖太大（超過約 25 萬字）時給 null，網頁再單獨要一次。
+ */
+function apiSiteInfo_(req) {
+  var site = cachedPublic_('PUB_SITE', buildSiteInfo_);
+  if (!(req && req.bundle)) return site;
+  var out = {};
+  Object.keys(site).forEach(function (k) { out[k] = site[k]; });
+  out.notices = apiNotices_().notices;
+  var images = apiUnitImages_().images;
+  out.images = JSON.stringify(images).length > 250000 ? null : images;
+  return out;
+}
 function buildSiteInfo_() {
   var today = today_(), from = today.slice(0, 8) + '01';
   var v = siteValues_();
@@ -6450,7 +6495,7 @@ function loadUnitImages_(section) {
  * 公開：{ '進程|狼': 'data:image/…', '稚齡|技能章|種植': … }，只含還存在的級別與章。
  * 小狼的鍵沿用「類別|名稱」，其他分團前面加「分團|」（稚齡和小狼都有種植章）。
  */
-function apiUnitImages_() {
+function buildUnitImages_() {
   var out = {};
   Object.keys(Logic.PROGRESS_MODULES).forEach(function (sec) {
     var units = loadUnits_(sec), imgs = loadUnitImages_(sec);
@@ -6458,6 +6503,8 @@ function apiUnitImages_() {
   });
   return { images: out };
 }
+/** 公開章圖。沒有圖也要快取，否則每次開網站都重讀試算表（常常 2 秒以上） */
+function apiUnitImages_() { return cachedPublic_('PUB_IMAGES', buildUnitImages_); }
 PUBLIC_ACTIONS.unitImages = apiUnitImages_;
 
 /** image 是前端縮小後的 data URL；空字串＝移除圖片。只改目前分團的章 */

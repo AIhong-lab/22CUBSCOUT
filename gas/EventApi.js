@@ -488,7 +488,7 @@ function loadUnitImages_(section) {
  * 公開：{ '進程|狼': 'data:image/…', '稚齡|技能章|種植': … }，只含還存在的級別與章。
  * 小狼的鍵沿用「類別|名稱」，其他分團前面加「分團|」（稚齡和小狼都有種植章）。
  */
-function apiUnitImages_() {
+function buildUnitImages_() {
   var out = {};
   Object.keys(Logic.PROGRESS_MODULES).forEach(function (sec) {
     var units = loadUnits_(sec), imgs = loadUnitImages_(sec);
@@ -496,6 +496,8 @@ function apiUnitImages_() {
   });
   return { images: out };
 }
+/** 公開章圖。沒有圖也要快取，否則每次開網站都重讀試算表（常常 2 秒以上） */
+function apiUnitImages_() { return cachedPublic_('PUB_IMAGES', buildUnitImages_); }
 PUBLIC_ACTIONS.unitImages = apiUnitImages_;
 
 /** image 是前端縮小後的 data URL；空字串＝移除圖片。只改目前分團的章 */
