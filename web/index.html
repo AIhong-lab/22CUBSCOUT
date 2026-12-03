@@ -170,6 +170,8 @@ try {
   .btn.small { display: inline-block; width: auto; min-height: 44px; font-size: 17px; padding: 6px 14px; margin-top: 8px; border-radius: 8px; }
   @media (min-width: 760px) { form .btn, .card > .btn { max-width: 420px; } }
   .btn:disabled { opacity: .5; cursor: default; }
+  /* 處理中（附錄第 102 點）：按鈕後面接「處理中…」，讓人知道有按到、不用再按一次 */
+  button[aria-busy="true"]::after { content: "（處理中…）"; font-weight: 400; }
   .linkbtn { background: none; border: 0; color: var(--blue); text-decoration: underline; padding: 8px 0; font-size: 19px; cursor: pointer; font-weight: 700; }
   .msg { padding: 12px 15px; border-radius: 16px; margin-top: 12px; white-space: pre-wrap; font-weight: 700; }
   .msg.err { background: var(--red-soft); color: var(--red); }
@@ -811,6 +813,45 @@ try {
     body.admin main > * { max-width: 1100px; }
   }
 
+  /* ═════ 2026-12 改版之四（SPEC 附錄第 101 點）：榮譽章，以及稚齡、幼童軍家長畫面的童趣樣式 ═════ */
+  .hgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+  .hbox { border: 1px solid var(--gray-line); padding: 10px 6px; text-align: center; color: var(--gray); }
+  .hbox b { display: block; font-size: 28px; font-weight: 700; color: var(--text); line-height: 1.2; }
+  .hdot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(0,0,0,.18); }
+  .hbox.red .hdot { background: #d8342b; } .hbox.green .hdot { background: #2e9b4f; } .hbox.gold .hdot { background: #e8b923; }
+  .hreq { border: 1px solid var(--gray-line); padding: 10px 12px; margin-top: 10px; }
+  .hreq .row-flex { margin-top: 8px; flex-wrap: wrap; align-items: center; gap: 8px; }
+  label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+  img.hphoto { display: block; max-width: 100%; max-height: 70vh; border: 1px solid var(--gray-line); margin: 8px 0; }
+  body.kid { --radius: 14px; background: #fff7e3; }
+  body.kid main { background: transparent; }
+  body.kid .card { border: 2px solid #f0d9a4; border-radius: 16px; background: #fff; overflow: hidden; margin-bottom: 14px; padding: 12px; }
+  body.kid .card > h2:first-child, body.kid .card > h2:first-child:last-child { background: #ffe7a0; color: #5c4200; border: 0; margin: -12px -12px 12px; padding: 8px 12px; }
+  body.kid .card > h2:first-child:last-child { margin-bottom: -12px; }
+  body.kid .card.hero { padding: 0; }
+  body.kid .finish { margin-top: 10px; padding: 8px 12px; }
+  body.kid .stage { margin-bottom: 8px; }
+  body.kid .hero { border: 2px solid #f0d9a4; border-radius: 16px; background: #fffdf5; }
+  body.kid .hero .avatar { border-radius: 50%; background: #fff3c4; border-color: #f0d9a4; }
+  body.kid .stats3 div, body.kid .hbox { border-color: #f0d9a4; background: #fffaf0; }
+  body.kid .hbox { border-radius: 14px; }
+  body.kid .btn, body.kid .pill, body.kid .levelchip, body.kid .seg button, body.kid .unit, body.kid .msg, body.kid .tip, body.kid .banner, body.kid .list-row, body.kid .stamp, body.kid .badge { border-radius: 12px; }
+  body.kid .seg { border-bottom: 0; gap: 6px; }
+  body.kid .seg button { border: 2px solid #f0d9a4; background: #fff; }
+  body.kid .seg button.on { background: #ffcf4a; border-color: #e0a800; color: #3a2a00; }
+  body.kid .mission .no { border-radius: 50%; background: #ffcf4a; color: #3a2a00; border: 0; }
+  body.kid .bar, body.kid .bar span { border-radius: 99px; }
+  body.kid .bar span { background: #ffb703; }
+  body.kid .bar.full span { background: #2e9b4f; }
+  body.kid .stage { border-radius: 16px; border: 2px solid #f0d9a4; background: #fffaf0; }
+  body.kid .stage.sel { border-color: #e0a800; background: #fff3c4; }
+  body.kid .stage.done { background: #eef9f0; border-color: #a9d9b5; }
+  body.kid .stage .node, body.kid .badge .disc, body.kid .stamp .sp { border-radius: 50%; }
+  body.kid .finish { border-radius: 12px; background: #fff3c4; border: 2px dashed #e0a800; color: #5c4200; }
+  body.kid .banner { background: #fff3c4; border: 2px solid #f0d9a4; }
+  body.kid .confetti { position: fixed; top: -20px; z-index: 99; font-size: 22px; color: #ffb703; pointer-events: none; animation: kidfall linear forwards; }
+  @keyframes kidfall { to { transform: translateY(105vh) rotate(300deg); opacity: .2; } }
+
   /* ───── 列印簽核單（A4） ───── */
   #print { display: none; }
   @media print {
@@ -858,7 +899,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-01c';
+const APP_VERSION = '2026-12-03b';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -944,7 +985,9 @@ function wireRoll3(box, marks, orig, onChange) {
 }
 const LEVELS = ['剛入團', '羚羊', '狼', '鹿', '豹']; // 剛入團：本團在羚羊前加的一級（頒黃領巾，SPEC 附錄第 37 點）
 /** 級別名稱：剛入團不加「級」 */
-const lvName = (l) => (l === '剛入團' ? l : l + '級');
+/** 級別顯示名稱：本來就有「級」或不叫「級」的（初級、長城、見習羅浮……）不再加字 */
+const LV_PLAIN = new Set(['剛入團', '長城', '國花', '見習羅浮', '授銜羅浮', '服務羅浮']);
+const lvName = (l) => (LV_PLAIN.has(l) || /級$/.test(l || '') ? l : l + '級');
 /** 各分團的進程級別（和後端 Logic.PROGRESS_MODULES 一致；SPEC 附錄第 77 點） */
 const SEC_LEVELS = { 小狼: LEVELS, 稚齡: ['地球', '星星', '月亮', '太陽'], 童軍: ['初級', '中級', '高級', '獅級', '長城', '國花'], 羅浮: ['見習羅浮', '授銜羅浮', '服務羅浮'] };
 /** 行義和童軍共用一套進程（附錄第 80 點）：資料、章圖、級別都看童軍 */
@@ -959,6 +1002,10 @@ const SEC_BADGE_GROUPS = { 小狼: ['服務類', '健身類', '技巧類'], 稚�
 const badgeGroupsOf = (s) => SEC_BADGE_GROUPS[progGroup(s || progSec)] || SEC_BADGE_GROUPS['小狼'];
 /** 目前畫面是哪個分團的進程（家長＝孩子的分團、公開查詢＝選的分團、後台＝目前分團）；章圖與級別清單依此 */
 let progSec = '小狼';
+/** 童趣模式（附錄第 101 點）：稚齡與幼童軍的家長／孩子畫面用活潑一點的用語和樣子；後台、公開頁與童軍以上維持平實 */
+const KID_SECS = ['稚齡', '小狼'];
+const isKid = () => document.body.classList.contains('kid');
+const K = (plain, fun) => (isKid() ? fun : plain);
 const setProgSec = (s) => { const g = progGroup(s); progSec = SEC_LEVELS[g] ? g : '小狼'; };
 const lvs = (s) => SEC_LEVELS[progGroup(s || progSec)] || LEVELS;
 // ───── 章的內建圖（SPEC 附錄第 53 點）：進程章是菱形方框＋Q 版動物；技能章是三角形＋分類顏色＋表情符號。
@@ -992,12 +1039,36 @@ const BADGES = {
     '<ellipse cx="50" cy="67" rx="8" ry="6" fill="#FFF3D6"/>' + EYES(57) + BLUSH(63) +
     '<path d="M48 64H52L50 66.3Z" fill="#E7708A"/><g stroke="#2b1d0e" stroke-width=".8" stroke-linecap="round"><path d="M44 67H39M44 69L39.5 70.5M56 67H61M56 69L60.5 70.5"/></g>'),
 };
+const SMILE = (y) => `<path d="M46 ${y}Q50 ${y + 4} 54 ${y}" stroke="#1d1d2b" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+/** 其他分團的內建進程章圖（附錄第 101 點）：稚齡四級。團長上傳總會的圖之後以上傳的為準 */
+const BADGES_SEC = { 稚齡: {
+  '地球': frame('#1C3F94',
+    '<circle cx="50" cy="60" r="16" fill="#3BA7E8" stroke="#FFD84D" stroke-width="1.6"/>' +
+    '<path d="M38 53C41 48 47 47 49 51C50 54 45 55 44 58C43 61 39 60 38 57Z" fill="#5CC06A"/><path d="M57 66C60 63 65 64 64 69C63 73 58 74 56 71Z" fill="#5CC06A"/><path d="M58 47C61 47 64 50 63 53C61 53 58 51 58 47Z" fill="#5CC06A"/>' +
+    EYES(59) + BLUSH(65) + SMILE(66)),
+  '星星': frame('#5B3FA8',
+    '<polygon points="50,40 55.6,52.3 69,53.8 59,62.9 61.8,76.2 50,69.5 38.2,76.2 41,62.9 31,53.8 44.4,52.3" fill="#FFD84D" stroke="#F5A300" stroke-width="1.4" stroke-linejoin="round"/>' +
+    EYES(58) + BLUSH(63) + SMILE(64)),
+  '月亮': frame('#22366E',
+    '<circle cx="50" cy="60" r="16" fill="#FFE9A8" stroke="#FFD84D" stroke-width="1.6"/><path d="M50 44A16 16 0 0 1 50 76A21 21 0 0 0 50 44Z" fill="#F2CF73" opacity=".75"/>' +
+    '<circle cx="40" cy="50" r="2" fill="#F2CF73"/><circle cx="60" cy="71" r="1.6" fill="#E6BD55"/>' +
+    '<path d="M71 40l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#fff"/>' +
+    EYES(59) + BLUSH(65) + SMILE(66)),
+  '太陽': frame('#E2571C',
+    '<g stroke="#FFD84D" stroke-width="3" stroke-linecap="round"><path d="M50 39v-4M50 81v4M29 60h-4M71 60h4M35.2 45.2l-2.8-2.8M64.8 45.2l2.8-2.8M35.2 74.8l-2.8 2.8M64.8 74.8l2.8 2.8"/></g>' +
+    '<circle cx="50" cy="60" r="14" fill="#FFC93C" stroke="#FFD84D" stroke-width="1.6"/>' +
+    EYES(58) + BLUSH(64) + SMILE(65)),
+} };
+// 剛入團（本團自訂，頒黃領巾）：黃領巾加領圈
+BADGES['剛入團'] = frame('#1F7A8C',
+  '<path d="M30 46Q50 38 70 46L50 78Z" fill="#FFD23F" stroke="#E0A800" stroke-width="1.6" stroke-linejoin="round"/><path d="M30 46Q50 38 70 46Q50 52 30 46Z" fill="#FFE27A" stroke="#E0A800" stroke-width="1.2" stroke-linejoin="round"/>' +
+  '<rect x="45.5" y="53" width="9" height="6.5" rx="2" fill="#8A5A2B" stroke="#5c3a17" stroke-width="1"/>');
 const BADGE_COLOR = { 健身類: '#0B8A3E', 運動類: '#0B8A3E', 服務類: '#E3101B', 技巧類: '#1360B5', 技能類: '#1360B5', 興趣類: '#8A4FBF' };
 const triBadge = (color, ch) => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 7L95 86H5Z" fill="#F5C21B" stroke="#F5C21B" stroke-width="10" stroke-linejoin="round"/><path d="M50 15L87 81H13Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/><g transform="translate(0 12)">${FLEUR}</g><text x="50" y="64" font-size="25" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${ch}</text></svg>`;
 /** 級別或章的圖示：內建圖或表情符號；團長上傳官方圖片後自動換成圖片（SPEC 附錄第 50、53 點） */
 const iconOf = (u) => {
   const ch = esc(String(u.unit || '').slice(0, 1));
-  const art = u.category === '進程' ? (progSec === '小狼' ? BADGES[u.unit] : '') : (BADGE_COLOR[u.group] ? triBadge(BADGE_COLOR[u.group], ch) : '');
+  const art = u.category === '進程' ? ((progSec === '小狼' ? BADGES : BADGES_SEC[progSec] || {})[u.unit] || '') : (BADGE_COLOR[u.group] ? triBadge(BADGE_COLOR[u.group], ch) : '');
   // 章圖的鍵：小狼「類別|名稱」，其他分團前面加「分團|」（稚齡和小狼都有種植章）
   return `<span class="uic${art ? ' art' : ' mono'}" data-uk="${esc(imgKey(u.category, u.unit))}">${art || ch}</span>`;
 };
@@ -1073,6 +1144,8 @@ const SEC_INFO = {
 const secMark = (s, cls) => `<span class="${cls ? cls + ' ' : ''}secmark" style="background:${CTX_COLOR[s] || '#555'}">${esc(SEC_INFO[s] ? SEC_INFO[s].icon : String(s).slice(0, 1))}</span>`;
 const secOfSlug = (slug) => SECTIONS.find((s) => SEC_INFO[s].slug === slug) || null;
 const secFull = (s) => (SEC_INFO[s] ? SEC_INFO[s].full : s || '');
+/** 活動報名的身分別：分團用完整名稱（小狼顯示「幼童軍」），家長、服務員照原樣 */
+const idName = (x) => (SEC_INFO[x] ? SEC_INFO[x].full : x || '');
 /** 有進程的分團（簽核、頒章、項目管理）：小狼、稚齡；童軍、行義、羅浮之後陸續上線 */
 const PROGRESS_SECTIONS = ['稚齡', '小狼', '童軍', '行義', '羅浮'];
 const hasProgressSec = (s) => PROGRESS_SECTIONS.includes(s || '小狼');
@@ -1125,10 +1198,15 @@ let gasBase = '';  // 由 GAS 提供時的網站網址（給「複製給家長�
  */
 const CACHE_MS = 30000;
 const CACHE_READS = new Set(['adminHome', 'meetingList', 'cubList', 'squadList', 'signoffData', 'overview', 'attendanceOverview', 'noticeList', 'eventAdminList', 'requestList', 'reportList', 'periodList', 'allOverview']);
-const PURE_READS = new Set(['attendanceSheet', 'cubAdminDetail', 'cubBindings', 'cubDetail', 'me', 'catalog', 'consentText', 'eventList', 'eventRegs', 'notices', 'siteInfo', 'unitImages', 'ping', 'printData',
+const PURE_READS = new Set(['attendanceSheet', 'cubAdminDetail', 'cubBindings', 'cubDetail', 'me', 'catalog', 'honorList', 'honorCub', 'honorPhoto', 'honorAttendGet', 'consentText', 'eventList', 'eventRegs', 'notices', 'siteInfo', 'unitImages', 'ping', 'printData',
   'permSettingsGet', 'permCheck', 'privacyPreview', 'regisList', 'renewList', 'settingsGet', 'siteContentGet', 'staffList', 'itemsTree', 'itemsExport', 'inviteList', 'handoverSummary', 'adminList', 'accountList',
   'adminCandidates', 'usernameCheck', 'checkCode', 'cubExport', 'regisExport']);
 const pageCache = new Map();
+/** 每次換畫面（setTabs）加 1；換畫面前送出的讀取，回來時不再往下畫。NAV_FREE：共用或登入流程要用的讀取，不受影響 */
+let navEpoch = 0;
+const NAV_FREE = new Set(['me', 'ping', 'notices', 'siteInfo', 'unitImages', 'catalog', 'consentText', 'usernameCheck', 'checkCode']);
+/** 自己剛改過資料（發公告、建活動……）：公開頁面下次要重新讀，不用記憶體裡的舊資料 */
+const pubDirty = { notices: false, site: false };
 /**
  * 先給舊的、背景再更新（附錄第 93 點）：30 秒～10 分鐘前看過的清單直接先畫出來，同時向後端要新的；
  * 新的不一樣、而且使用者還沒動這一頁，就重畫一次（捲動位置不變）。
@@ -1163,14 +1241,18 @@ async function api(action, data) {
       }
       return JSON.parse(hit.json);
     }
-  } else if (!PURE_READS.has(action)) pageCache.clear();
+  } else if (!PURE_READS.has(action)) { pageCache.clear(); if (state.me) pubDirty.notices = pubDirty.site = true; }
+  const ep = navEpoch;
   const json = await apiRaw(action, data);
   if (ck) pageCache.set(ck, { at: Date.now(), json: JSON.stringify(json) });
+  // 等後端的時候使用者已經換到別的畫面：這一趟「讀取」的結果不要再拿去畫（否則會蓋掉新畫面；附錄第 102 點）
+  if (ep !== navEpoch && (PURE_READS.has(action) || CACHE_READS.has(action)) && !NAV_FREE.has(action)) return new Promise(() => {});
   return json;
 }
 async function apiRaw(action, data) {
   // _sec：後台目前的分團（後端只當作「想看哪個分團」，權限仍由後端判斷）
-  const body = JSON.stringify(Object.assign({ action, token: store.get('token') || undefined, _sec: state.section || undefined }, data || {}));
+  const sentToken = store.get('token') || undefined;
+  const body = JSON.stringify(Object.assign({ action, token: sentToken, _sec: state.section || undefined }, data || {}));
   let json;
   if (IN_GAS) {
     // 45 秒沒有回應就當作逾時，不讓畫面一直停在「載入中」
@@ -1189,7 +1271,8 @@ async function apiRaw(action, data) {
   }
   if (!json.ok) {
     if (json.code === 'MOVED') { showMoved(json.message); throw new ApiErr('SESSION_EXPIRED', json.message); }
-    if (json.code === 'SESSION_EXPIRED') { onExpired(); throw new ApiErr('SESSION_EXPIRED', json.message); }
+    // 只有「現在這一張」登入憑證過期才回登入畫面；登出或重新登入之前送出的舊請求過期，不可以把新的登入清掉（附錄第 102 點）
+    if (json.code === 'SESSION_EXPIRED') { if ((store.get('token') || undefined) === sentToken) onExpired(); throw new ApiErr('SESSION_EXPIRED', json.message); }
     throw new ApiErr(json.code, json.message);
   }
   return json;
@@ -1233,9 +1316,11 @@ window.addEventListener('beforeunload', (e) => { if (leaveGuard && leaveGuard.di
 
 function setTabs(list, cur, onPick) {
   const nav = document.getElementById('tabs');
+  navEpoch++; // 換畫面了：之前送出的讀取回來時不要再畫（見 api）
+  document.body.classList.remove('kid'); // 只有家長的孩子畫面會再加回來（renderParent）
   document.body.classList.toggle('admin', state.mode === 'admin' && !!list && !!state.me && !list.some((t) => t[0] === 'login')); // 公開頁面不用後台側邊選單
   if (!list) { nav.hidden = true; return; }
-  nav.querySelector('.inner').innerHTML = list.map(([k, ic, t]) => (k === '#' ? `<div class="grp">${t}</div>` : `<button data-v="${k}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${t}</button>`)).join('');
+  nav.querySelector('.inner').innerHTML = list.map(([k, ic, t]) => (k === '#' ? `<div class="grp">${t}</div>` : `<button data-v="${k}" class="${cur === k ? 'on' : ''}" aria-label="${esc(t)}"${cur === k ? ' aria-current="page"' : ''}><span class="ic">${ic}</span>${t}</button>`)).join('');
   $$('button', nav).forEach((b) => { b.onclick = () => { if (canLeave()) onPick(b.dataset.v); }; });
   nav.hidden = false;
 }
@@ -1249,9 +1334,9 @@ function toast(text) {
   setTimeout(() => t.remove(), 2600);
 }
 function confetti() {
-  return; // 不放彩帶（附錄第 100 點）
+  if (!isKid()) return; // 只有稚齡、幼童軍的家長畫面放（附錄第 100、101 點）
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const set = ['·'];
+  const set = ['★', '●', '◆'];
   for (let i = 0; i < 14; i++) {
     const c = document.createElement('div');
     c.className = 'confetti'; c.textContent = set[i % set.length];
@@ -1380,6 +1465,7 @@ async function fetchPublicBundle() {
   ensureRest();
 }
 async function loadNotices(force) {
+  if (pubDirty.notices) { force = true; pubDirty.notices = false; }
   if (noticeData && !force) return noticeData;
   if (!force || initialPending()) {
     // 公告不用等行事曆：舊後端時頁首已同時送出公告那一趟（附錄第 97 點）
@@ -1403,6 +1489,7 @@ function noticesHtml(list, max) {
 }
 /** 網站內容（公開）：認識 22 團、活動時間說明、FB 網址、這個月起的集會（SPEC 附錄第 49 點） */
 async function loadSite(force) {
+  if (pubDirty.site) { force = true; pubDirty.site = false; }
   if (siteData && !force) return siteData;
   if (!force || window.__earlyPublic || siteFlight) {
     const had = siteData;
@@ -1515,7 +1602,7 @@ async function renderInfo(kind, opt) {
         evs = one;
       }
       $app.innerHTML = back + (evs.length ? evs.map((e) => `<section class="card" data-ev="${esc(e.id)}">${eventCardHtml(e)}
-        ${e.state === '報名中' && state.me && !hasTab('parent_events', true) ? '<p class="muted small" style="margin-bottom:0">這個帳號不能線上報名，請由家長的帳號報名。</p>' : e.state === '報名中' ? `<button class="btn cta" data-reg="${esc(e.id)}">我要報名${state.me ? '' : '（先登入）'}</button>` : `<p class="muted small" style="margin-bottom:0">${e.state === '尚未開始' ? '還沒開始報名。' : '報名已經截止，有問題請聯絡團長。'}${state.me ? ' <button class="linkbtn" data-reg="' + esc(e.id) + '">看我的報名</button>' : ''}</p>`}</section>`).join('')
+        ${e.state === '報名中' && state.me && !hasTab('parent_events', true) ? '<p class="muted small" style="margin-bottom:0">這個帳號不能線上報名，請由家長的帳號報名。</p>' : e.state === '報名中' ? `<button class="btn cta" data-reg="${esc(e.id)}">我要報名${signedIn() ? '' : '（先登入）'}</button>` : `<p class="muted small" style="margin-bottom:0">${e.state === '尚未開始' ? '還沒開始報名。' : '報名已經截止，有問題請聯絡團長。'}${state.me ? ' <button class="linkbtn" data-reg="' + esc(e.id) + '">看我的報名</button>' : ''}</p>`}</section>`).join('')
         : '<section class="card"><h2>活動報名</h2><p class="muted">目前沒有開放報名的活動。</p></section>') + (only ? '<button class="btn ghost" id="allEv">看全部活動</button>' : '');
       if (only) $('#allEv').onclick = () => renderInfo('events');
       $$('[data-reg]').forEach((b) => { b.onclick = () => { if (state.me) return renderEventForm(b.dataset.reg); pendingEvent.set(b.dataset.reg);
@@ -1526,7 +1613,7 @@ async function renderInfo(kind, opt) {
         <p class="muted small center">實際時間以公佈欄的通知為準。</p>`;
       drawCalendar($('#calCard'), data);
     } else {
-      $app.innerHTML = `${back}<section class="card"><h2>認識 22 團</h2><p class="prose">${esc(data.about)}</p></section>
+      $app.innerHTML = `${back}<section class="card"><h2>認識 22 團</h2><p class="prose">${/【請填寫/.test(data.about || '') ? '這一頁的內容團長還在準備中。' : esc(data.about)}</p></section>
         <div class="quick" style="grid-template-columns:repeat(2,1fr)"><button data-info="calendar"><span class="ic">📅</span>活動時間</button>${data.fb ? `<button data-fb="1"><span class="ic">👍</span>22 團 FB</button>` : '<button data-go2="progress"><span class="ic">🗺️</span>進程查詢</button>'}</div>`;
       const fb = $('[data-fb]'); if (fb) fb.onclick = () => window.open(data.fb, '_blank', 'noopener');
       const g2 = $('[data-go2]'); if (g2) g2.onclick = () => onPublicTab('progress');
@@ -1603,7 +1690,7 @@ async function renderEventForm(eventId) {
   const kidChips = myKids.map((c, i) => `<button type="button" class="chip" data-kid="${i}">＋ ${esc(c.name)}</button>`).join('');
   const person = (n) => `<div class="person" data-person><div class="row-flex"><b class="grow">第 <span data-no>${n}</span> 位</b><button type="button" class="linkbtn" data-rmp>移除</button></div>
     <label>姓名</label><input type="text" data-f="name" maxlength="30" required>
-    <label>身分別</label><select class="full" data-f="identity" required><option value="">請選擇</option>${d.identities.map((i) => `<option>${i}</option>`).join('')}</select>
+    <label>身分別</label><select class="full" data-f="identity" required><option value="">請選擇</option>${d.identities.map((i) => `<option value="${esc(i)}">${esc(idName(i))}</option>`).join('')}</select>
     ${ev.questions.map((q) => `<label>${esc(q.label)}${q.required ? ' <span class="s">（必填）</span>' : ''}${q.type === 'multi' ? ' <span class="s">（可複選）</span>' : ''}</label>${q.type === 'choice'
       ? `<select class="full" data-q="${esc(q.id)}" ${q.required ? 'required' : ''}><option value="">請選擇</option>${q.options.map((o, i) => `<option value="${esc(o)}">${optText(q, i)}</option>`).join('')}</select>`
       : q.type === 'multi'
@@ -1611,7 +1698,7 @@ async function renderEventForm(eventId) {
         : `<input type="text" data-q="${esc(q.id)}" maxlength="100" ${q.required ? 'required' : ''}>`}`).join('')}
     <p class="muted small" data-amt-est style="margin:8px 0 0"></p></div>`;
   $app.innerHTML = `${back}<section class="card">${eventCardHtml(ev)}</section>
-    ${ev.mine.length ? `<section class="card"><h2>我已經報名的（${ev.mine.length} 位）</h2>${ev.mine.map((r) => `<div class="list-row"><span class="grow"><span class="t">${esc(r.name)}</span> <span class="s">${esc(r.identity)}</span><br>
+    ${ev.mine.length ? `<section class="card"><h2>我已經報名的（${ev.mine.length} 位）</h2>${ev.mine.map((r) => `<div class="list-row"><span class="grow"><span class="t">${esc(r.name)}</span> <span class="s">${esc(idName(r.identity))}</span><br>
       <span class="s">${r.wait ? '<b>候補中</b>（有名額時團長會轉為正取）・' : ''}應繳 ${r.amount} 元・${r.paid ? '已繳' : r.reported ? `已回報繳費${r.reportNote ? '（' + esc(r.reportNote) + '）' : ''}，等團長確認` : '尚未繳費'}</span></span>${open && !r.paid ? `<button class="btn danger small" data-cancel="${esc(r.regId)}" style="margin-top:0">取消</button>` : ''}</div>`).join('')}
       ${payBarHtml(ev)}
       <p class="muted small" style="margin-bottom:0">繳費由團長登記。已繳費或報名截止後要取消，請聯絡團長。</p></section>` : ''}
@@ -1687,11 +1774,13 @@ function mountEvents(secs, where, showEmpty) {
     const seats = (e) => (!e.capacity || e.left === undefined ? '' : e.left === 0 ? '・<span style="color:var(--red)">額滿（可排候補）</span>' : '・剩 ' + e.left + ' 位');
     // 這個帳號沒有開放線上報名（例如未成年的本人帳號）：只給「看說明」，不要讓人填完才被擋下（附錄第 88 點）
     const noReg = !!state.me && !hasTab('parent_events', true);
+    // 帳號還在審核、或還沒有綁定孩子：先講清楚，不要讓人以為還要再登入一次
+    const waitAcc = !!state.me && !state.me.role && !(state.me.cubs || []).length;
     const row = (e) => `<div class="list-row ev-row"><span class="grow"><span class="t">${esc(e.title)}</span> <span class="pill ${EV_PILL[e.state]}">${e.state}</span>${secs ? '' : ' ' + (e.targets || []).map(targetPill).join(' ')}<br>
       <span class="s">${fmtDate(e.date)}${e.endDate && e.endDate !== e.date ? '～' + fmtDate(e.endDate) : ''}・${when(e)}・${feeText(e)}${seats(e)}</span></span>
       <button class="btn ${e.state === '報名中' && !noReg ? 'cta' : 'ghost'} small" data-evgo="${esc(e.id)}" data-open="${e.state === '報名中' && !noReg ? 1 : ''}" style="margin-top:0">${e.state === '報名中' && !noReg ? '報名' : '看說明'}</button></div>`;
     const html = `<section class="card" id="evCard"><h2>活動報名</h2>${list.length ? list.slice(0, 6).map(row).join('') : '<p class="muted" style="margin:0">目前沒有開放報名的活動，有新活動會出現在這裡。</p>'}
-      ${list.length > 6 ? '<button class="linkbtn" id="evMore">看全部活動 ›</button>' : ''}${list.length && !state.me ? '<p class="muted small" style="margin:6px 0 0">報名要先登入；還沒有帳號請先註冊。</p>' : ''}${list.length && noReg ? '<p class="muted small" style="margin:6px 0 0">這個帳號不能線上報名，請由家長的帳號報名。</p>' : ''}</section>`;
+      ${list.length > 6 ? '<button class="linkbtn" id="evMore">看全部活動 ›</button>' : ''}${list.length && !signedIn() ? '<p class="muted small" style="margin:6px 0 0">報名要先登入；還沒有帳號請先註冊。</p>' : ''}${list.length && waitAcc ? '<p class="muted small" style="margin:6px 0 0">你的帳號還在等團長審核（或還沒有綁定孩子），核准後才能線上報名。</p>' : ''}${list.length && noReg ? '<p class="muted small" style="margin:6px 0 0">這個帳號不能線上報名，請由家長的帳號報名。</p>' : ''}</section>`;
     ref.insertAdjacentHTML(where.before ? 'beforebegin' : 'afterend', html);
     const more = $('#evMore'); if (more) more.onclick = () => { if (canLeave()) renderInfo('events'); };
     $$('#evCard [data-evgo]').forEach((b) => { b.onclick = () => {
@@ -1717,7 +1806,11 @@ function mountNotices(max, afterSel, secs) {
   };
   const box = (inner) => `<section class="card" id="noticeCard"><h2>公佈欄</h2>${inner}</section>`;
   const isAdmin = () => !!(state.me && state.me.role);
-  loadNotices().then((list) => put(noticesHtml(noticesFor(list, secs || []), max) || box(`<p class="muted" style="margin:0">目前沒有公告。${isAdmin() ? '到後台「公佈欄」就可以發布。' : ''}</p>`)))
+  loadNotices().then((list) => {
+    const mine = noticesFor(list, secs || []), other = (list || []).length - mine.length;
+    // 首頁只放全團公告；有分團公告時講清楚去哪裡看（不要只寫「目前沒有公告」）
+    put(noticesHtml(mine, max) || box(`<p class="muted" style="margin:0">${other > 0 ? `目前沒有全團公告。各分團另有 ${other} 則公告，請到「公佈欄」或分團頁查看。` : '目前沒有公告。'}${isAdmin() ? '到後台「公佈欄」就可以發布。' : ''}</p>`));
+  })
     .catch((e) => { if (e.code !== 'SESSION_EXPIRED') put(box(`<p class="muted small" style="margin:0">公佈欄暫時無法顯示（${esc(e.message)}）。${isAdmin() ? '如果一直這樣，請確認後端已貼上最新程式並部署新版本。' : ''}</p>`)); });
 }
 /** 我負責的小隊（小隊輔）：點名、簽核預設帶這一隊 */
@@ -1727,6 +1820,15 @@ async function copyText(text) {
   try { await navigator.clipboard.writeText(text); toast('已複製，可以貼到 LINE 了'); }
   catch (e) { prompt('請長按複製以下文字：', text); }
 }
+/** 按鈕處理中：停用並在按鈕上顯示「處理中…」（CSS 的 aria-busy），做完恢復 */
+function busyOn(btn) { if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); } }
+function busyOff(btn) { if (btn && document.body.contains(btn)) { btn.disabled = false; btn.removeAttribute('aria-busy'); } }
+/** 網站已更新、後端還是舊版時，新功能會被回「不支援的操作」：改成講得出原因的句子 */
+function errText(e) {
+  const m = (e && e.message) || '發生錯誤，請再試一次。';
+  if (/不支援的操作/.test(m) && state.me && state.me.serverVersion !== APP_VERSION) return '這個功能還不能用：網站已經更新，但後端（Apps Script）還是舊版。請通知團長更新後端後再試。';
+  return m;
+}
 /** 表單送出：停用按鈕、顯示錯誤訊息 */
 function bindForm(form, handler) {
   if (!form) return;
@@ -1734,18 +1836,19 @@ function bindForm(form, handler) {
     ev.preventDefault();
     const btn = form.querySelector('button[type=submit]');
     const out = form.querySelector('.out');
-    if (btn) btn.disabled = true;
+    if (btn && btn.disabled) return; // 上一次還在處理，不重複送出
+    busyOn(btn);
     msg(out, '');
     try { await handler(new FormData(form), out); }
-    catch (e) { if (e.code !== 'SESSION_EXPIRED') { if (out) msg(out, e.message); else alert(e.message); } }
-    finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
+    catch (e) { if (e.code !== 'SESSION_EXPIRED') { if (out) msg(out, errText(e)); else alert(errText(e)); } }
+    finally { busyOff(btn); }
   });
 }
 /** 按鈕點擊包裝：執行中停用、錯誤用 alert 顯示 */
 async function act(btn, fn) {
-  if (btn) btn.disabled = true;
-  try { await fn(); } catch (e) { if (e.code !== 'SESSION_EXPIRED') alert(e.message); }
-  finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
+  busyOn(btn);
+  try { await fn(); } catch (e) { if (e.code !== 'SESSION_EXPIRED') alert(errText(e)); }
+  finally { busyOff(btn); }
 }
 /** 需要確認的後台操作：後端回 needConfirm 時詢問，確認後帶 confirm 重送 */
 async function withConfirm(action, data) {
@@ -1848,7 +1951,9 @@ function renderSignup1(prev = {}) {
 
 /** 孩子姓名欄位（可再加一位、可刪除，最多 5 位） */
 /** 每位孩子旁邊選分團（附錄第 73 點）；不確定就選「不確定」，由團長幫忙指定 */
-const secSelectHtml = (name, cur) => `<select name="${name}" aria-label="分團" style="width:auto;flex:none">${SECTIONS.map((x) => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(secFull(x))}</option>`).join('')}<option value="不確定" ${!cur || cur === '不確定' ? 'selected' : ''}>不確定</option></select>`;
+const secSelectHtml = (name, cur) => `<select name="${name}" aria-label="分團" style="width:auto;flex:none"><option value="" ${cur ? '' : 'selected'}>請選分團</option>${SECTIONS.map((x) => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(secFull(x))}</option>`).join('')}<option value="不確定" ${cur === '不確定' ? 'selected' : ''}>不確定（由團長指定）</option></select>`;
+/** 分團一定要自己選（不清楚就選「不確定」），不替使用者預設（附錄第 102 點） */
+const SEC_PICK_MSG = '請選擇分團；不清楚的話選「不確定（由團長指定）」。';
 function childRowHtml(name, sec) {
   return `<div class="row-flex kid-row" style="flex-wrap:nowrap;margin-bottom:8px"><input name="child" type="text" autocomplete="off" maxlength="20" value="${esc(name || '')}">${secSelectHtml('childSec', sec)}</div>`;
 }
@@ -1889,7 +1994,7 @@ function renderSignup2(ctx) {
   const withKids = parent || ctx.withKids;
   $app.innerHTML = `
     <section class="card narrow">
-      <h2>註冊 2／3：填寫資料（${esc(ctx.identity)}）</h2>
+      <h2 id="su2h">註冊 2／${withKids ? 3 : 2}：填寫資料（${esc(ctx.identity)}）</h2>
       <form id="f">
         ${parent ? '' : `<label for="nk">你的姓名（會顯示在管理員名單）</label><input id="nk" name="nickname" type="text" maxlength="30" value="${esc(ctx.nickname || '')}" placeholder="例如：陳小華" required>
           <label>要加入哪個分團擔任服務員</label><div>${secSelectHtml('staffSection', ctx.staffSection)}</div>
@@ -1906,19 +2011,23 @@ function renderSignup2(ctx) {
         <label for="p">密碼（至少 8 個字）</label><input id="p" name="password" type="password" autocomplete="new-password" required>
         <label for="p2">再輸入一次密碼</label><input id="p2" name="password2" type="password" autocomplete="new-password" required>
         <label class="check"><input type="checkbox" name="remember"> 記住我（這台裝置下次不用再登入；公用或別人的手機請不要勾）</label>
-        <button class="btn" type="submit">下一步</button>
+        <p class="muted small" id="su2note" ${withKids ? 'hidden' : ''}>沒有填孩子就不需要看個資說明，按下面的按鈕就直接送出申請。</p>
+        <button class="btn" type="submit" id="su2go">${withKids ? '下一步' : '送出申請'}</button>
         <div class="out"></div>
       </form>
       <button class="linkbtn" id="back">← 上一步</button>
     </section>`;
   const wk = $('#wk');
-  if (wk) wk.onchange = () => { $('#kids').hidden = !wk.checked; };
+  // 服務員沒有填孩子時沒有第 3 步（個資說明是給孩子的資料用的）：標題、按鈕跟著變，不要寫 2／3 卻沒有第 3 步
+  if (wk) wk.onchange = () => { $('#kids').hidden = !wk.checked; $('#su2note').hidden = wk.checked; $('#su2go').textContent = wk.checked ? '下一步' : '送出申請'; $('#su2h').textContent = `註冊 2／${wk.checked ? 3 : 2}：填寫資料（${ctx.identity}）`; };
   wireChildAdd($('#kidBox'), $('#addKid'));
   $('#back').onclick = () => renderSignup1(ctx);
   bindForm($('#f'), async (fd, out) => {
     const kids = (parent || fd.get('withKids')) ? childNamesOf($('#f')) : [];
     if (parent && !kids.length) return msg(out, '請填寫孩子的姓名。');
     if (!parent && fd.get('withKids') && !kids.length) return msg(out, '請填寫孩子的姓名，或取消勾選「我也有孩子在團裡」。');
+    if (kids.length && childSecsOf($('#f')).some((x) => !x)) return msg(out, SEC_PICK_MSG);
+    if (!parent && !fd.get('staffSection')) return msg(out, SEC_PICK_MSG);
     if (fd.get('password') !== fd.get('password2')) return msg(out, '兩次輸入的密碼不一樣。');
     if (!/^[A-Za-z0-9_]{4,20}$/.test(fd.get('username').trim())) return msg(out, '帳號需為 4～20 個英文字母、數字或底線。');
     if (fd.get('password').length < 8) return msg(out, '密碼至少 8 個字。');
@@ -1970,6 +2079,7 @@ function renderSignup3(ctx) {
     <section class="card narrow">
       <h2>註冊 3／3：個資說明</h2>
       <p class="muted">請閱讀以下說明，同意後才會建立帳號並送出申請。</p>
+      ${ctx.identity === '服務員' ? '<div class="msg info small">這份說明是寫給家長的：因為你填了自己孩子的姓名，需要同意孩子資料的使用方式。</div>' : ''}
       <div class="consent">${esc(ctx.consent.content)}</div>
       <form id="f">
         <label class="check"><input type="checkbox" name="agree" required> 我已閱讀並同意上述說明</label>
@@ -2195,6 +2305,7 @@ async function start() {
     if (id && store.get('token')) pendingEvent.set(id);
     else if (id) return renderInfo('events', { only: id });
   }
+  if (h === '#login') { setHash(''); if (!store.get('token')) return renderLogin(); }
   if (h === '#home' || h === '#catalog') return renderHome();
   if (h === '#progress' || h === '#badges') return renderCatalog(h.slice(1), { sec: '小狼' }); // 舊網址與 LINE 選單：小狼
   // 分團網址（附錄第 73 點④）：#scout、#scout/progress、#scout/badges
@@ -2273,7 +2384,7 @@ function prefetchAdmin() {
 
 /** 分團切換（兼任多個分團、admin、總團）：記住選擇、重新取得身分與首頁資料 */
 /** 切換分團後可以留在原地的頁面（每個分團都有、不帶特定對象的清單頁；附錄第 88 點） */
-const SEC_KEEP_PAGES = ['roll', 'calendar', 'periods', 'cubs', 'requests', 'squads', 'attOverview', 'notices', 'events', 'sign', 'reports', 'award', 'overview', 'print'];
+const SEC_KEEP_PAGES = ['roll', 'calendar', 'periods', 'cubs', 'requests', 'squads', 'attOverview', 'notices', 'events', 'sign', 'reports', 'award', 'honor', 'overview', 'print'];
 /** @param keepPage 切過去之後要開的頁面（那個分團有權限才開，否則回首頁） */
 async function switchSection(sec, keepPage) {
   if (!canLeave()) return;
@@ -2300,7 +2411,9 @@ async function logout() {
     await offlineRoll.sync(true);
     if (offlineRoll.queue().length && !confirm('還有離線點名沒有上傳（現在沒有網路）。登出後這些點名會留在這台手機，下次登入有網路時再上傳。確定要登出嗎？')) return;
   }
-  try { await api('logout'); } catch (e) {}
+  // 先在這台裝置登出、馬上換畫面，後端那一趟在背景送（後端慢的時候不用等，也不會讓人以為沒按到；附錄第 102 點）
+  apiRaw('logout').catch(() => {});
+  pageCache.clear();
   offlineRoll.clearCache();
   store.del('token');
   Object.assign(state, { me: null, detail: null, cubId: null, section: null, admin: { tab: 'home', page: null } });
@@ -2324,8 +2437,8 @@ const PARENT_TABS = () => [
   ['mine', '👤', '我的'],
 ].filter(Boolean);
 const PARENT_SEGS = () => [
-  hasTab('member_progress', true) && ['map', '進程'],
-  hasTab('member_progress', true) && hasBadges(state.detail && state.detail.cub && state.detail.cub.section) && ['badges', '章'],
+  hasTab('member_progress', true) && ['map', K('進程', '闖關')],
+  hasTab('member_progress', true) && hasBadges(state.detail && state.detail.cub && state.detail.cub.section) && ['badges', K('章', '徽章')],
   hasTab('member_attendance', true) && ['attendance', '出席'],
 ].filter(Boolean);
 
@@ -2357,7 +2470,7 @@ async function renderParent(keep) {
   scrollTop();
   if (state.view === 'notices') {
     loading();
-    try { const list = noticesFor(await loadNotices(true), mySecs()); $app.innerHTML = noticesHtml(list, 30) || '<section class="card" id="noticeCard"><h2>公佈欄</h2><p class="muted" style="margin:0">目前沒有公告。</p></section>'; }
+    try { const ep = navEpoch; const list = noticesFor(await loadNotices(true), mySecs()); if (ep !== navEpoch || state.view !== 'notices') return; $app.innerHTML = noticesHtml(list, 30) || '<section class="card" id="noticeCard"><h2>公佈欄</h2><p class="muted" style="margin:0">目前沒有公告。</p></section>'; }
     catch (e) { if (e.code !== 'SESSION_EXPIRED') $app.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div></section>`; }
     return;
   }
@@ -2377,6 +2490,7 @@ async function renderParent(keep) {
     }
   }
   setProgSec(state.detail.cub.section || '小狼');
+  document.body.classList.toggle('kid', KID_SECS.includes(state.detail.cub.section || '小狼'));
   if (state.view === 'home') return viewHome(state.detail);
   // 進度：先畫選到的那一種，再把切換列放到最上面；沒有進程的分團（第 1 期：小狼以外）只有出席
   const allSegs = PARENT_SEGS();
@@ -2393,7 +2507,7 @@ function requestsHtml(reqs) {
   if (!reqs || !reqs.length) return '';
   return reqs.map((r) => `<div class="list-row"><span class="grow"><span class="t">${r.type === '服務員' ? '服務員申請' : r.type === '本人' ? '羅浮本人申請' : esc(r.name || '孩子申請')}</span>
     ${r.note ? `<br><span class="s">團長備註：${esc(r.note)}</span>` : ''}</span>
-    <span class="pill ${r.status === '待審核' ? 'st-已完成待頒發' : 'st-未開始'}">${r.status === '待審核' ? '等待團長審核' : '未通過'}</span></div>`).join('');
+    <span class="pill ${r.status === '待審核' ? 'st-已完成待頒發' : 'st-未開始'}">${r.status === '待審核' ? (r.type === '本人' ? '等待群長審核' : '等待團長審核') : '未通過'}</span></div>`).join('');
 }
 function renderNoCub() {
   const reqs = state.me.requests || [];
@@ -2401,16 +2515,18 @@ function renderNoCub() {
   const staff = state.me.staff || [];
   if (staff.length && !state.me.role) {
     $app.innerHTML = `<section class="card welcome"><h2>分團功能準備中</h2>
-      <p>您的身分：${staff.map((x) => `<span class="pill st-進行中">${esc(x.role === '總團' ? '總團' : x.section + '／' + x.role)}${x.title ? '（' + esc(x.title) + '）' : ''}</span>`).join(' ')}</p>
+      <p>您的身分：${staff.map((x) => `<span class="pill st-進行中">${esc(x.role === '總團' ? '總團' : secFull(x.section) + '／' + roleName(x.role, x.section))}${x.title && x.title !== x.role ? '（' + esc(x.title) + '）' : ''}</span>`).join(' ')}</p>
       <p class="muted">您的帳號還沒有可以使用的後台。請聯絡團長或總團確認您的分團身分；現在可以先看上方的「公佈欄」與行事曆。</p></section>`;
     return;
   }
 
   const waiting = reqs.some((r) => r.status === '待審核');
+  // 羅浮本人的帳號：看的是自己的紀錄，由群長審核，不出現「孩子」的說法
+  const selfAcc = reqs.some((r) => r.type === '本人') || !!state.me.consentAudience;
   $app.innerHTML = `
-    <section class="card welcome"><h2>${waiting ? '申請已送出，等待團長審核' : '還沒有綁定孩子'}</h2>
-      <p class="muted">${waiting ? '團長核准後，這裡會顯示孩子的紀錄（服務員核准後會出現「後台」按鈕）。可以稍後再回來看看。' : '到「我的」頁面填寫孩子姓名送出申請，團長核准後即可查看孩子的紀錄。'}</p>
-      ${waiting ? '<button class="btn ghost" id="reload">重新整理</button>' : '<button class="btn alt" id="go">前往新增孩子</button>'}</section>
+    <section class="card welcome"><h2>${waiting ? (selfAcc ? '申請已送出，等待群長審核' : '申請已送出，等待團長審核') : selfAcc ? '申請沒有通過' : '還沒有綁定孩子'}</h2>
+      <p class="muted">${selfAcc ? (waiting ? '群長核准後，這裡會顯示你自己的進程與出席紀錄。可以稍後再回來看看。' : '請聯絡羅浮群的群長確認。') : waiting ? '團長核准後，這裡會顯示孩子的紀錄（服務員核准後會出現「後台」按鈕）。可以稍後再回來看看。' : '到「我的」頁面填寫孩子姓名送出申請，團長核准後即可查看孩子的紀錄。'}</p>
+      ${waiting ? '<button class="btn ghost" id="reload">重新整理</button>' : selfAcc ? '' : '<button class="btn alt" id="go">前往新增孩子</button>'}</section>
     ${reqs.length ? `<section class="card"><h2>我的申請</h2>${requestsHtml(reqs)}</section>` : ''}`;
   const go = $('#go'); if (go) go.onclick = () => { state.view = 'mine'; renderParent(true); };
   const rl = $('#reload'); if (rl) rl.onclick = () => start();
@@ -2500,7 +2616,7 @@ document.addEventListener('click', (ev) => {
 });
 
 function statusLabel(u) {
-  return u.status === '已頒發' ? '已頒發' : u.status === '已完成待頒發' ? '等待頒發' : u.status === '進行中' ? '進行中' : '未開始';
+  return u.status === '已頒發' ? '已頒發' : u.status === '已完成待頒發' ? '等待頒發' : u.status === '進行中' ? K('進行中', '挑戰中') : K('未開始', '待挑戰');
 }
 
 /** 可展開的卡片（首頁用） */
@@ -2516,7 +2632,7 @@ function unitCard(u) {
         ${sub}
         ${u.status === '已完成待頒發' ? `<div class="msg info small">${esc(u.statusText)}</div>` : ''}
         ${u.desc ? `<div class="small" style="margin-top:6px">${esc(u.desc)}</div>` : ''}
-        <div class="more">展開項目 ▾</div>
+        <div class="more">${K('展開項目', '看看有哪些任務')} ▾</div>
       </summary>
       <div class="body">${itemsHtml(u)}</div>
     </details>`;
@@ -2535,10 +2651,11 @@ function viewHomeBasic(d) {
       <div class="bar ${t.ready ? 'full' : ''}"><span style="width:${Math.min(100, Math.round(t.count / t.need * 100))}%"></span></div></section>` : ''}
     ${squadRollCardHtml(d)}
     <section class="card"><div class="row-flex"><span class="grow"><b>下次集會</b><br><span class="s">${nextMeet ? fmtDate(nextMeet.date) + '　' + esc(nextMeet.name) : '行事曆還沒有之後的集會'}</span></span><button class="btn ghost small" id="toAtt" style="margin-top:0">${hasTab('parent_leave', true) ? '請假／出席 ›' : '出席紀錄 ›'}</button></div></section>
-    <section class="card"><p class="muted" style="margin:0">${esc(secFull(sec))}的進程與章準備中，完成後這裡會顯示孩子的進度。</p></section>`;
+    <section class="card"><p class="muted" style="margin:0">${esc(secFull(sec))}的進程與章準備中，完成後這裡會顯示孩子的進度。</p></section>
+    ${honorCardHtml(d)}`;
   mountNotices(3, '.hero', [sec]);
   mountEvents(mySecs(), { after: '.hero' }, false);
-  wireSquadRoll();
+  wireSquadRoll(); wireHonor(d);
   if (hasTab('parent_events', true)) mountPayReminder('.hero');
   $('#toAtt').onclick = () => { state.seg = 'attendance'; state.view = 'progress'; renderParent(true); };
 }
@@ -2579,6 +2696,90 @@ async function renderSquadRoll() {
 const squadRollCardHtml = (d) => (d.canSquadRoll ? `<section class="card"><div class="row-flex"><span class="grow"><b>小隊長工作</b><br><span class="s">幫${esc(d.cub.squad || '小隊')}點今天的名</span></span><button class="btn cta small" id="toSquadRoll" style="margin-top:0">開始點名</button></div></section>` : '');
 const wireSquadRoll = () => { const b = $('#toSquadRoll'); if (b) b.onclick = () => renderSquadRoll(); };
 
+// ───── 榮譽章：紅章、綠章、金章（SPEC 附錄第 101 點） ─────
+const HONOR_GRADE_RULE = { 小狼: '達標標準：1～2 年級單科 90 分以上；3～5 年級單科 85 分以上。' };
+const honorOn = (sec) => ((state.me && state.me.honorSecs) || []).includes(sec || state.section || '小狼');
+const honorBoxes = (t) => `<div class="hgrid"><div class="hbox gold"><span class="hdot"></span><b>${t.hold.gold}</b>金章</div><div class="hbox green"><span class="hdot"></span><b>${t.hold.green}</b>綠章</div><div class="hbox red"><span class="hdot"></span><b>${t.hold.red}</b>紅章</div></div>`;
+const honorRuleText = (r) => `紅章 ${r.redPerGreen} 枚換綠章 1 枚、綠章 ${r.greenPerGold} 枚換金章 1 枚；金章 ${r.goldPerCert} 枚可以申請基金會榮譽狀與獎學金。`;
+const honorRowText = (h) => `${esc(h.type)}${h.type === '榮譽狀' ? '申請' : h.status === '已核發' ? `　${esc(h.kind)}章 ${h.count} 枚` : ''}`;
+function honorCardHtml(d) {
+  const h = d.honor;
+  if (!h) return '';
+  const t = h.totals;
+  return `<section class="card" id="honorCard"><h2>榮譽章</h2>
+    ${honorBoxes(t)}
+    <p class="muted small">累計紅章 ${t.red} 枚${t.certs ? `，已申請榮譽狀 ${t.certs} 張` : ''}。${honorRuleText(h.rate)}${t.canApply ? '<br><b>金章已滿 ' + h.rate.goldPerCert + ' 枚，可以申請榮譽狀，請洽團長。</b>' : ''}</p>
+    ${h.canApply ? '<div class="row-flex"><button class="btn alt small" id="hGrade">申請成績紅章</button><button class="btn alt small" id="hSpecial">申請特殊表現紅章</button></div>' : ''}
+    ${h.pending.map((x) => `<div class="list-row"><span class="grow"><span class="t">${esc(x.type)}紅章</span>　${x.type === '成績' ? `達標 ${x.asked} 科${x.note ? '・' + esc(x.note) : ''}` : esc(x.note)}${x.hasPhoto ? '（附照片）' : ''}<br><span class="s">${fmtDate(x.date)}</span></span>
+      <span class="pill st-已完成待頒發">等待審核</span>${x.mine && h.canApply ? ` <button class="btn ghost small" data-hcancel="${esc(x.id)}" style="margin-top:0">取消</button>` : ''}</div>`).join('')}
+    ${h.recent.length ? `<details><summary class="fold">最近的紀錄（${h.recent.length} 筆）▾</summary>
+      ${h.recent.map((x) => `<div class="list-row"><span class="grow"><span class="t">${honorRowText(x)}</span>${x.note ? '　' + esc(x.note) : ''}${x.reply ? `<br><span class="s">${esc(x.reply)}</span>` : ''}</span><span class="s">${x.status === '不核發' ? '這次沒有核發・' : ''}${fmtDate(x.date)}</span></div>`).join('')}</details>` : ''}
+  </section>`;
+}
+/** 把獎狀照片縮到 1280px 以內的 JPEG（約 450KB 以內）再上傳 */
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('這個檔案不是圖片，或瀏覽器打不開。')); i.src = url; });
+    for (const [size, q] of [[1280, 0.75], [1024, 0.7], [800, 0.65], [640, 0.6]]) {
+      const k = Math.min(1, size / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const out = c.toDataURL('image/jpeg', q);
+      if (out.startsWith('data:image/jpeg') && out.length <= 600000) return out;
+    }
+    throw new Error('這張照片縮小後還是太大，請換一張。');
+  } finally { URL.revokeObjectURL(url); }
+}
+function wireHonor(d) {
+  const h = d.honor;
+  if (!h || !$('#honorCard')) return;
+  const cubId = d.cub.cubId, sec = d.cub.section || '小狼';
+  const done = (msg) => { toast(msg); state.detail = null; renderParent(); };
+  $$('[data-hcancel]').forEach((b) => { b.onclick = () => { if (confirm('取消這筆申請？')) act(b, async () => { await api('honorCancel', { cubId, id: b.dataset.hcancel }); done('已取消'); }); }; });
+  const g = $('#hGrade');
+  if (g) g.onclick = () => openSheet(`<h2>申請成績紅章</h2>
+    <p class="muted small">只要填「達標的科數」，不用填分數；成績單請在團集會時給服務員看。${esc(HONOR_GRADE_RULE[sec] || '達標標準依團部公告。')}每一期的成績紅章不會超過那一期的出席次數（大活動不算）。</p>
+    <label>期別<select id="hgP">${h.periods.map((p) => `<option value="${esc(p.key)}">${esc(p.label)}（出席 ${p.attended} 次、已發 ${p.issued} 枚）</option>`).join('')}</select></label>
+    <label>達標科數<input type="number" id="hgN" min="1" max="30" inputmode="numeric"></label>
+    <label>說明（選填）<input type="text" id="hgNote" maxlength="60" placeholder="例如：下學期期末"></label>
+    <button class="btn cta" id="hgOk">送出申請</button>`, (sh, close) => {
+    $('#hgOk', sh).onclick = (e) => act(e.currentTarget, async () => {
+      const n = Number($('#hgN', sh).value);
+      if (!(n >= 1 && n <= 30)) throw new Error('請填寫達標科數（1～30）。');
+      await api('honorApply', { cubId, type: '成績', period: $('#hgP', sh).value, count: n, note: $('#hgNote', sh).value.trim() });
+      close(); done('已送出，等團部審核');
+    });
+  });
+  const sp = $('#hSpecial');
+  if (sp) sp.onclick = () => openSheet(`<h2>申請特殊表現紅章</h2>
+    <p class="muted small">校內外比賽名次、獎狀或值得表揚的事蹟。團部審核後決定枚數。</p>
+    <label>比賽名稱、名次或事蹟<input type="text" id="hsT" maxlength="80" placeholder="例如：校內作文比賽第二名"></label>
+    <label>日期<input type="date" id="hsD" value="${todayStr()}" max="${todayStr()}"></label>
+    <label>獎狀照片（選填，一張）<input type="file" id="hsF" accept="image/*"></label>
+    <div id="hsPrev" class="muted small"></div>
+    <label class="check" id="hsOkRow" hidden><input type="checkbox" id="hsOk"><span>我同意上傳這張照片給團部審核。照片只有審核的團長與服務員看得到，審核後會自動刪除。請只拍獎狀，不要拍到孩子的臉或其他人的資料。</span></label>
+    <button class="btn cta" id="hsGo">送出申請</button>`, (sh, close) => {
+    let photo = '';
+    $('#hsF', sh).onchange = async () => {
+      const f = $('#hsF', sh).files[0], prev = $('#hsPrev', sh);
+      photo = ''; $('#hsOkRow', sh).hidden = true; prev.textContent = '';
+      if (!f) return;
+      prev.textContent = '處理中…';
+      try { photo = await shrinkPhoto(f); prev.innerHTML = '<img class="hphoto" alt="照片預覽">'; prev.querySelector('img').src = photo; $('#hsOkRow', sh).hidden = false; }
+      catch (e) { prev.textContent = e.message; }
+    };
+    $('#hsGo', sh).onclick = (e) => act(e.currentTarget, async () => {
+      const title = $('#hsT', sh).value.trim();
+      if (!title) throw new Error('請填寫比賽名稱、名次或事蹟。');
+      if (photo && !$('#hsOk', sh).checked) throw new Error('請先勾選同意上傳照片。');
+      await api('honorApply', { cubId, type: '特殊表現', title, date: $('#hsD', sh).value, photo, photoOk: !!photo });
+      close(); done('已送出，等團部審核');
+    });
+  });
+}
+
 function viewHome(d) {
   if (d.hasProgress === false) return viewHomeBasic(d);
   const c = d.cub, n = d.nextChallenge;
@@ -2593,9 +2794,9 @@ function viewHome(d) {
   if (n.type === 'allDone') next = `<div class="banner"><p class="congrats">${esc(n.message)}</p></div>`;
   else if (n.type === 'pending') next = `<div class="banner"><p class="congrats">${esc(n.message)}</p></div>`;
   else next = `${n.message ? `<div class="banner"><p class="congrats">${esc(n.message)}</p></div>` : ''}
-    <p class="muted">${n.level ? lvIcon(n.level) : ''} ${esc(lvName(n.level))}尚未完成的項目：</p>
+    <p class="muted">${n.level ? lvIcon(n.level) : ''} ${esc(lvName(n.level))}${K('尚未完成的項目：', '的下一關任務：')}</p>
     ${n.items.map((i, k) => `<div class="mission"><span class="no">${k + 1}</span><span class="txt">${esc(i.text)}</span></div>`).join('')}
-    <button class="btn ghost small" id="toMap" data-lv="${esc(n.level)}">看${esc(lvName(n.level))}全部項目 →</button>`;
+    <button class="btn ghost small" id="toMap" data-lv="${esc(n.level)}">看${esc(lvName(n.level))}${K('全部項目', '全部任務')} →</button>`;
   if (d.trial) {
     // 體驗者：只有一個條件——參加滿 N 次一般團集會（SPEC 附錄第 40 點）
     const t = d.trial;
@@ -2620,21 +2821,22 @@ function viewHome(d) {
           <div class="sub">在團時間 ${esc(c.tenure)}${c.role ? '・' + esc(c.role) : ''}</div>
           ${(c.squadStaff || []).length ? `<div class="sub">小隊輔：${esc(c.squadStaff.join('、'))}</div>` : ''}
           <span class="levelchip">${c.currentLevel ? '目前級別：' + esc(lvName(c.currentLevel)) : '新入團：先進行' + esc(lvName(lvs()[0]))}</span></div></div>
-      <div class="stats3"><div><b>${nowLv ? nowLv.done + '／' + nowLv.total : stars}</b>${nowLv ? esc(lvName(nowLv.unit)) + '進度' : '已完成項目'}</div>${hasBadges() ? `<div><b>${got.filter((u) => u.category === '技能章').length}</b>${esc(BL())}</div>` : ''}<div><b>${d.attendance.rate ? esc(d.attendance.rate.text) : d.attendance.counts.attended + ' 次'}</b>${d.attendance.rate ? '出席率' : '出席'}</div></div>
+      <div class="stats3"><div><b>${nowLv ? nowLv.done + '／' + nowLv.total : stars}</b>${nowLv ? esc(lvName(nowLv.unit)) + '進度' : K('已完成項目', '收集的星星')}</div>${hasBadges() ? `<div><b>${got.filter((u) => u.category === '技能章').length}</b>${esc(BL())}</div>` : ''}<div><b>${d.attendance.rate ? esc(d.attendance.rate.text) : d.attendance.counts.attended + ' 次'}</b>${d.attendance.rate ? '出席率' : '出席'}</div></div>
     </section>
-    <section class="card"><h2>待完成項目</h2>${next}</section>
+    <section class="card"><h2>${K('待完成項目', '下一步挑戰')}</h2>${next}</section>
     ${squadRollCardHtml(d)}
     <section class="card"><div class="row-flex"><span class="grow"><b>下次集會</b><br><span class="s">${nextMeet ? fmtDate(nextMeet.date) + '　' + esc(nextMeet.name) : '行事曆還沒有之後的集會'}</span></span><button class="btn ghost small" id="toAtt" style="margin-top:0">${hasTab('parent_leave', true) ? '請假／出席 ›' : '出席紀錄 ›'}</button></div></section>
-    <section class="card"><h2>進行中</h2>
+    <section class="card"><h2>${K('進行中', '正在挑戰的')}</h2>
       ${challenging.length ? challenging.map(unitCard).join('') : '<p class="muted">目前沒有進行中的級別。</p>'}</section>
-    <section class="card"><h2>已取得</h2>
-      ${got.length ? got.map(unitCard).join('') : '<p class="muted">尚無紀錄。</p>'}</section>
+    <section class="card"><h2>${K('已取得', '已經拿到的')}</h2>
+      ${got.length ? got.map(unitCard).join('') : `<p class="muted">${K('尚無紀錄。', '還沒有拿到章，一起加油。')}</p>`}</section>
+    ${honorCardHtml(d)}
     ${historyHtml(d.history)}
     ${notStarted.length ? `<section class="card"><details><summary class="fold">還沒開始的${esc(BL())}（${notStarted.length} 個）▾</summary>
       ${notStarted.map(unitCard).join('')}</details></section>` : ''}`;
   mountNotices(3, '.hero', [c.section || '小狼']);
   mountEvents(mySecs(), { after: '.hero' }, false);
-  wireSquadRoll();
+  wireSquadRoll(); wireHonor(d);
   if (hasTab('parent_events', true)) mountPayReminder('.hero');
   const tm = $('#toMap');
   if (tm) tm.onclick = () => { state.mapSel = tm.dataset.lv; state.seg = 'map'; state.view = 'progress'; renderParent(true); };
@@ -2651,9 +2853,9 @@ function viewMap(d) {
   const cls = (u) => (u.status === '已頒發' ? 'done' : u.status === '已完成待頒發' ? 'pending' : u.status === '進行中' ? 'active' : 'locked');
   const sel = units.find((u) => u.unit === state.mapSel);
   $app.innerHTML = `
-    <section class="card"><h2>進程進度</h2>
+    <section class="card"><h2>${K('進程進度', '闖關地圖')}</h2>
       ${d.trial ? '<div class="msg info small">目前是體驗者：入團後才開始計算進程。可以先查看各級的項目。</div>' : ''}
-      <p class="muted small">這裡顯示目前這一級和下一級，點一級查看項目。</p>
+      <p class="muted small">${K('這裡顯示目前這一級和下一級，點一級查看項目。', '這裡是目前這一關和下一關，點一個關卡看看要完成哪些任務。')}</p>
       <div class="map">${units.map((u) => {
         const pct = u.total ? Math.round((u.done / u.total) * 100) : 0;
         return `<div class="stage ${cls(u)} ${u.unit === state.mapSel ? 'sel' : ''}" data-unit="${esc(u.unit)}" role="button" tabindex="0">
@@ -2661,9 +2863,9 @@ function viewMap(d) {
           <div><div class="lv">${esc(lvName(u.unit))}</div><div class="st">${statusLabel(u)}</div>
             <div class="cnt">${u.status === '已頒發' ? (u.awardDate ? fmtDate(u.awardDate) + ' 頒發' : '已晉級，視為通過') : u.done + '／' + u.total}</div></div></div>`;
       }).join('')}</div>
-      <div class="finish">最後一級：${esc(lvName(lvs()[lvs().length - 1]))}</div>
+      <div class="finish">${K('最後一級：', '終點：')}${esc(lvName(lvs()[lvs().length - 1]))}</div>
     </section>
-    ${sel ? `<section class="card" id="lvPanel"><h2>${lvIcon(sel.unit)} ${esc(lvName(sel.unit))}項目 <span class="pill st-${esc(sel.status)}">${statusLabel(sel)}</span></h2>
+    ${sel ? `<section class="card" id="lvPanel"><h2>${lvIcon(sel.unit)} ${esc(lvName(sel.unit))}${K('項目', '任務')} <span class="pill st-${esc(sel.status)}">${statusLabel(sel)}</span></h2>
       ${sel.status === '已完成待頒發' ? `<div class="msg info">${esc(sel.statusText)}</div>` : ''}
       ${sel.status === '已頒發' ? `<div class="msg ok">${sel.awardDate ? fmtDate(sel.awardDate) + ' 頒發' + (sel.awardOccasion ? '・' + esc(sel.awardOccasion) : '') : '已經晉級到更高的級別，視為通過'}</div>` : ''}
       ${sel.rule ? `<p class="small"><b>晉級條件：</b>${esc(sel.rule)}</p>` : ''}
@@ -2671,7 +2873,7 @@ function viewMap(d) {
       ${sel.badgeRequired ? `<p class="small">晉級要拿到 ${sel.badgeRequired} 個${esc(BL() || '章')}：目前 ${sel.badgeHave} 個</p>` : ''}
       <div class="bar ${sel.done === sel.total ? 'full' : ''}"><span style="width:${sel.total ? Math.round(sel.done / sel.total * 100) : 0}%"></span></div>
       ${itemsHtml(sel)}
-      ${sel.status === '進行中' ? '<div class="tip">完成後，請在團集會時由團長或服務員簽核。</div>' : ''}
+      ${sel.status === '進行中' ? `<div class="tip">${K('完成後，請在團集會時由團長或服務員簽核。', '完成任務後，記得在團集會時請團長或服務員幫你簽核，星星就會亮起來。')}</div>` : ''}
       <button class="btn ghost" id="printBtn">列印這一級的簽核單</button></section>` : ''}`;
   $$('.stage').forEach((s) => { s.onclick = () => { state.mapSel = s.dataset.unit; viewMap(d); const p = $('#lvPanel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
   const pb = $('#printBtn');
@@ -2691,10 +2893,10 @@ function viewBadges(d) {
       <div class="nm">${esc(u.unit)}</div><div class="pc">${u.status === '已頒發' ? '已取得' : u.status === '已完成待頒發' ? '等待頒發' : u.done + '／' + u.total}</div></button>`;
   };
   $app.innerHTML = `
-    <section class="card center"><h2 style="justify-content:center">章的取得紀錄</h2>
+    <section class="card center"><h2 style="justify-content:center">${K('章的取得紀錄', '我的徽章收藏冊')}</h2>
       <div style="font-size:30px;font-weight:900;color:var(--blue-dark)">${got} <span class="muted">／ ${total}</span></div>
       <div class="bar ${got === total && total ? 'full' : ''}"><span style="width:${total ? Math.round(got / total * 100) : 0}%"></span></div>
-      <p class="muted small">點一個章查看合格標準。</p></section>
+      <p class="muted small">${K('點一個章查看合格標準。', '點徽章看看怎麼拿到它。')}</p></section>
     ${groups.concat(other.length ? ['其他'] : []).map((g) => {
       const list = g === '其他' ? other : badges.filter((u) => u.group === g);
       return `<section class="card"><h2>${esc(g)} <span class="s">已取得 ${list.filter((u) => u.status === '已頒發').length}／${list.length} 個</span></h2>
@@ -2719,7 +2921,7 @@ function viewStamps(d) {
   const a = d.attendance, r = a.rate;
   const pct = r && r.rate != null ? Math.round(r.rate * 100) : 0;
   $app.innerHTML = `
-    <section class="card center"><h2 style="justify-content:center">出席紀錄</h2>
+    <section class="card center"><h2 style="justify-content:center">${K('出席紀錄', '出席集點卡')}</h2>
       ${r ? `<div class="ring" style="--p:${pct}"><div class="in"><div><b>${esc(r.text)}</b><div class="small muted">${esc(r.period)}<br>出席率</div></div></div></div>
         <div class="counts"><span>出席 ${r.attended}</span>${a.counts.late ? `<span>其中遲到 ${a.counts.late}</span>` : ''}<span>請假 ${r.leave}</span>${r.extra ? `<span>額外出席 ${r.extra}</span>` : ''}<span>本年度 ${r.total} 次</span></div>
         <p class="muted small">出席率 =（出席 ＋ 額外出席）÷ 本年度總次數，請假不算出席。</p>`
@@ -2749,6 +2951,8 @@ async function renderMine() {
   // 進程／章的查詢按鈕跟著自己的分團走；沒有章的分團（羅浮）不顯示章的查詢（附錄第 88 點）
   const mineSecs = me.cubs.length ? [...new Set(me.cubs.map((c) => c.section || '小狼'))] : [me.section || '小狼'];
   const mineBadgeSec = mineSecs.find((x) => hasBadges(x)) || '';
+  // 本人帳號（未成年本人、羅浮本人）：只看自己的紀錄，後端也不讓它再綁別人，所以不出現「新增孩子」（附錄第 102 點）
+  const selfOnly = !!me.isScoutSelf || !!me.consentAudience || me.cubs.some((c) => c.relation === '本人') || (me.requests || []).some((r) => r.type === '本人' && r.status === '待審核');
   let consent = null, own = null;
   try {
     consent = own = await api('consentText', { audience: me.consentAudience || '' });
@@ -2791,7 +2995,8 @@ async function renderMine() {
   blockIncompleteConsent(consent, $('#fr')); // 新增孩子要同意個資說明；範本還沒填完就先不能送（附錄第 96 點）
       })()}
       ${me.isScoutSelf ? '' : requestsHtml(me.requests)}
-      ${me.isScoutSelf ? '<div style="display:none">' : ''}<details style="margin-top:12px" ${me.cubs.length ? '' : 'open'}><summary class="fold">＋ 新增孩子（送出申請，由團長審核）</summary>
+      ${selfOnly && !me.isScoutSelf ? '<p class="muted small">這是羅浮童軍本人的帳號，只看自己的紀錄，不能再加其他人。</p>' : ''}
+      ${selfOnly ? '<div style="display:none">' : ''}<details style="margin-top:12px" ${me.cubs.length ? '' : 'open'}><summary class="fold">＋ 新增孩子（送出申請，由團長審核）</summary>
         <form id="fr">
           <div id="kidBox2">${childInputsHtml([])}</div>
           <button type="button" class="btn ghost small" id="addKid2">＋ 再加一位孩子</button>
@@ -2804,11 +3009,11 @@ async function renderMine() {
           <label>孩子的姓名</label><input name="childName" type="text" autocomplete="off">
           ${consent ? `<label class="check"><input type="checkbox" name="agree"> 我已閱讀並同意${own !== consent ? '家長版的' : '下方的'}個資說明（第 ${esc(consent.version)} 版）</label>${own !== consent ? `<details><summary class="fold">看家長版個資說明</summary><div class="consent">${esc(consent.content)}</div></details>` : ''}` : ''}
           <button class="btn" type="submit">新增綁定</button><div class="out"></div>
-        </form></details>${me.isScoutSelf ? '</div>' : ''}
+        </form></details>${selfOnly ? '</div>' : ''}
     </section>
     ${me.isScoutSelf ? '' : `<section class="card" id="plineCard"><h2>連結 LINE</h2>
       ${me.parentLine === 'admin' ? '<p style="margin:0">你已經用管理員身分連結 LINE。在 22 團官方帳號傳「進度」「集會」「活動」「請假」，也查得到自己的孩子。</p>'
-      : `<p>${me.parentLine ? '已連結。' : ''}連結後，在 22 團 LINE 官方帳號傳「<b>進度</b>」「<b>集會</b>」「<b>活動</b>」「<b>請假</b>」，就能直接查孩子的資料、幫孩子請假，不用每次登入網站。</p>
+      : `<p>${me.parentLine ? '已連結。' : ''}連結後，在 22 團 LINE 官方帳號傳「<b>進度</b>」「<b>集會</b>」「<b>活動</b>」「<b>請假</b>」，就能直接${selfOnly ? '查自己的資料、請假' : '查孩子的資料、幫孩子請假'}，不用每次登入網站。</p>
         <p class="muted small">官方帳號不會主動傳訊息給你；登入網站還是用帳號密碼。</p>
         <div class="row-flex"><button class="btn alt small" id="plineGo" style="margin-top:0">${me.parentLine ? '重新連結' : '取得配對碼'}</button>${me.parentLine ? '<button class="btn danger small" id="plineUn" style="margin-top:0">解除連結</button>' : ''}</div>
         <div id="plineOut"></div>`}</section>`}
@@ -2832,7 +3037,7 @@ async function renderMine() {
     $('#plineCopy').onclick = () => copyText(r.code);
     $('#plineDone').onclick = (e2) => act(e2.currentTarget, async () => { await again(); toast(state.me.parentLine ? '已連結 LINE ' : '還沒收到，請確認數字有傳到官方帳號'); });
   });
-  if ($('#plineUn')) $('#plineUn').onclick = (ev) => { if (confirm('解除後就不能在 LINE 查孩子的資料和請假了，確定嗎？')) act(ev.currentTarget, async () => { await api('parentLineUnlink'); toast('已解除連結'); await again(); }); };
+  if ($('#plineUn')) $('#plineUn').onclick = (ev) => { if (confirm('解除後就不能在 LINE 查資料和請假了，確定嗎？')) act(ev.currentTarget, async () => { await api('parentLineUnlink'); toast('已解除連結'); await again(); }); };
   $('#lo').onclick = logout;
   $('#toProgress').onclick = () => renderCatalog('progress', mineBadgeSec || mineSecs[0] ? { sec: mineBadgeSec || mineSecs[0] } : undefined);
   if ($('#toBadges')) $('#toBadges').onclick = () => renderCatalog('badges', { sec: mineBadgeSec });
@@ -2859,6 +3064,7 @@ async function renderMine() {
   bindForm($('#fr'), async (fd, out) => {
     const kids = childNamesOf($('#fr'));
     if (!kids.length) return msg(out, '請填寫孩子的姓名。');
+    if (childSecsOf($('#fr')).some((x) => !x)) return msg(out, SEC_PICK_MSG);
     if (consent && !fd.get('agree')) return msg(out, '請先勾選同意個資說明。');
     await api('requestChildren', { childNames: kids, childSections: childSecsOf($('#fr')), consentVersion: consent ? consent.version : undefined });
     state.me = await api('me');
@@ -2890,12 +3096,14 @@ async function renderMine() {
 // ═════════════ 公開頁面：首頁、進程查詢、技能章查詢（不用登入，不含任何孩子的資料） ═════════════
 
 let catalogData = null;
+/** 這台裝置有沒有登入（公開頁面可能還沒向後端讀登入資料，所以也看登入憑證） */
+const signedIn = () => !!state.me || !!store.get('token');
 const PUBLIC_TABS = () => [
   ['home', '🏠', '首頁'],
   hasTab('pub_notices', true) && ['notices', '📣', '公佈欄'],
   hasTab('pub_progress', true) && ['progress', '🗺️', '進程查詢'],
   hasTab('pub_badges', true) && ['badges', '🎖️', '章查詢'],
-  ['login', '🔑', state.me ? '我的頁面' : '登入'],
+  ['login', '🔑', signedIn() ? '我的頁面' : '登入'],
 ].filter(Boolean);
 const PUBLIC_HASH = { home: '#home', progress: '#progress', badges: '#badges' };
 /** 公開頁面目前看的分團（進程、章查詢用；網址 #cub/progress）。沒指定時用上次看的，再沒有就是小狼 */
@@ -2911,7 +3119,7 @@ function setHash(h) {
 }
 
 function onPublicTab(v) {
-  if (v === 'login') { setHash(''); return state.me ? route() : renderLogin(); }
+  if (v === 'login') { setHash(''); return state.me ? route() : store.get('token') ? start() : renderLogin(); }
   if (v === 'home') return renderHome();
   if (v === 'notices') return renderInfo('notices');
   return renderCatalog(v, { sec: curPubSec() });
@@ -3011,7 +3219,7 @@ function renderHome() {
     ${state.me && !isTopAdmin() ? `<div class="msg info" style="margin:0 0 10px">分團內容隔離中：目前僅顯示你所屬分團（${myAllowedSecs().map(secFull).join('、')}）與全團開放內容。</div>` : ''}
     <div class="quick" id="secCards" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${myAllowedSecs().map((x) => `<button data-sec="${esc(x)}">${secMark(x, 'ic')}${esc(secFull(x))}<br><span class="s">${esc(SEC_INFO[x].ages)}</span></button>`).join('')}</div>
     <div class="quick" style="grid-template-columns:repeat(2,1fr)">
-      <button class="pri" data-go="login"><span class="ic">🔑</span>${state.me ? '回到我的頁面' : '登入／註冊'}</button>
+      <button class="pri" data-go="login"><span class="ic">🔑</span>${signedIn() ? '回到我的頁面' : '登入／註冊'}</button>
       <button data-info="notices"><span class="ic">📣</span>公佈欄</button>
     </div>
     <div class="chips" id="homeLinks">${[['calendar', 'pub_calendar'], ['events', ''], ['about', 'pub_about']].filter(([, tid]) => !tid || hasTab(tid, true)).map(([k]) => `<button class="chip" data-info="${k}">${INFO_PAGES[k]}</button>`).join('')}</div>
@@ -3049,7 +3257,7 @@ function renderSectionPage(sec) {
   setHeader(''); setHash('#' + SEC_INFO[sec].slug);
   setTabs(PUBLIC_TABS(), 'home', onPublicTab);
   scrollTop();
-  const login = `<button class="pri" data-go="login"><span class="ic">🔑</span>${state.me ? '回到我的頁面' : '登入／註冊'}</button>`;
+  const login = `<button class="pri" data-go="login"><span class="ic">🔑</span>${signedIn() ? '回到我的頁面' : '登入／註冊'}</button>`;
   const back = '<button class="back" id="toPortal">← 22 團首頁</button>';
   if (sec === '小狼') {
     $app.innerHTML = back + homeIntroHtml(login, true);
@@ -3239,7 +3447,9 @@ function printSheets(unit, sheets, rule) {
     </div>`).join('');
   // printing 樣式只在列印時生效，螢幕上看不到，不需要事後移除
   document.body.classList.add('printing');
-  window.print();
+  toast(`已準備 ${sheets.length} 張簽核單，正在開啟列印視窗`);
+  // 稍等一下再開列印視窗：按鈕先恢復、提示先出現（有些瀏覽器的列印視窗會讓畫面停住）
+  setTimeout(() => { try { window.print(); } catch (e) { alert('這個瀏覽器不能直接列印，請用瀏覽器選單的「列印」。'); } }, 60);
 }
 
 // ═════════════ 後台 ═════════════
@@ -3271,7 +3481,7 @@ async function openPlanSheet(m, onSaved) {
 
 const PAGE_GROUPS = [
   [['roll', '點名'], ['calendar', '行事曆'], ['periods', '年度出席']],
-  [['sign', '簽核'], ['reports', '家長回報'], ['award', '頒章'], ['overview', '進程總覽'], ['print', '列印']],
+  [['sign', '簽核'], ['reports', '家長回報'], ['award', '頒章'], ['honor', '榮譽章'], ['overview', '進程總覽'], ['print', '列印']],
   [['cubs', '團員名單'], ['requests', '帳號申請'], ['squads', '小隊'], ['attOverview', '出席總覽'], ['renew', '續團確認']],
   [['notices', '公佈欄'], ['events', '活動報名']],
   [['admins', '分團管理員'], ['accounts', '所有帳號'], ['staff', '分團身分'], ['perms', '權限設定']],
@@ -3290,6 +3500,7 @@ function pageOk(k) {
     case 'calendar':
     case 'periods': return hasTab('tab_calendar', L);
     case 'sign': case 'reports': return P && hasTab('tab_signoff', true);
+    case 'honor': return honorOn() && hasTab('tab_signoff', true);
     case 'award': return P && hasTab('tab_award', L);
     case 'overview': return P && hasTab('tab_home', true);
     case 'print': return P && hasTab('tab_print', true);
@@ -3476,6 +3687,35 @@ function wireBack(target) { $$('[data-back]').forEach((b) => { b.onclick = () =>
 function squadChips(squads, cur) { return `<div class="chips" id="squads">${['全團'].concat(squads).map((s) => `<button class="chip ${s === cur ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`; }
 function onSquad(cb) { $$('#squads .chip').forEach((b) => { b.onclick = () => { $$('#squads .chip').forEach((x) => x.classList.toggle('on', x === b)); cb(b.dataset.s); }; }); }
 
+/** 後台：一位團員的榮譽章紀錄（撤銷、登記榮譽狀只有團長） */
+async function openHonorCub(cubId, canRevoke, onChanged) {
+  const d = await api('honorCub', { cubId });
+  openSheet(`<h2>${esc(d.cub.name)}的榮譽章</h2>${honorBoxes(d.totals)}
+    <p class="muted small">累計紅章 ${d.totals.red} 枚${d.totals.certs ? `，已申請榮譽狀 ${d.totals.certs} 張` : ''}。</p>
+    ${canRevoke && d.totals.canApply ? '<button class="btn alt small" id="hcCert">登記已申請榮譽狀（用掉 3 枚金章）</button>' : ''}
+    ${d.rows.map((x) => `<div class="list-row"><span class="grow"><span class="t">${honorRowText(x)}</span>${x.note ? '　' + esc(x.note) : ''}<br><span class="s">${fmtDate(x.date)}${x.by ? '・' + esc(x.by) : ''}${x.reply ? '・' + esc(x.reply) : ''}</span></span>
+      ${x.status === '已核發' ? (canRevoke ? `<button class="btn ghost small" data-hrev="${esc(x.id)}" style="margin-top:0">撤銷</button>` : '') : `<span class="pill st-未開始">${esc(x.status)}</span>`}</div>`).join('') || '<p class="muted">還沒有紀錄。</p>'}`, (sh, close) => {
+    $$('[data-hrev]', sh).forEach((b) => { b.onclick = () => { if (confirm('撤銷這筆紀錄？（紀錄會留著，只是不再計入）')) act(b, async () => { await api('honorRevoke', { id: b.dataset.hrev }); close(); toast('已撤銷'); onChanged(); }); }; });
+    const c = $('#hcCert', sh);
+    if (c) c.onclick = () => { if (confirm('登記這位團員已申請榮譽狀？會用掉 3 枚金章。')) act(c, async () => { await api('honorCert', { cubId }); close(); toast('已登記'); onChanged(); }); };
+  });
+}
+/** 點名頁下方：出席紅章（準時出席的人才列；遲到、請假不發） */
+async function mountHonorRoll(mid) {
+  const box = $('#honorRoll');
+  if (!box || !honorOn()) return;
+  let d;
+  try { d = await api('honorAttendGet', { meetingId: mid }); } catch (e) { return; }
+  if (!$('#honorRoll') || !d.enabled) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<h2>出席紅章</h2>
+    <p class="muted small">準時、服裝儀容通過、全程參與，三項都做到發 1 枚。下面列出準時出席的人（遲到、請假不發）；有人服裝沒通過或中途離開就取消打勾，再按儲存。${d.saved ? '' : '<br><b>這一場還沒發。</b>'}</p>
+    ${d.cubs.length ? d.cubs.map((c) => `<label class="check"><input type="checkbox" data-ha="${esc(c.cubId)}" ${c.has || !d.saved ? 'checked' : ''}><span><b>${esc(c.name)}</b> <span class="s">${esc(c.squad || '')}</span></span></label>`).join('')
+      + '<button class="btn green" id="haSave">儲存出席紅章</button>' : '<p class="muted">還沒有準時出席的人。先儲存點名，這裡就會列出來。</p>'}`;
+  const b = $('#haSave');
+  if (b) b.onclick = () => act(b, async () => { const r = await api('honorAttendSave', { meetingId: mid, cubIds: $$('[data-ha]').filter((x) => x.checked).map((x) => x.dataset.ha) }); toast(`出席紅章：這一場共 ${r.total} 位`); mountHonorRoll(mid); });
+}
+
 const ADMIN_PAGES = {
   // ───── 首頁 ─────
   async home() {
@@ -3492,6 +3732,7 @@ const ADMIN_PAGES = {
     if (al.pendingRequests) alerts.push(['red', '', `有 ${al.pendingRequests} 筆註冊申請等待審核`]);
     if (al.payReports) alerts.push(['yellow', '', `有 ${al.payReports} 筆「家長說已繳費」等你對帳（公告與活動 → 活動報名）`]);
     if (al.pendingReports) alerts.push(['yellow', '', `有 ${al.pendingReports} 筆家長回報等你確認（進程 → 家長回報）`]);
+    if (al.honorPending && pageOk('honor')) alerts.push(['yellow', '', `有 ${al.honorPending} 筆紅章申請等團部審核（進程 → 榮譽章）`]);
     if ((al.placeholders || []).length) alerts.push(['red', '', `${al.placeholders.join('、')}還有「【請填寫】」的範本文字，開放家長註冊前請到「團務設定 → 系統與網站」改成實際內容`]);
     if (al.permission && !al.permission.ok) alerts.push(['red', '', '試算表權限過寬：' + al.permission.issues.join('；')]);
     if (al.itemErrors.length) alerts.push(['red', '', `項目總表有 ${al.itemErrors.length} 列格式錯誤（第 ${al.itemErrors.map((e) => e.row).join('、')} 列），這些列暫時不會被使用。`]);
@@ -3703,7 +3944,7 @@ const ADMIN_PAGES = {
       <label>連到哪一場集會（選填）</label><select class="full" name="meetingId"><option value="">不連結</option>${d.meetings.map((m) => `<option value="${esc(m.meetingId)}" ${n && n.meetingId === m.meetingId ? 'selected' : ''}>${fmtDate(m.date)}　${esc(m.name)}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" name="pinned" ${n && n.pinned ? 'checked' : ''}> 置頂</label>${targetSel(n && n.target, d.canManageAll)}`;
     $app.innerHTML = `${backBtn()}<section class="card"><h2>發布公告</h2>
-      <div class="msg warn small">公告不用登入就看得到：全團公告出現在網站首頁，分團公告出現在該分團的頁面與家長首頁。請不要寫孩子的姓名或其他個人資料。</div>
+      <div class="msg warn small">公告不用登入就看得到：全團公告出現在網站首頁，分團公告出現在該分團的頁面、公佈欄與家長首頁（不會出現在網站首頁）。請不要寫孩子的姓名或其他個人資料。<br>公告不能刪除，只能「下架」：下架後網站上看不到，但還留在下面的清單裡，可以再「重新上架」。</div>
       <form id="fn">${form(null)}<button class="btn cta" type="submit">發布</button><div class="out"></div></form></section>
       <section class="card"><h2>全部公告（${d.notices.length}）</h2>${d.notices.map((n) => `<div class="list-row" style="${n.visible ? '' : 'opacity:.55'}"><span class="grow"><span class="t">${n.pinned ? '<span class="pill st-未開始">置頂</span> ' : ''}${esc(n.title)}</span> ${targetPill(n.target)}${n.visible ? '' : ' <span class="pill st-未開始">已下架</span>'}<br><span class="s">${fmtDate(n.date)}・${esc(n.poster)}${n.meeting ? '・' + fmtDate(n.meeting.date) : ''}</span></span>
         ${n.canEdit === false ? '<span class="s">由管理員／總團管理</span>' : `<button class="btn ghost small" data-ned="${esc(n.id)}">修改</button><button class="btn ${n.visible ? 'danger' : 'ghost'} small" data-nvis="${esc(n.id)}">${n.visible ? '下架' : '重新上架'}</button>`}</div>`).join('') || '<p class="muted">還沒有公告。</p>'}</section>`;
@@ -3742,7 +3983,7 @@ const ADMIN_PAGES = {
         <section class="card"><h2>報名名單與繳費</h2>
           <p class="muted small">收到錢就勾「已繳」，再按下方「儲存」。金額可以逐筆改。這裡只是記帳，不會收款。</p>
           ${d.regs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>姓名</th><th>繳費回報</th><th>身分別</th>${ev.questions.map((q) => `<th>${esc(q.label)}</th>`).join('')}<th>報名人</th><th>應繳金額</th><th>已繳</th><th></th></tr></thead><tbody>
-            ${ok.concat(waits).map((r) => `<tr data-reg="${esc(r.regId)}"${r.wait ? ' style="opacity:.7"' : ''}><td>${esc(r.name)}${r.wait ? ' <span class="pill st-未開始">候補</span>' : ''}</td><td class="wrap">${r.reported && !r.paid ? `<span class="pill st-進行中" style="white-space:normal">家長說已繳${r.reportNote ? '：' + esc(r.reportNote) : ''}</span>` : r.paid ? '已繳' : ''}</td><td>${esc(r.identity)}</td>${ev.questions.map((q) => `<td>${esc(r.answers[q.id] || '')}</td>`).join('')}<td class="s">${esc(r.by)}</td>
+            ${ok.concat(waits).map((r) => `<tr data-reg="${esc(r.regId)}"${r.wait ? ' style="opacity:.7"' : ''}><td>${esc(r.name)}${r.wait ? ' <span class="pill st-未開始">候補</span>' : ''}</td><td class="wrap">${r.reported && !r.paid ? `<span class="pill st-進行中" style="white-space:normal">家長說已繳${r.reportNote ? '：' + esc(r.reportNote) : ''}</span>` : r.paid ? '已繳' : ''}</td><td>${esc(idName(r.identity))}</td>${ev.questions.map((q) => `<td>${esc(r.answers[q.id] || '')}</td>`).join('')}<td class="s">${esc(r.by)}</td>
               <td><input type="number" min="0" max="1000000" inputmode="numeric" data-amt value="${r.amount}" style="width:110px"></td>
               <td><label style="display:flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;margin:0"><input type="checkbox" data-paid ${r.paid ? 'checked' : ''} style="width:30px;height:30px" aria-label="已繳"></label></td>
               <td>${r.wait ? '<button class="btn green small" data-promote style="margin-top:0">轉正取</button> ' : ''}<button class="btn danger small" data-rmreg style="margin-top:0">取消報名</button></td></tr>`).join('')}</tbody></table></div>
@@ -3792,7 +4033,7 @@ const ADMIN_PAGES = {
           ${d.allScope ? '<p class="muted small" style="margin:0">全團活動，所有分團都可以報名。只開放部分分團的活動，請切到其中一個分團建立。</p>' : ''}
           <div class="chips" id="evTargets" ${d.allScope ? 'hidden' : ''}>${(d.allScope ? ['全團'] : (d.canManageAll ? ['全團'] : []).concat(d.sections)).map((t) => { const cur = ev ? ev.targets : [d.section]; return `<label class="check" style="margin:4px 12px 4px 0"><input type="checkbox" data-tg="${esc(t)}" ${cur.includes(t) ? 'checked' : ''}> ${esc(t === '全團' ? '全團' : secFull(t))}</label>`; }).join('')}</div>
           <h3>報名表的題目</h3>
-          <p class="muted small">每位報名的人一定會填<b>姓名</b>和<b>身分別</b>（${d.identities.join('、')}）。下面可以再加自己的題目，最多 10 題。<b>不可以問電話、地址、身分證、生日等機敏資訊</b>，系統會擋下來。</p>
+          <p class="muted small">每位報名的人一定會填<b>姓名</b>和<b>身分別</b>（${d.identities.map(idName).join('、')}）。下面可以再加自己的題目，最多 10 題。<b>不可以問電話、地址、身分證、生日等機敏資訊</b>，系統會擋下來。</p>
           <div id="qs">${(ev ? ev.questions : []).map(qrow).join('')}</div>
           <button type="button" class="btn ghost small" id="addQ">＋ 新增題目</button>
           ${ev ? `<label class="check"><input type="checkbox" name="enabled" ${ev.enabled ? 'checked' : ''}> 開放（取消勾選＝關閉活動，網站上不再顯示）</label>` : ''}
@@ -4032,12 +4273,13 @@ const ADMIN_PAGES = {
         <select class="full" id="mSel">${meetings.map((m) => `<option value="${esc(m.meetingId)}" ${m.meetingId === mid ? 'selected' : ''}>${fmtDate(m.date)}　${esc(m.name)}</option>`).join('')}</select>
         ${squadChips(sheet.squads, squad)}
         <p class="muted small">每位團員點一顆：出席、遲到或請假；點錯了再點一下同一顆就取消（遲到也算出席）。${sheet.meeting.type === '大活動' ? '<br>這場是大活動：不列體驗者。' : ''}</p>
-        ${sheet.event ? `<label class="check"><input type="checkbox" id="onlyReg"> 只列有報名「${esc(sheet.event.title)}」的人（${sheet.event.count} 位，依姓名比對）</label>` : ''}
+        ${sheet.event ? `<label class="check"><input type="checkbox" id="onlyReg"> 這天是活動「${esc(sheet.event.title)}」的日期。勾這裡可以只看有報名的人（${sheet.event.count} 位，依姓名比對）；不勾就是全部團員</label>` : ''}
         <button class="btn alt small" id="allIn">還沒點的全部出席</button>
         <div id="rows"></div>
         <div class="savebar"><div class="muted small" id="sum"></div><button class="btn green" id="save">儲存點名</button></div>
         <div class="row-flex">${secHasProgress() ? '<button class="linkbtn" id="rollPlan">這次要做的項目</button>' : ''}${isLeader() ? '<button class="linkbtn" id="cal">管理行事曆</button>' : ''}</div>
-        <div id="afterRoll"></div></section>`;
+        <div id="afterRoll"></div></section>
+      <section class="card" id="honorRoll" hidden></section>`;
     const inView = (c) => (squad === '全團' || c.squad === squad) && (!onlyReg || c.registered);
     const draw = () => {
       const show = sheet.cubs.filter(inView);
@@ -4085,8 +4327,10 @@ const ADMIN_PAGES = {
       Object.assign(orig, changed);
       draw();
       toast(`已儲存 ${r.changed} 筆點名 `);
+      mountHonorRoll(mid);
       if (pageOk('sign')) { $('#afterRoll').innerHTML = '<button class="btn cta" id="toSign">下一步：簽核今天完成的項目 ›</button>'; $('#toSign').onclick = () => goAdmin('sign', { squad: squad === '全團' ? undefined : squad, attended: true }); }
     });
+    if (!off && sheet.meeting.type !== '大活動') mountHonorRoll(mid);
     const sn = $('#syncNow'); if (sn) sn.onclick = () => act(sn, async () => { const n = await offlineRoll.sync(); if (!n && offlineRoll.queue().length) return alert('還是沒有網路，等一下再試。'); renderAdmin(); });
     const rp = $('#rollPlan'); if (rp) rp.onclick = () => act(rp, () => openPlanSheet(list.meetings.find((x) => x.meetingId === mid), () => toast('已儲存')));
     const c = $('#cal'); if (c) c.onclick = () => goAdmin('calendar');
@@ -4106,11 +4350,13 @@ const ADMIN_PAGES = {
     const attended = new Set(d.todayAttended || []);
     const attendedIn = () => squadCubs().filter((c) => attended.has(c.cubId));
     let preferAttended = !!params.attended;
-    const ensureCubs = () => { if (!st.cubs) st.cubs = new Set((preferAttended && attendedIn().length ? attendedIn() : squadCubs()).map((c) => c.cubId)); };
+    // 預設不勾任何人（避免誤簽整團；附錄第 102 點）；從點名頁過來才先勾今天有來的人
+    const ensureCubs = () => { if (!st.cubs) st.cubs = new Set((preferAttended ? attendedIn() : []).map((c) => c.cubId)); };
     const sumText = () => {
       ensureCubs();
       let n = 0, skip = 0;
       st.cubs.forEach((c) => st.items.forEach((i) => { doneSet.has(c + '|' + i) ? skip++ : n++; }));
+      if (!st.cubs.size) return st.step === 1 ? `已選 ${st.items.size} 個項目，下一步選團員` : `已選 ${st.items.size} 個項目，還沒有勾選團員`;
       return `已選 ${st.items.size} 個項目 × ${st.cubs.size} 位團員：將新增 ${n} 筆${skip ? `，略過已完成 ${skip} 筆` : ''}`;
     };
     const TITLES = ['', '這次完成了哪些項目？', '哪些團員完成了？'];
@@ -4126,7 +4372,7 @@ const ADMIN_PAGES = {
           <div id="secs" class="chips"></div><div id="items"></div>`;
         bar = `<div class="savebar"><div class="muted small" id="sum"></div><button class="btn cta" id="next" style="margin-top:6px">下一步：選團員</button></div>`;
       } else {
-        body = `<p class="muted small">${esc(st.squad)}・沒完成的取消勾選。</p>${attendedIn().length ? `<div class="row-flex"><button type="button" class="btn alt small" id="onlyAtt">只勾今天出席的人（${attendedIn().length} 位）</button><button type="button" class="btn ghost small" id="allCubs">全部勾選</button></div>` : ''}<div id="cubs"></div>
+        body = `<p class="muted small">${esc(st.squad)}・請勾選有完成的團員。</p><div class="row-flex">${attendedIn().length ? `<button type="button" class="btn alt small" id="onlyAtt">只勾今天出席的人（${attendedIn().length} 位）</button>` : ''}<button type="button" class="btn ghost small" id="allCubs">全部勾選</button><button type="button" class="btn ghost small" id="noCubs">全部取消</button></div><div id="cubs"></div>
           <label>完成日期</label><input type="date" id="date" value="${esc(d.today)}" max="${esc(d.today)}">`;
         bar = `<div class="savebar"><div class="muted small" id="sum"></div><div class="row-flex" style="flex-wrap:nowrap"><button class="btn ghost" id="prev" style="margin-top:6px;flex:0 0 auto;width:auto">‹ 上一步</button><button class="btn cta" id="go" style="margin-top:6px">送出簽核</button></div></div>`;
       }
@@ -4143,7 +4389,7 @@ const ADMIN_PAGES = {
           const secs = [...new Set(list.map((i) => i.section))].filter((x) => x !== '－');
           $('#secs').innerHTML = secs.length > 1 ? ['全部'].concat(secs).map((x) => `<button class="chip ${(st.section || '全部') === x ? 'on' : ''}" data-sec="${esc(x)}">${esc(x)}</button>`).join('') : '';
           if (st.section && st.section !== '全部') list = list.filter((i) => i.section === st.section);
-          const cubsNow = [...st.cubs];
+          const cubsNow = squadCubs().map((c) => c.cubId); // 和上面「共幾位團員」同一批人
           const doneCount = (id) => cubsNow.filter((c) => doneSet.has(c + '|' + id)).length;
           $('#items').innerHTML = list.length ? list.map((i) => { const dc = doneCount(i.id); return `<label class="check"><input type="checkbox" data-item="${esc(i.id)}" ${st.items.has(i.id) ? 'checked' : ''}><span>${mixed ? `<span class="s">${esc(i.unit)}${i.section !== '－' ? '・' + esc(i.section) : ''}</span><br>` : ''}${esc(i.text)}<br><span class="s" style="color:${cubsNow.length && dc === cubsNow.length ? 'var(--green-dark)' : 'var(--gray)'}">已完成 ${dc}／${cubsNow.length} 位${cubsNow.length && dc === cubsNow.length ? ' ✓' : ''}</span></span></label>`; }).join('')
             : `<p class="muted">${st.filter === 'recent' ? '還沒有最近簽過的項目，請從上方選級別' + (hasBadges() ? '或' + esc(BL()) : '') + '。' : '沒有項目。'}</p>`;
@@ -4165,6 +4411,7 @@ const ADMIN_PAGES = {
         drawCubs();
         const oa = $('#onlyAtt'); if (oa) oa.onclick = () => { st.cubs = new Set(attendedIn().map((c) => c.cubId)); drawCubs(); };
         const ac = $('#allCubs'); if (ac) ac.onclick = () => { st.cubs = new Set(squadCubs().map((c) => c.cubId)); drawCubs(); };
+        const nc = $('#noCubs'); if (nc) nc.onclick = () => { st.cubs = new Set(); drawCubs(); };
         $('#go').onclick = (ev) => act(ev.target, async () => {
           if (!st.items.size || !st.cubs.size) return alert('請至少選一個項目和一位團員。');
           const r = await api('signoff', { cubIds: [...st.cubs], itemIds: [...st.items], date: $('#date').value });
@@ -4174,9 +4421,11 @@ const ADMIN_PAGES = {
           st.lastBatch = r.added ? r : null;
           st.result = `<div class="msg ok">新增 ${r.added} 筆、略過 ${r.skipped} 筆（已完成的不重複寫入）。可以接著簽下一批。</div>${r.added ? '<button class="btn ghost small" id="undo">↩️ 復原剛才這一批</button>' : ''}`;
           toast(`簽核完成：新增 ${r.added} 筆`);
+          st.cubs = null; preferAttended = false; // 下一批重新勾選
           st.step = 1; render(); scrollTop();
         });
       }
+      mountPageSeg('sign'); // 重畫後把頁內切換鈕放回來
     };
     const wireUndo = () => {
       const u = $('#undo'), r = st.lastBatch;
@@ -4666,6 +4915,97 @@ const ADMIN_PAGES = {
     };
   },
 
+  // ───── 榮譽章（附錄第 101 點）：待審核、發章、統計 ─────
+  async honor(params) {
+    const d = await api('honorList');
+    if (!d.enabled) { $app.innerHTML = `${backBtn()}<section class="card"><h2>榮譽章</h2><p class="muted">${esc(secFull(state.section || '小狼'))}目前沒有使用榮譽章。團長可以在「團務設定 → 一般設定」打開「啟用榮譽章」。</p></section>`; wireBack(); return; }
+    const tab = params.tab || (d.pending.length ? 'pending' : 'list');
+    const go = (t, extra) => goAdmin('honor', Object.assign({ tab: t }, extra || {}));
+    const head = `${backBtn()}<div class="seg" id="hseg">${[['pending', `待審核${d.pending.length ? '（' + d.pending.length + '）' : ''}`], ['grant', '發章'], ['list', '統計']].map(([k, t]) => `<button data-ht="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    const wireHead = () => { wireBack(); $$('[data-ht]').forEach((b) => { b.onclick = () => go(b.dataset.ht); }); };
+    if (tab === 'pending') {
+      $app.innerHTML = `${head}<section class="card"><h2>待審核的申請 <span class="cnt-badge" ${d.pending.length ? '' : 'hidden'}>${d.pending.length}</span></h2>
+        <p class="muted small">家長申請的成績紅章與特殊表現紅章。成績紅章每一期不超過那一期的出席次數（大活動不算），系統會自動算；特殊表現由團部決定枚數。</p>
+        ${d.pending.length ? d.pending.map((r) => `<div class="hreq" data-hid="${esc(r.id)}">
+          <div><b>${esc(r.name)}</b> <span class="s">${esc(r.squad || '')}</span> <span class="pill st-進行中">${esc(r.type)}</span></div>
+          ${r.type === '成績'
+            ? `<div>達標 <b>${r.asked}</b> 科${r.note ? '・' + esc(r.note) : ''}</div><div class="s">${esc(r.period)}：出席 ${r.attended} 次、已發 ${r.issued} 枚 → 這次最多可發 ${r.grant} 枚</div>`
+            : `<div>${esc(r.note)}</div>`}
+          <div class="s">${fmtDate(r.date)}・${esc(r.by)}申請${r.hasPhoto ? ` <button type="button" class="linkbtn" data-hphoto>看照片</button>` : ''}</div>
+          <div class="hphoto-box"></div>
+          <div class="row-flex">
+            <label class="inl">${r.type === '成績' ? '確認的科數' : '核發枚數'} <input type="number" data-hn min="1" max="${r.type === '成績' ? 30 : 10}" value="${r.type === '成績' ? r.asked : 1}" inputmode="numeric" style="width:5em"></label>
+            ${r.type === '成績' ? '' : '<label class="inl">章別 <select data-hk style="width:auto"><option value="紅">紅章</option><option value="綠">綠章</option></select></label>'}
+            <button class="btn green small" data-hok style="margin-top:0">核發</button>
+            <button class="btn ghost small" data-hno style="margin-top:0">這次不核發</button>
+          </div></div>`).join('') : '<p class="muted">目前沒有等待審核的申請。</p>'}</section>`;
+      wireHead();
+      $$('.hreq').forEach((box) => {
+        const id = box.dataset.hid;
+        const ph = $('[data-hphoto]', box);
+        if (ph) ph.onclick = () => act(ph, async () => { const r = await api('honorPhoto', { id }); $('.hphoto-box', box).innerHTML = '<img class="hphoto" alt="佐證照片">'; $('.hphoto-box img', box).src = r.photo; });
+        $('[data-hok]', box).onclick = (e) => act(e.currentTarget, async () => {
+          const k = $('[data-hk]', box);
+          const r = await api('honorReview', { id, ok: true, count: Number($('[data-hn]', box).value), kind: k ? k.value : '紅' });
+          toast(`已核發 ${r.count} 枚`); go('pending');
+        });
+        $('[data-hno]', box).onclick = () => askNote('這次不核發', '可以寫一句話給家長（選填），家長在孩子的榮譽章紀錄看得到。', '例如：下次集會後再申請', '確定', async (note) => { await api('honorReview', { id, ok: false, reply: note }); toast('已處理'); go('pending'); });
+      });
+      return;
+    }
+    if (tab === 'grant') {
+      let squad = params.squad || mySquad(d.squads) || '全團';
+      $app.innerHTML = `${head}<section class="card"><h2>發章</h2>
+        <p class="muted small">一次發給多位團員。特殊活動（大露營、童軍節、社區大會、會慶、寒暑令營等）依當年公告發紅章 1～3 枚或綠章；成績紅章會自動套用「不超過那一期出席次數」的上限。出席紅章請在點名頁核發。</p>
+        <label>類別<select id="hgT"><option>特殊活動</option><option>成績</option><option>特殊表現</option><option>其他</option></select></label>
+        <div class="row-flex"><label class="inl grow">章別 <select id="hgK"><option value="紅">紅章</option><option value="綠">綠章</option></select></label>
+          <label class="inl grow">每人枚數 <input type="number" id="hgC" min="1" max="30" value="1" inputmode="numeric"></label></div>
+        <label>日期<input type="date" id="hgD" value="${esc(d.today)}" max="${esc(d.today)}"></label>
+        <label>說明<input type="text" id="hgNote" maxlength="80" placeholder="例如：大露營"></label>
+        ${squadChips(d.squads, squad)}
+        <label class="check"><input type="checkbox" id="hgAll"> 全選</label>
+        <div id="hgRows"></div>
+        <div class="savebar"><div class="muted small" id="hgSum"></div><button class="btn green" id="hgGo">發章</button></div></section>`;
+      wireHead();
+      const picked = {};
+      const draw = () => {
+        const show = d.cubs.filter((c) => squad === '全團' || c.squad === squad);
+        $('#hgRows').innerHTML = show.map((c) => `<label class="check"><input type="checkbox" data-hc="${esc(c.cubId)}" ${picked[c.cubId] ? 'checked' : ''}><span><b>${esc(c.name)}</b> <span class="s">${esc(c.squad || '')}</span></span></label>`).join('') || '<p class="muted">這個小隊沒有團員。</p>';
+        $$('[data-hc]').forEach((x) => { x.onchange = () => { picked[x.dataset.hc] = x.checked; sum(); }; });
+        $('#hgAll').checked = show.length > 0 && show.every((c) => picked[c.cubId]);
+        sum();
+      };
+      const sum = () => { $('#hgSum').textContent = `已選 ${Object.values(picked).filter(Boolean).length} 位`; };
+      $('#hgAll').onchange = () => { d.cubs.filter((c) => squad === '全團' || c.squad === squad).forEach((c) => { picked[c.cubId] = $('#hgAll').checked; }); draw(); };
+      $('#hgT').onchange = () => { $('#hgK').disabled = $('#hgT').value === '成績'; if ($('#hgK').disabled) $('#hgK').value = '紅'; };
+      onSquad((x) => { squad = x; draw(); });
+      draw();
+      $('#hgGo').onclick = (e) => act(e.currentTarget, async () => {
+        const cubIds = Object.keys(picked).filter((k) => picked[k]);
+        if (!cubIds.length) throw new Error('請先勾選要發章的團員。');
+        const r = await api('honorGrant', { cubIds, type: $('#hgT').value, kind: $('#hgK').value, count: Number($('#hgC').value), date: $('#hgD').value, note: $('#hgNote').value.trim() });
+        alert(`已發給 ${r.added} 位。${r.capped ? `\n其中 ${r.capped} 位因為那一期的出席次數上限，枚數有減少${r.skipped ? `（${r.skipped} 位已到上限，沒有發）` : ''}。` : ''}`);
+        go('list');
+      });
+      return;
+    }
+    let squad = params.squad || '全團';
+    $app.innerHTML = `${head}<section class="card"><h2>榮譽章統計</h2>
+      <p class="muted small">${esc(honorRuleText(d.rate))}表上是換章之後手上的枚數。點一列看這位團員的全部紀錄。</p>
+      <button class="btn ghost small" id="hcsv">下載 CSV（Excel 可開）</button>
+      ${squadChips(d.squads, squad)}<div class="tbl-wrap" id="ht"></div></section>`;
+    wireHead();
+    const rowsOf = () => d.cubs.filter((c) => squad === '全團' || c.squad === squad);
+    const draw = () => {
+      $('#ht').innerHTML = `<table class="tbl"><thead><tr><th>團員</th><th>金章</th><th>綠章</th><th>紅章</th><th>累計紅章</th><th>榮譽狀</th></tr></thead><tbody>
+        ${rowsOf().map((c) => `<tr data-id="${esc(c.cubId)}" style="cursor:pointer"><td><b>${esc(c.name)}</b><br><span class="s">${esc(c.squad || '')}</span></td><td>${c.hold.gold}</td><td>${c.hold.green}</td><td>${c.hold.red}</td><td>${c.red}</td><td>${c.canApply ? '<span class="pill st-已完成待頒發">可申請</span>' : c.certs ? '已申請 ' + c.certs : '－'}</td></tr>`).join('')}</tbody></table>`;
+      $$('#ht tr[data-id]').forEach((tr) => { tr.onclick = () => act(null, () => openHonorCub(tr.dataset.id, d.canRevoke, () => go('list', { squad }))); });
+    };
+    onSquad((x) => { squad = x; draw(); });
+    draw();
+    $('#hcsv').onclick = () => downloadCsv(`榮譽章統計_${todayStr()}.csv`, [['姓名', '小隊', '金章', '綠章', '紅章', '累計紅章', '已申請榮譽狀', '可申請榮譽狀']].concat(rowsOf().map((c) => [c.name, c.squad || '', c.hold.gold, c.hold.green, c.hold.red, c.red, c.certs, c.canApply])));
+  },
+
   async overview() {
     const d = await api('overview');
     let squad = '全團';
@@ -4847,8 +5187,8 @@ const ADMIN_PAGES = {
   async staff() {
     const [st, acc] = await Promise.all([api('staffList'), api('accountList').catch(() => ({ accounts: [], denied: true }))]);
     const roles = st.isOwner ? ['服務員', '團長', '總團'] : ['服務員'];
-    const opt = (list, cur) => list.map((r) => `<option ${r === cur ? 'selected' : ''}>${esc(r)}</option>`).join('');
-    const label = (x) => (x.role === '總團' ? '總團（全部分團）' : x.section + '／' + x.role);
+    const opt = (list, cur) => list.map((r) => `<option value="${esc(r)}" ${r === cur ? 'selected' : ''}>${esc(secFull(r))}</option>`).join('');
+    const label = (x) => (x.role === '總團' ? '總團（全部分團）' : secFull(x.section) + '／' + roleName(x.role, x.section));
     const fields = (x) => `<label>身分</label><select class="full" name="role">${opt(roles, x.role || '服務員')}</select>
       <label>分團（身分選「總團」時不用選）</label><select class="full" name="section">${opt(st.sections, x.section || '小狼')}</select>
       <label>職稱（顯示用，例如副團長、小隊輔；可空白）</label><input name="title" type="text" maxlength="20" value="${esc(x.title || '')}">
@@ -4857,7 +5197,7 @@ const ADMIN_PAGES = {
     const bySec = st.sections.concat(['總團']).map((sec) => [sec, st.staff.filter((x) => keyOf(x) === sec)]).filter((g) => g[1].length);
     $app.innerHTML = `${backBtn()}<section class="card"><h2>分團身分</h2>
       <p class="muted small">同一個人可以在不同分團各有一個身分。${st.isOwner ? '' : '你可以設定服務員；總團、團長只有 admin 能指定。'}</p>
-      ${bySec.map(([sec, list]) => `<h3>${esc(sec)}</h3>${list.map((x) => `<div class="list-row"><span class="grow"><span class="t">${esc(x.name)}</span> <span class="pill ${x.role === '服務員' ? 'st-進行中' : 'st-已頒發'}">${esc(x.role)}</span>${x.title ? ' ' + esc(x.title) : ''}${x.owner ? ' <span class="pill st-未開始">admin</span>' : ''}${x.lineLinked ? ' <span class="s">LINE</span>' : ''}<br><span class="s">帳號 ${esc(x.username)}</span></span>
+      ${bySec.map(([sec, list]) => `<h3>${esc(secFull(sec))}</h3>${list.map((x) => `<div class="list-row"><span class="grow"><span class="t">${esc(x.name)}</span> <span class="pill ${x.role === '服務員' ? 'st-進行中' : 'st-已頒發'}">${esc(roleName(x.role, x.section))}</span>${x.title && x.title !== x.role && x.title !== roleName(x.role, x.section) ? ' ' + esc(x.title) : ''}${x.owner ? ' <span class="pill st-未開始">admin</span>' : ''}${x.lineLinked ? ' <span class="s">LINE</span>' : ''}<br><span class="s">帳號 ${esc(x.username)}</span></span>
         ${x.owner && !st.isOwner ? '' : `<button class="btn ghost small" data-sf="${esc(x.accountId)}" data-k="${esc(x.key)}">管理</button>`}</div>`).join('')}`).join('') || '<p class="muted">還沒有任何身分。</p>'}</section>
       <section class="card"><h2>產生邀請碼</h2><p class="muted small">邀請碼已指定分團與身分，對方到網站「登入 → 註冊新帳號 → 我有綁定碼」輸入就生效。</p>
         <form id="fi">${fields({})}<button class="btn" type="submit">產生邀請碼</button><div class="out"></div></form><div id="invOut"></div></section>
@@ -4865,7 +5205,7 @@ const ADMIN_PAGES = {
     wireBack();
     bindForm($('#fi'), async (fd) => {
       const r = await api('inviteCreate', { role: fd.get('role'), section: fd.get('section'), title: fd.get('title'), name: fd.get('name') });
-      const who = fd.get('role') === '總團' ? '總團' : fd.get('section') + '／' + fd.get('role');
+      const who = fd.get('role') === '總團' ? '總團' : secFull(fd.get('section')) + '／' + roleName(fd.get('role'), fd.get('section'));
       const msg = `邀請您加入 22 團網站（${who}）：\n請到網站按「登入 → 註冊新帳號 → 我有綁定碼」，輸入：${r.code}\n（${fmtTime(r.expiresAt)} 前有效）`;
       $('#invOut').innerHTML = `<div class="codebox">${esc(r.code)}</div><pre class="copytext">${esc(msg)}</pre><button class="btn alt" id="cpi">複製，用 LINE 傳給對方</button>`;
       $('#cpi').onclick = () => copyText(msg);

@@ -44,7 +44,7 @@ function itemImpact_(newItems, category, unit) {
     if (b === Logic.STATUS.DONE_PENDING && a !== Logic.STATUS.DONE_PENDING) fromPending.push(c.name);
     if (b !== Logic.STATUS.DONE_PENDING && a === Logic.STATUS.DONE_PENDING) toPending.push(c.name);
   });
-  var label = category === Logic.CATEGORY.PROGRESS ? (unit === Logic.NEWBIE ? unit : unit + '級') : unit;
+  var label = category === Logic.CATEGORY.PROGRESS ? Logic.levelLabel(unit) : unit;
   var w = [];
   if (fromPending.length) w.push('這會讓 ' + fromPending.length + ' 位團員的「' + label + '」從「已完成待頒發」變成「進行中」：' + fromPending.join('、'));
   if (toPending.length) w.push('這會讓 ' + toPending.length + ' 位團員的「' + label + '」從「進行中」變成「已完成待頒發」：' + toPending.join('、'));

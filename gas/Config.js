@@ -46,6 +46,7 @@ var SHEET = {
   REGIS: '年度登記',
   REGIS_FEES: '登記費用',
   LINE_LINKS: 'LINE 連結',
+  HONOR: '榮譽章紀錄',
   LOG: '操作日誌'
 };
 
@@ -92,6 +93,8 @@ HEADERS[SHEET.REGIS] = ['年度', '類型', '對象ID', '分團', '續團', '已
 HEADERS[SHEET.REGIS_FEES] = ['年度', '童軍登記費', '服務員登記費', '團登記費', '備註', '更新人', '更新時間'];
 // 家長連結 LINE（附錄第 95 點）：LINE userId 只存在這裡，不回傳給網頁
 HEADERS[SHEET.LINE_LINKS] = ['帳號ID', 'LINE userId', '連結時間'];
+// 榮譽章（附錄第 101 點）：一列一筆。類別 出席／成績／特殊表現／特殊活動／其他／榮譽狀；章別 紅／綠；狀態 待審核／已核發／不核發／已撤銷
+HEADERS[SHEET.HONOR] = ['紀錄ID', '小狼ID', '類別', '章別', '枚數', '日期', '期別', '說明', '狀態', '申請人', '申請數', '照片檔案ID', '處理人', '處理時間', '分團', '集會ID', '處理備註'];
 HEADERS[SHEET.LOG] = ['時間', '操作人', '動作', '對象', '修改前', '修改後'];
 
 /**
@@ -125,13 +128,14 @@ TEXT_COLUMNS[SHEET.SITE] = [1, 2];
 TEXT_COLUMNS[SHEET.EVENTS] = [1, 2, 3, 4, 5, 6, 7, 9, 13, 17];
 TEXT_COLUMNS[SHEET.EVENT_REGS] = [1, 2, 3, 4, 5, 6, 14];
 TEXT_COLUMNS[SHEET.UNIT_IMAGES] = [1, 2, 3];
+TEXT_COLUMNS[SHEET.HONOR] = [1, 2, 6, 7, 8, 10, 12, 13, 14, 16, 17];
 TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
 
 /**
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-01c';
+var APP_VERSION = '2026-12-03b';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {

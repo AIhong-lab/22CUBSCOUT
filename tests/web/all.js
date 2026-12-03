@@ -67,7 +67,7 @@ const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page
   await page.reload();
   await page.getByText('測試羅浮甲').first().waitFor();
   await page.locator('nav.tabs button[data-v=mine]').click();
-  await page.getByText('羅浮童軍本人').waitFor();
+  await page.getByText('羅浮童軍本人', { exact: true }).waitFor();
   await page.getByRole('button', { name: '登出' }).first().click();
   await page.getByText('已登出').waitFor();
 

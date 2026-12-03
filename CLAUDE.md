@@ -104,6 +104,10 @@
 
 - **傳統管理系統的樣子（SPEC 附錄第 100 點，2026-12-02，取代附錄第 19、98、99 點的外觀）**：團長要「傳統 ERP／進銷存」。CSS「2026-12 改版之三」區塊（**調整外觀改這一區**）：全部方角、白底、`.card` 沒有外框（`.card > h2:first-child` 是灰色標題橫條）、表格完整格線、`.pill` 是文字＋細框、`.msg`／`.alert` 白底左色線、`.seg` 是頁籤、後台左側樹狀選單；顏色只有灰階＋`--blue`，分團顏色（`--ctx`、`CTX_COLOR`）只在標題列下緣、選單左邊線、`secMark(分團, class)`（顏色方塊＋一個字，`SEC_INFO[].icon` 現在是那個字）。**程式字串裡不可以再放表情符號**（唯一例外：選單／`.ic` 的圖示鍵，由 `LINE_ICON` 換成線條圖；`tidyChrome` 仍在但只是保險）；`LEVEL_ICON`／`BADGE_ICON`／`GROUP_ICON`／`SEC_FINISH` 已刪除，級別與章的圖一律用 `iconOf()`／`lvIcon()`（沒有內建圖或上傳圖時是 `.uic.mono` 方框一個字）；`MARK_ICON` 是「到／遲／假」；`confetti()` 不做事。**用語用平實的系統用語**：進程（不說闖關）、項目（不說任務）、待完成項目、進行中、已取得、章（不說徽章），不用驚嘆號。後端回傳的句子沒改。`#bootHome` 的分團方塊是手寫的，改首頁要一起改。
 
+- **榮譽章與童趣（SPEC 附錄第 101 點，2026-12-03，後端 `2026-12-03a`，模擬測試通過、照片上傳未在真實環境驗證）**：`gas/HonorApi.js`——家長 `honorApply`（成績：只收達標科數；特殊表現：文字＋選填一張 JPEG）／`honorCancel`，後台 `honorList`／`honorCub`／`honorPhoto`／`honorReview`／`honorGrant`（權限 `signoff`）、`honorAttendGet`／`honorAttendSave`（`attendance`）、`honorRevoke`／`honorCert`（`award`）；`honorEnabled_(section)`（小狼預設啟用、其他分團預設否）、`honorView_`（`cubDetail.honor`）、`honorGradeState_`、`honorFolder_`（`HONOR_FOLDER_ID`）、`purgeHonorPhotos_`（`runDaily_`）、`honorPrivacy_`（`privacyExecute`）、`ensureHonorSheet_`。`Logic.honorPeriod`（5～10 月第一期、11～隔年 4 月第二期）／`honorTotals`（紅 5→綠 1、綠 5→金 1、金 3→榮譽狀；枚數是算出來的，不另外存）／`honorGradeGrant`／`honorAttended`／`isHonorPhoto`。`me.honorSecs`、`adminHome.alerts.honorPending`。前端 `honorOn()`、`honorCardHtml`／`wireHonor`（`#honorCard`、`#hGrade`、`#hSpecial`）、`shrinkPhoto`、`ADMIN_PAGES.honor`（`params.tab` pending／grant／list）、`openHonorCub`、`mountHonorRoll`（點名頁 `#honorRoll`）。**照片只有這一個例外**：只存雲端硬碟系統資料夾、不進試算表、不回傳檔案ID、審核後依「榮譽章照片保留天數」刪除。**總團版辦法還沒拿到**，其他分團啟用前要先核對。童趣：`KID_SECS`／`isKid()`／`K(平實, 活潑)`，`body.kid` 只在 `renderParent` 的孩子畫面加上（`setTabs` 每次先拿掉）；**家長畫面的用語要分兩種時用 `K()`**；CSS「2026-12 改版之四」；`BADGES['剛入團']`、`BADGES_SEC`（稚齡四級）。程式字串仍不放表情符號。
+
+- **小波實測回報的修正（SPEC 附錄第 102 點，2026-12-03，後端 `2026-12-03b`）**：`navEpoch`（`setTabs` 每次加 1）＋`api()`：換畫面前送出的「讀取」（`PURE_READS`／`CACHE_READS`，`NAV_FREE` 除外）回來時不再往下執行——**頁面函式照常 `await api()` 就好，不用自己防；但不要在送出讀取之後、拿到結果之前自己呼叫會換畫面的函式**。`apiRaw` 的 `sentToken`：只有目前這張憑證過期才 `onExpired()`。`logout()` 先本機登出再背景送。`busyOn`／`busyOff`（按鈕 `aria-busy`，CSS 顯示「（處理中…）」）、`errText(e)`（後端舊版時的「不支援的操作」）；**送出一律用 `bindForm` 或 `act`**。`pubDirty`（自己改過資料後公開資料重新讀）、`signedIn()`（有登入憑證就算；公開頁面用它，不要只看 `state.me`）、`idName()`（活動身分別顯示）、`lvName`／`Logic.levelLabel`（**不要自己接「級」字**）、`secSelectHtml` 沒有預設值（`SEC_PICK_MSG`）、`renderMine` 的 `selfOnly`。簽核 `ensureCubs` 預設不勾（`#allCubs`、`#noCubs`、`#onlyAtt`）。測試 `tests/fieldfix.test.js`、`tests/web/fieldfix.js`。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 後端：Google Apps Script Web App（`gas/`，用 clasp 管理），資料庫是 Google 試算表。
@@ -174,6 +178,7 @@
 | 年度登記 | 年度、類型（童軍/服務員/團）、對象ID（團員ID/帳號ID/分團名稱）、分團、續團、已登記、應繳金額、已繳、備註、更新人、更新時間 |
 | 登記費用 | 年度、童軍登記費、服務員登記費、團登記費、備註、更新人、更新時間 |
 | LINE 連結 | 帳號ID、LINE userId、連結時間（家長自己連結的；隱藏分頁） |
+| 榮譽章紀錄 | 紀錄ID、小狼ID、類別（出席/成績/特殊表現/特殊活動/其他/榮譽狀）、章別（紅/綠）、枚數、日期、期別、說明、狀態（待審核/已核發/不核發/已撤銷）、申請人、申請數、照片檔案ID、處理人、處理時間、分團、集會ID、處理備註 |
 | 操作日誌 | 時間、操作人、動作、對象、修改前、修改後 |
 
 - 試算表只顯示 `EDITABLE_SHEETS`（Config.js）的 5 個分頁，其他系統分頁由 setup() 隱藏（SPEC 附錄第 30 點）；新增分頁時要決定它屬於哪一種。
@@ -208,6 +213,7 @@
 | `EventApi.js` | 活動報名與繳費紀錄、章的圖片（SPEC 附錄第 50 點） |
 | `StaffApi.js` | 分團身分與邀請碼（SPEC 附錄第 68、71 點）：`staffList`、`staffSave`、`inviteCreate`，只有 admin 或總團 |
 | `ItemsAdmin.js` | 項目管理 API（SPEC 7.7，4B）：樹狀資料、改文字、新增（自動ID、影響預覽）、停用／啟用、排序、大項改名、技能章新增／改名、說明、本團細項、匯出、重新載入；改完清公開查詢快取 |
+| `HonorApi.js` | 榮譽章：紅章、綠章、金章（附錄第 101 點） |
 | `ParentLine.js` | 家長連結 LINE、家長關鍵字（進度、集會、活動、請假；附錄第 95 點） |
 | `Notify.js` | LINE 主動通知（階段 5）：達標推播與去重、再提醒、關鍵字回覆、每日排程 |
 | `Backup.js` | 備份與輪替、權限檢查、`weeklyBackup`／`installBackupTrigger`、`ensureBackup_`（setup 自動建立資料夾與排程） |
@@ -245,7 +251,7 @@ npm test               # 在 repo 根目錄跑純邏輯測試（node --test test
 ```
 
 ## Script Properties（只存在 GAS，不進 repo）
-`SPREADSHEET_ID`、`WEBHOOK_KEY`（setup 自動產生）、`LINE_MESSAGING_TOKEN`（團長手動填）、`BACKUP_FOLDER_ID`（setup 自動建立）、`EVENT_FOLDER_ID`（第一次建立活動時自動建立）；選用：`WEB_URL`（GitHub Pages **根目錄**網址，不含 `web/`，給通知按鈕用）、`OWNER_EMAILS`（可執行管理功能的 Google 帳號，沒填＝試算表檔案擁有者；附錄第 96 點）。
+`SPREADSHEET_ID`、`WEBHOOK_KEY`（setup 自動產生）、`LINE_MESSAGING_TOKEN`（團長手動填）、`BACKUP_FOLDER_ID`（setup 自動建立）、`EVENT_FOLDER_ID`（第一次建立活動時自動建立）、`HONOR_FOLDER_ID`（第一次有人上傳獎狀照片時自動建立）；選用：`WEB_URL`（GitHub Pages **根目錄**網址，不含 `web/`，給通知按鈕用）、`OWNER_EMAILS`（可執行管理功能的 Google 帳號，沒填＝試算表檔案擁有者；附錄第 96 點）。
 
 ## 維護守則（SPEC 第十四節，必須遵守）
 - **開發紀錄白板**（2026-11-15 團長要求）：每次完成新的修改或決議後，除了更新 SPEC／CHANGELOG，也要把重點加到團長的白板 https://claude.ai/artifact/L3KxAvGf868X5VzEnUfcVm （Whiteboard 類型，用 ArtifactData 寫入 `elements/<id>`，先讀 `board/meta` 與現有元素再新增，不重建）：在「這次對話做了什麼」接著加一個方塊（編號續編），並同步更新「接下來要你做」「還沒在真實環境驗證」兩區。不放任何真實姓名。
@@ -269,6 +275,6 @@ npm test               # 在 repo 根目錄跑純邏輯測試（node --test test
 - API 回傳其他人的帳號ID、LINE userId，或回傳白名單以外的欄位。
 - 錯誤訊息透露某位小狼是否存在、或輸入的是綁定碼還是邀請碼。
 - 逐格讀寫試算表（一律 getValues/setValues 批次），或寫入時不加 LockService。
-- 收集生日、身分證字號、電話、地址、照片。
+- 收集生日、身分證字號、電話、地址、照片（唯一例外：特殊表現紅章的獎狀照片，SPEC 附錄第 101 點；不可擴大到其他用途）。
 - `setup()` 覆蓋任何已有資料的分頁。
 - 團長說要做之前，動第二期（ROADMAP）的功能。

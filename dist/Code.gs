@@ -25,6 +25,9 @@ var Logic = (function () {
   /** 進程級別，依序 */
   // 進程級別順序。「剛入團」是本團在羚羊前加的一級（頒黃領巾，準備闖羚羊級；SPEC 附錄第 37 點）
   var NEWBIE = '剛入團';
+  /** 級別的顯示名稱：本來就有「級」或不叫「級」的（初級、長城、見習羅浮……）不再加字（附錄第 102 點） */
+  var LEVEL_PLAIN = ['剛入團', '長城', '國花', '見習羅浮', '授銜羅浮', '服務羅浮'];
+  function levelLabel(lv) { var x = String(lv || ''); return LEVEL_PLAIN.indexOf(x) >= 0 || /級$/.test(x) ? x : x + '級'; }
   var LEVELS = [NEWBIE, '羚羊', '狼', '鹿', '豹'];
   /** 晉級間隔月數只套用在這些級別（狼、鹿、豹：距上一級頒發滿 N 個月） */
   var INTERVAL_LEVELS = ['狼', '鹿', '豹'];
@@ -364,6 +367,8 @@ var Logic = (function () {
     { key: '允許外部網頁連線', type: 'bool', def: true, desc: '是：GitHub 等外部網頁也能連到後端（舊做法）。否：只有放在 GAS 上的網頁能用（鎖在 GAS）。請先確認 GAS 版網頁可以正常登入，再改成「否」' },
     { key: '開放家長回報進程', type: 'bool', def: true, desc: '是：家長可以在孩子的闖關畫面回報「在家完成了」，服務員確認後才算完成。否：只能由服務員簽核' },
     { key: '開放小隊長點名', type: 'bool', def: true, desc: '是：童軍以上的正副小隊長，用自己的本人帳號可以幫自己的小隊點當天的名。否：只有團長、服務員能點名' },
+    { key: '啟用榮譽章', scope: 'section', secDef: false, type: 'bool', def: true, desc: '是：這個分團使用榮譽章（紅章、綠章、金章），家長可以申請成績與特殊表現紅章。否：不顯示' },
+    { key: '榮譽章照片保留天數', type: 'int', def: 30, min: 0, max: 365, desc: '特殊表現紅章的佐證照片，審核後保留幾天再自動刪除；填 0 表示審核完當天就刪' },
     { key: '每日註冊申請上限', type: 'int', def: 30, min: 5, max: 500, desc: '24 小時內最多幾個新帳號送出註冊申請，超過就暫停註冊（防止濫用）' }
   ];
   // 晉級所需技能章枚數（附錄第 96 點）：小狼用原本的鍵；預設 0＝不要求。官方枚數請團長自己查證後填
@@ -374,7 +379,7 @@ var Logic = (function () {
   // 各分團自己的設定（附錄第 73 點⑥⑧）：小狼用原本的鍵，其他分團的鍵後面加「（分團）」；沒填就用預設值，不算錯誤
   SETTINGS.filter(function (s) { return s.scope === 'section'; }).forEach(function (s) {
     SECTIONS.filter(function (sec) { return sec !== DEFAULT_SECTION; }).forEach(function (sec) {
-      SETTINGS.push({ key: s.key + '（' + sec + '）', base: s.key, section: sec, scope: 'section', optional: true, type: s.type, def: s.def, min: s.min, max: s.max, desc: sec + '：' + s.desc });
+      SETTINGS.push({ key: s.key + '（' + sec + '）', base: s.key, section: sec, scope: 'section', optional: true, type: s.type, def: s.secDef === undefined ? s.def : s.secDef, min: s.min, max: s.max, desc: sec + '：' + s.desc });
     });
   });
   // 進程模組的設定（附錄第 73 點⑩）：小狼用原本的鍵（scope 'cub'）；其他有進程的分團各一組，鍵後面加「（分團）」
@@ -855,6 +860,74 @@ var Logic = (function () {
 
   /** 章的圖片：前端縮小後的 data URL（png／jpeg／webp），放得進試算表一格 */
   function isUnitImage(s) { return typeof s === 'string' && s.length <= 45000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s); }
+
+  // ───────────── 榮譽章（紅章、綠章、金章；SPEC 附錄第 101 點） ─────────────
+  var HONOR_TYPES = ['出席', '成績', '特殊表現', '特殊活動', '其他'];
+  var HONOR_CERT = '榮譽狀';
+  var HONOR_KINDS = ['紅', '綠'];
+  var HONOR_STATUS = { PENDING: '待審核', OK: '已核發', NO: '不核發', REVOKED: '已撤銷' };
+  var HONOR_RATE = { redPerGreen: 5, greenPerGold: 5, goldPerCert: 3 };
+
+  /** 某一天屬於哪一期：第一期 5～10 月、第二期 11 月～隔年 4 月（鍵用開始那一年） */
+  function honorPeriod(date) {
+    if (!isDateStr(date)) return null;
+    var y = Number(date.slice(0, 4)), m = Number(date.slice(5, 7));
+    if (m >= 5 && m <= 10) return { key: y + '-1', label: y + ' 年第一期（5～10 月）', start: y + '-05-01', end: y + '-10-31' };
+    if (m <= 4) y -= 1;
+    return { key: y + '-2', label: y + ' 年第二期（11 月～隔年 4 月）', start: y + '-11-01', end: (y + 1) + '-04-30' };
+  }
+  /** 期別鍵 → 期別（'2026-1'） */
+  function honorPeriodOfKey(key) {
+    var m = /^(\d{4})-([12])$/.exec(clean(key));
+    return m ? honorPeriod(m[1] + (m[2] === '1' ? '-05-01' : '-11-01')) : null;
+  }
+  function honorPrevPeriod(p) { return honorPeriod(addDays(p.start, -1)); }
+  function addDays(dateStr, n) {
+    var d = new Date(Date.UTC(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)) + n));
+    var z = function (x) { return (x < 10 ? '0' : '') + x; };
+    return d.getUTCFullYear() + '-' + z(d.getUTCMonth() + 1) + '-' + z(d.getUTCDate());
+  }
+
+  /**
+   * 換章統計：只算「已核發」的列。紅章 5 枚換綠章 1 枚、綠章 5 枚換金章 1 枚、金章 3 枚可申請榮譽狀。
+   * @param {Array<{type, kind, count, status}>} rows
+   * @return {{red, greenDirect, green, gold, certs, hold:{gold, green, red}, canApply}}
+   *   red＝累計紅章；green＝累計綠章（直接發的＋紅章換的）；gold＝累計金章；hold＝換完後手上的；canApply＝還能申請幾張榮譽狀
+   */
+  function honorTotals(rows) {
+    var red = 0, greenDirect = 0, certs = 0;
+    (rows || []).forEach(function (r) {
+      if (r.status !== HONOR_STATUS.OK) return;
+      var n = Math.max(0, Math.floor(Number(r.count) || 0));
+      if (r.type === HONOR_CERT) certs += n;
+      else if (r.kind === '綠') greenDirect += n;
+      else red += n;
+    });
+    var green = greenDirect + Math.floor(red / HONOR_RATE.redPerGreen);
+    var gold = Math.floor(green / HONOR_RATE.greenPerGold);
+    var holdGold = Math.max(0, gold - certs * HONOR_RATE.goldPerCert);
+    return { red: red, greenDirect: greenDirect, green: green, gold: gold, certs: certs,
+      hold: { gold: holdGold, green: green % HONOR_RATE.greenPerGold, red: red % HONOR_RATE.redPerGreen },
+      canApply: Math.floor(holdGold / HONOR_RATE.goldPerCert) };
+  }
+
+  /** 成績紅章：每期不超過該期出席次數。回傳這次實際可以發幾枚 */
+  function honorGradeGrant(want, attended, issued) {
+    var w = Math.max(0, Math.floor(Number(want) || 0));
+    return Math.max(0, Math.min(w, Math.max(0, attended) - Math.max(0, issued)));
+  }
+
+  /** 某一期「一般」團集會的出席次數（遲到算；大活動、寒暑令營不算） */
+  function honorAttended(records, period) {
+    var seen = {};
+    (records || []).forEach(function (a) {
+      if (isPresent(a.status) && (a.type || '一般') === '一般' && isDateStr(a.date) && a.date >= period.start && a.date <= period.end) seen[a.meetingId || a.date] = true;
+    });
+    return Object.keys(seen).length;
+  }
+
+  /** 佐證照片：JPEG 的 data URL，約 450KB 以內 */
+  function isHonorPhoto(s) { return typeof s === 'string' && s.length <= 620000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(s); }
 
   /**
    * 體驗者的進度：只算「一般」且「計入進程」的團集會出席（遲到算出席；大活動、請假不算）。
@@ -1833,7 +1906,7 @@ var Logic = (function () {
 
   return {
     consentPlaceholders: consentPlaceholders,
-    LEVELS: LEVELS, NEWBIE: NEWBIE, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
+    LEVELS: LEVELS, NEWBIE: NEWBIE, levelLabel: levelLabel, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,
     SETTINGS: SETTINGS, PERMISSIONS: PERMISSIONS, CUB_ID_COLUMNS: CUB_ID_COLUMNS,
     isDateStr: isDateStr, cmpDate: cmpDate, addMonths: addMonths, tenure: tenure,
@@ -1850,6 +1923,7 @@ var Logic = (function () {
     isLocked: isLocked, isGlobalBindLocked: isGlobalBindLocked,
     latestConsentVersion: latestConsentVersion, needsReconsent: needsReconsent,
     TRIAL: TRIAL, GRADUATED: GRADUATED, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
+    HONOR_TYPES: HONOR_TYPES, HONOR_CERT: HONOR_CERT, HONOR_KINDS: HONOR_KINDS, HONOR_STATUS: HONOR_STATUS, HONOR_RATE: HONOR_RATE, honorPeriod: honorPeriod, honorPeriodOfKey: honorPeriodOfKey, honorPrevPeriod: honorPrevPeriod, honorTotals: honorTotals, honorGradeGrant: honorGradeGrant, honorAttended: honorAttended, isHonorPhoto: isHonorPhoto,
     IDENTITY: IDENTITY, validateChildNames: validateChildNames, recentRequestAccounts: recentRequestAccounts,
     PERM_LEVELS: PERM_LEVELS, PERM_FEATURES: PERM_FEATURES, defaultPermRows: defaultPermRows, parsePermRules: parsePermRules, validatePermUpdate: validatePermUpdate, allowsFeature: allowsFeature, resolvePermissions: resolvePermissions,
     can: can, canRevokeSignoff: canRevokeSignoff, validateAdminChange: validateAdminChange, OWNER_ONLY_MESSAGE: OWNER_ONLY_MESSAGE, OWNER_LOCKED_MESSAGE: OWNER_LOCKED_MESSAGE, canDeleteAccount: canDeleteAccount,
@@ -1910,6 +1984,7 @@ var SHEET = {
   REGIS: '年度登記',
   REGIS_FEES: '登記費用',
   LINE_LINKS: 'LINE 連結',
+  HONOR: '榮譽章紀錄',
   LOG: '操作日誌'
 };
 
@@ -1956,6 +2031,8 @@ HEADERS[SHEET.REGIS] = ['年度', '類型', '對象ID', '分團', '續團', '已
 HEADERS[SHEET.REGIS_FEES] = ['年度', '童軍登記費', '服務員登記費', '團登記費', '備註', '更新人', '更新時間'];
 // 家長連結 LINE（附錄第 95 點）：LINE userId 只存在這裡，不回傳給網頁
 HEADERS[SHEET.LINE_LINKS] = ['帳號ID', 'LINE userId', '連結時間'];
+// 榮譽章（附錄第 101 點）：一列一筆。類別 出席／成績／特殊表現／特殊活動／其他／榮譽狀；章別 紅／綠；狀態 待審核／已核發／不核發／已撤銷
+HEADERS[SHEET.HONOR] = ['紀錄ID', '小狼ID', '類別', '章別', '枚數', '日期', '期別', '說明', '狀態', '申請人', '申請數', '照片檔案ID', '處理人', '處理時間', '分團', '集會ID', '處理備註'];
 HEADERS[SHEET.LOG] = ['時間', '操作人', '動作', '對象', '修改前', '修改後'];
 
 /**
@@ -1989,13 +2066,14 @@ TEXT_COLUMNS[SHEET.SITE] = [1, 2];
 TEXT_COLUMNS[SHEET.EVENTS] = [1, 2, 3, 4, 5, 6, 7, 9, 13, 17];
 TEXT_COLUMNS[SHEET.EVENT_REGS] = [1, 2, 3, 4, 5, 6, 14];
 TEXT_COLUMNS[SHEET.UNIT_IMAGES] = [1, 2, 3];
+TEXT_COLUMNS[SHEET.HONOR] = [1, 2, 6, 7, 8, 10, 12, 13, 14, 16, 17];
 TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
 
 /**
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-01c';
+var APP_VERSION = '2026-12-03b';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -2032,7 +2110,7 @@ var SEED = {
   "鹿": "參與狼級幼童軍6個月以上，由團長、副團長及家長依據進程內容予以評核，確認已完成鹿級進程，經公開晉級儀式頒授佩戴鹿章。",
   "豹": "參與鹿級幼童軍6個月以上，由團長、副團長及家長依據進程內容予以評核，確認已完成豹級進程，經公開晉級儀式頒授佩戴豹章。"
  },
- "consentText": "親愛的家長您好：\n\n為了讓您隨時查看孩子在 22 團的紀錄，本團使用「22團網站」（涵蓋稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團）。在您建立帳號前，請先閱讀以下說明。\n\n一、我們會記錄哪些資料\n1. 孩子的姓名、所屬分團、小隊、入團日期，以及是否擔任小隊長、副小隊長與任期。\n2. 孩子的進程紀錄：完成了哪些項目、哪一天完成、拿到哪些級別章與技能章（各分團的進程功能陸續上線）。\n3. 孩子的出席紀錄：每次集會出席或請假（包含您在網站上先幫孩子請的假）。\n4. 您的帳號名稱、您填寫的稱呼（例如「王小明媽媽」）。您的密碼會經過加密，任何人（包括團長）都看不到。\n5. 活動報名：您幫自己或家人報名活動時填的姓名、身分別、報名表上的回答，以及應繳金額與是否已繳。我們不經手付款，也不記錄任何付款資料。活動結束後，網站上的報名資料會自動清除；報名名單另存一份在團長的雲端硬碟作為存檔，由團長負責保管。\n我們不會蒐集孩子的生日、身分證字號、電話、地址或照片。\n\n二、為什麼要記錄\n只用於本團的進程管理、出席統計、活動報名，以及讓您查看孩子的紀錄，不會用在其他地方，也不會提供給團外的人或廠商。\n\n三、誰看得到\n1. 您只看得到自己孩子的資料。\n2. 孩子所屬分團的團長與服務員看得到該分團的資料，用來點名、簽核與頒章；其他分團的團長、服務員看不到。\n3. 總團與系統管理員看得到全團資料，用來協助各分團與處理帳號問題。\n4. 孩子升上其他分團時，新分團的團長可以看到孩子之前的紀錄，讓進程接續。\n\n四、資料放在哪裡\n存放在本團管理的 Google 試算表，並每週自動備份到團長的 Google 雲端硬碟。只有團長與必要的管理人員可以開啟。\n\n五、保存多久\n孩子在團期間會一直保存。孩子離團後，團長會在【請填寫：例如 180 天】內把資料匿名化（看不出是誰）或完全刪除。備份檔會在【請填寫：例如 8 週】內自動輪替刪除。\n\n六、您的權利\n您可以隨時：\n1. 在「我的資料」頁查看我們記錄了什麼。\n2. 要求更正錯誤的資料。\n3. 在「我的資料」頁自行解除綁定（解除後您就看不到孩子的資料，孩子的紀錄不受影響）。\n4. 要求刪除您的帳號，或刪除孩子的全部資料。\n不同意本說明，就不會建立帳號，也不會留下任何紀錄；這不影響孩子參加團集會。\n\n七、聯絡誰\n有任何問題、要更正或刪除資料，請聯絡孩子所屬分團的團長，或：【請填寫：聯絡方式，例如 LINE 官方帳號「22團」】。",
+ "consentText": "親愛的家長您好：\n\n為了讓您隨時查看孩子在 22 團的紀錄，本團使用「22團網站」（涵蓋稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團）。在您建立帳號前，請先閱讀以下說明。\n\n一、我們會記錄哪些資料\n1. 孩子的姓名、所屬分團、小隊、入團日期，以及是否擔任小隊長、副小隊長與任期。\n2. 孩子的進程紀錄：完成了哪些項目、哪一天完成、拿到哪些級別章與技能章（各分團的進程功能陸續上線）。\n3. 孩子的出席紀錄：每次集會出席或請假（包含您在網站上先幫孩子請的假）。\n4. 您的帳號名稱、您填寫的稱呼（例如「王小明媽媽」）。您的密碼會經過加密，任何人（包括團長）都看不到。\n5. 活動報名：您幫自己或家人報名活動時填的姓名、身分別、報名表上的回答，以及應繳金額與是否已繳。我們不經手付款，也不記錄任何付款資料。活動結束後，網站上的報名資料會自動清除；報名名單另存一份在團長的雲端硬碟作為存檔，由團長負責保管。\n我們不會蒐集孩子的生日、身分證字號、電話、地址或照片。唯一的例外：您申請「特殊表現紅章」時，可以自己選擇附上一張獎狀照片，只給團長與服務員審核用，審核後 30 天內自動刪除；請只拍獎狀，不要拍到孩子的臉。\n\n二、為什麼要記錄\n只用於本團的進程管理、出席統計、活動報名，以及讓您查看孩子的紀錄，不會用在其他地方，也不會提供給團外的人或廠商。\n\n三、誰看得到\n1. 您只看得到自己孩子的資料。\n2. 孩子所屬分團的團長與服務員看得到該分團的資料，用來點名、簽核與頒章；其他分團的團長、服務員看不到。\n3. 總團與系統管理員看得到全團資料，用來協助各分團與處理帳號問題。\n4. 孩子升上其他分團時，新分團的團長可以看到孩子之前的紀錄，讓進程接續。\n\n四、資料放在哪裡\n存放在本團管理的 Google 試算表，並每週自動備份到團長的 Google 雲端硬碟。只有團長與必要的管理人員可以開啟。\n\n五、保存多久\n孩子在團期間會一直保存。孩子離團後，團長會在【請填寫：例如 180 天】內把資料匿名化（看不出是誰）或完全刪除。備份檔會在【請填寫：例如 8 週】內自動輪替刪除。\n\n六、您的權利\n您可以隨時：\n1. 在「我的資料」頁查看我們記錄了什麼。\n2. 要求更正錯誤的資料。\n3. 在「我的資料」頁自行解除綁定（解除後您就看不到孩子的資料，孩子的紀錄不受影響）。\n4. 要求刪除您的帳號，或刪除孩子的全部資料。\n不同意本說明，就不會建立帳號，也不會留下任何紀錄；這不影響孩子參加團集會。\n\n七、聯絡誰\n有任何問題、要更正或刪除資料，請聯絡孩子所屬分團的團長，或：【請填寫：聯絡方式，例如 LINE 官方帳號「22團」】。",
  "roverConsentText": "您好：\n\n為了讓您隨時查看自己在 22 團羅浮群的紀錄，本團使用「22團網站」（涵蓋稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團）。在您建立帳號前，請先閱讀以下說明。\n\n一、我們會記錄哪些資料\n1. 您的姓名、所屬分團、群（小隊）、入團日期，以及擔任的職務與任期。\n2. 您的進程紀錄：完成了哪些項目、哪一天完成、拿到哪些級別章。\n3. 您的出席紀錄：每次集會出席或請假（包含您在網站上自己請的假）。\n4. 您的帳號名稱與稱呼。您的密碼會經過加密，任何人（包括群長、團長）都看不到。\n5. 活動報名：您報名活動時填的姓名、身分別、報名表上的回答，以及應繳金額與是否已繳。我們不經手付款，也不記錄任何付款資料。活動結束後，網站上的報名資料會自動清除；報名名單另存一份在團長的雲端硬碟作為存檔，由團長負責保管。\n6. 年度登記：您這一年是否續團、是否已向童軍會登記、應繳與已繳的登記費。\n我們不會在網站上蒐集您的生日、身分證字號、電話、地址或照片（向童軍會登記所需的資料仍依總會規定另外處理）。\n\n二、為什麼要記錄\n只用於本團的進程管理、出席統計、活動報名與年度登記，以及讓您查看自己的紀錄，不會用在其他地方，也不會提供給團外的人或廠商。\n\n三、誰看得到\n1. 您只看得到自己的資料。\n2. 羅浮群的群長與服務員看得到羅浮群的資料，用來點名、簽核與頒章；其他分團的團長、服務員看不到。\n3. 總團與系統管理員看得到全團資料，用來協助各分團與處理帳號問題。\n4. 您之前在其他分團的紀錄（例如童軍、行義時期）會跟著您，讓進程與服務紀錄接續。\n\n四、資料放在哪裡\n存放在本團管理的 Google 試算表，並每週自動備份到團長的 Google 雲端硬碟。只有團長與必要的管理人員可以開啟。\n\n五、保存多久\n您在團期間會一直保存。您離團後，團長會在【請填寫：例如 180 天】內把資料匿名化（看不出是誰）或完全刪除。備份檔會在【請填寫：例如 8 週】內自動輪替刪除。\n\n六、您的權利\n您可以隨時：\n1. 在「我的資料」頁查看我們記錄了什麼。\n2. 要求更正錯誤的資料。\n3. 要求停用或刪除您的帳號，或刪除您的全部資料。\n不同意本說明，就不會建立帳號，也不會留下任何紀錄；這不影響您參加羅浮群的活動。\n\n七、聯絡誰\n有任何問題、要更正或刪除資料，請聯絡羅浮群的群長，或：【請填寫：聯絡方式，例如 LINE 官方帳號「22團」】。",
  "sections": {
   "稚齡": {
@@ -3381,6 +3459,8 @@ function apiMe_(req, who) {
     staff: who.staff || [],
     isCentral: !!who.isCentral,
     canManageStaff: !!who.isCentral || !!who.isOwner,
+    // 有啟用榮譽章的分團（附錄第 101 點）：決定後台要不要顯示「榮譽章」
+    honorSecs: Logic.SECTIONS.filter(function (s) { return honorEnabled_(s); }),
     serverVersion: APP_VERSION, // 網頁用來檢查後端是否已部署新版本（附錄第 72 點）
     cubs: list,
     // 自己的申請：待審核的全部、已退回的最近 5 筆（已退回的姓名已清除，只留類型與團長備註）
@@ -3419,6 +3499,9 @@ function apiCubDetail_(req, who) {
   view.relation = binding.relation || Logic.RELATION.PARENT;
   // 小隊長用本人帳號可以幫小隊點名（附錄第 86 點）
   view.canSquadRoll = canSquadRoll_(binding, cub);
+  // 榮譽章（附錄第 101 點）：沒有啟用的分團是 null；未成年的本人帳號只能看、不能申請
+  view.honor = honorView_(cub, today_(), who.account.accountId);
+  if (view.honor && isSelf) view.honor.canApply = false;
   if (!pv.tabs.member_progress) { view.hasProgress = false; view.units = []; view.nextChallenge = null; view.progressDisabledByPerm = true; }
   if (!pv.tabs.member_attendance) { view.attendanceDisabledByPerm = true; view.attendance = { meetings: [], upcoming: [], counts: { attended: 0, late: 0, leave: 0 }, rate: null }; }
   return view;
@@ -3832,7 +3915,7 @@ function progressOf_(ctx, cubId) {
 }
 
 /** 進程級別的顯示名稱（剛入團不加「級」） */
-function levelLabel_(lv) { return lv === Logic.NEWBIE ? lv : lv + '級'; }
+function levelLabel_(lv) { return Logic.levelLabel(lv); }
 
 /** 依頒章紀錄重算目前級別（頒章、撤銷、補登後呼叫；只看這位團員所屬分團的級別） */
 function refreshCubLevel_(cubId) {
@@ -3883,6 +3966,8 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       // 家長回報、等服務員確認的筆數（附錄第 83 點）
       pendingReports: hasProgress ? pendingReports_().length : 0,
       // 家長說已繳、等團長對帳的筆數（只算自己管得到的活動；附錄第 84 點）
+      // 家長申請的紅章、等團部審核的筆數（附錄第 101 點）
+      honorPending: honorPendingCount_(),
       payReports: Logic.can(who.admin.role, 'manageEvents') ? payReportCount_(who) : 0,
       // LINE 推播額度（附錄第 73 點㉑）：只給總團與最高管理員（沒有最高管理員時團長）
       lineQuota: canManageAll_(who) ? lineQuota_() : null,
@@ -5407,6 +5492,7 @@ registerAdmin_('privacyExecute', 'privacy', function (req, who) {
     if (Logic.clean(req.confirmName) !== plan.cubName) throw new ApiError(ERR.BAD_INPUT, '輸入的姓名不符，未執行。');
     Object.keys(plan.updateRows).forEach(function (s) { updateRows_(s, plan.updateRows[s]); });
     Object.keys(plan.deleteRows).forEach(function (s) { deleteRows_(s, plan.deleteRows[s]); });
+    honorPrivacy_(cub.cubId, mode); // 榮譽章的申請說明與佐證照片一併清掉（附錄第 101 點）
     logOp_(who.account.accountId, mode === 'delete' ? '個資處理：完全刪除' : '個資處理：匿名化', '一位小狼', '', '');
     return { counts: plan.counts };
   });
@@ -6571,7 +6657,7 @@ function itemImpact_(newItems, category, unit) {
     if (b === Logic.STATUS.DONE_PENDING && a !== Logic.STATUS.DONE_PENDING) fromPending.push(c.name);
     if (b !== Logic.STATUS.DONE_PENDING && a === Logic.STATUS.DONE_PENDING) toPending.push(c.name);
   });
-  var label = category === Logic.CATEGORY.PROGRESS ? (unit === Logic.NEWBIE ? unit : unit + '級') : unit;
+  var label = category === Logic.CATEGORY.PROGRESS ? Logic.levelLabel(unit) : unit;
   var w = [];
   if (fromPending.length) w.push('這會讓 ' + fromPending.length + ' 位團員的「' + label + '」從「已完成待頒發」變成「進行中」：' + fromPending.join('、'));
   if (toPending.length) w.push('這會讓 ' + toPending.length + ' 位團員的「' + label + '」從「進行中」變成「已完成待頒發」：' + toPending.join('、'));
@@ -7326,6 +7412,420 @@ registerAdmin_('meetingPlanSave', 'signoff', function (req, who) {
   });
 });
 
+// ════════════════ HonorApi.js ════════════════
+/**
+ * 榮譽章：紅章、綠章、金章（SPEC 附錄第 101 點）
+ * 依《崇善童軍文教基金會榮譽制度暨獎學（助）金申請辦法》與小狼團紅章發放辦法：
+ * - 出席紅章：一般團集會準時、服裝儀容通過、全程參與，點名後由服務員勾選核發（遲到不發）。
+ * - 成績紅章：家長只填「達標科數」（系統不存分數），服務員確認後核發；每期不超過該期出席次數。
+ * - 特殊表現紅章：家長填事蹟，可附一張獎狀照片；團部審核後決定枚數。
+ * - 特殊活動紅章：大露營、童軍節等，由服務員一次發給多位（紅章或綠章）。
+ * - 換章：紅 5 → 綠 1、綠 5 → 金 1、金 3 → 可申請榮譽狀（Logic.honorTotals 計算，不另外存）。
+ * 一列一筆記在「榮譽章紀錄」。照片只放在雲端硬碟的系統資料夾（不進試算表、不公開），審核後過了保留天數自動刪除。
+ * 只有「待審核」的列可以刪（家長取消）；已核發的要撤銷只改狀態，並寫操作日誌。
+ */
+
+var HONOR_FOLDER_NAME = '22團榮譽章佐證照片（系統用，請勿公開分享）';
+var HONOR_MAX_PENDING = 10;
+var HONOR_MAX_COUNT = 10;
+
+/** 這個分團有沒有啟用榮譽章（小狼預設啟用；其他分團要自己在設定打開） */
+function honorEnabled_(section) {
+  var sec = Logic.sectionOf(section || curSec_()), values = loadSettings_().values;
+  if (sec === Logic.DEFAULT_SECTION) return values['啟用榮譽章'] !== false;
+  return values['啟用榮譽章（' + sec + '）'] === true;
+}
+
+function loadHonor_() {
+  if (!ss_().getSheetByName(SHEET.HONOR)) return [];
+  return readRows_(SHEET.HONOR).filter(function (r) { return Logic.clean(r[0]) && Logic.clean(r[1]); }).map(function (r) {
+    return {
+      id: Logic.clean(r[0]), cubId: Logic.clean(r[1]), type: Logic.clean(r[2]), kind: Logic.clean(r[3]) === '綠' ? '綠' : '紅',
+      count: Math.max(0, Math.floor(Number(r[4]) || 0)), date: dateStr_(r[5]), period: Logic.clean(r[6]), note: Logic.clean(r[7]),
+      status: Logic.clean(r[8]), applicant: Logic.clean(r[9]), asked: Math.max(0, Math.floor(Number(r[10]) || 0)), photoId: Logic.clean(r[11]),
+      handler: Logic.clean(r[12]), handledAt: Logic.clean(r[13]), section: Logic.sectionOf(r[14]), meetingId: Logic.clean(r[15]), reply: Logic.clean(r[16]),
+      _row: r._row
+    };
+  });
+}
+
+/** 第一次寫入前確定分頁存在（舊試算表還沒重新執行 setup 時自動補上；只新增分頁，不動其他資料） */
+function ensureHonorSheet_() {
+  if (!ss_().getSheetByName(SHEET.HONOR)) { ensureSheet_(SHEET.HONOR, { created: [], warnings: [], fixed: [] }); invalidate_(SHEET.HONOR); }
+}
+
+function honorRow_(h) {
+  return [h.id, h.cubId, h.type, h.kind, h.count, h.date, h.period, h.note, h.status, h.applicant || '', h.asked || '', h.photoId || '',
+    h.handler || '', h.handledAt || '', Logic.sectionOf(h.section) === Logic.DEFAULT_SECTION ? '' : Logic.sectionOf(h.section), h.meetingId || '', h.reply || ''];
+}
+
+function honorFolder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('HONOR_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* 資料夾被刪掉了，重建 */ } }
+  var folder = DriveApp.createFolder(HONOR_FOLDER_NAME);
+  props.setProperty('HONOR_FOLDER_ID', folder.getId());
+  return folder;
+}
+function trashHonorPhoto_(fileId) {
+  if (!fileId) return;
+  try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { /* 已經不在了 */ }
+}
+
+/** 某位團員某一期的出席次數（一般團集會）與已發的成績紅章 */
+function honorGradeState_(cubId, period, rows) {
+  var mById = {};
+  loadMeetings_().forEach(function (m) { if (m.enabled && Logic.isDateStr(m.date)) mById[m.meetingId] = m; });
+  var recs = loadAttendance_().filter(function (a) { return a.cubId === cubId && mById[a.meetingId]; })
+    .map(function (a) { return { meetingId: a.meetingId, date: mById[a.meetingId].date, status: a.status, type: mById[a.meetingId].type }; });
+  var issued = (rows || loadHonor_()).filter(function (h) { return h.cubId === cubId && h.type === '成績' && h.period === period.key && h.status === Logic.HONOR_STATUS.OK; })
+    .reduce(function (s, h) { return s + h.count; }, 0);
+  return { attended: Logic.honorAttended(recs, period), issued: issued };
+}
+
+/** 給家長看的榮譽章資料（白名單；不帶帳號ID、檔案ID） */
+function honorView_(cub, today, accountId) {
+  if (!honorEnabled_(cub.section) || cub.status === '已匿名') return null;
+  var all = loadHonor_(), rows = all.filter(function (h) { return h.cubId === cub.cubId; });
+  var period = Logic.honorPeriod(today), prev = Logic.honorPrevPeriod(period);
+  var st = Logic.HONOR_STATUS;
+  var one = function (h) { return { id: h.id, type: h.type, kind: h.kind, count: h.count, asked: h.asked, date: h.date, note: h.note, status: h.status, reply: h.reply, hasPhoto: !!h.photoId, mine: !!accountId && h.applicant === accountId }; };
+  var byDate = function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; };
+  return {
+    totals: Logic.honorTotals(rows), rate: Logic.HONOR_RATE,
+    canApply: cub.status === '在團',
+    periods: [period, prev].map(function (p) { var g = honorGradeState_(cub.cubId, p, all); return { key: p.key, label: p.label, attended: g.attended, issued: g.issued }; }),
+    pending: rows.filter(function (h) { return h.status === st.PENDING; }).sort(byDate).map(one),
+    recent: rows.filter(function (h) { return h.status === st.OK || h.status === st.NO; }).sort(byDate).slice(0, 30).map(one)
+  };
+}
+
+/** 家長端共用檢查：綁定、同意、家長權限、分團有啟用 */
+function honorBinding_(who, cubId) {
+  var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
+  var cub = binding && loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
+  if (!binding || !cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
+  if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+  if (isMinorSelf_(binding, cub.section)) throw new ApiError(ERR.FORBIDDEN, '申請要由家長的帳號操作。');
+  if (!honorEnabled_(cub.section)) throw new ApiError(ERR.FORBIDDEN, '這個分團目前沒有使用榮譽章。');
+  return cub;
+}
+
+/**
+ * 家長申請：{ cubId, type: '成績'|'特殊表現', … }
+ * 成績：count（達標科數）、period（這一期或上一期的鍵）、note（例如「下學期期末」）。系統不收分數。
+ * 特殊表現：title（比賽或事蹟）、date、photo（選填，JPEG data URL）、photoOk（附照片時必須同意）。
+ */
+function apiHonorApply_(req, who) {
+  var type = Logic.clean(req.type);
+  if (type !== '成績' && type !== '特殊表現') throw new ApiError(ERR.BAD_INPUT, '請選擇要申請成績紅章還是特殊表現紅章。');
+  var photo = type === '特殊表現' && req.photo ? req.photo : '';
+  if (photo && !Logic.isHonorPhoto(photo)) throw new ApiError(ERR.BAD_INPUT, '照片格式不對或太大，請重新選一張。');
+  if (photo && req.photoOk !== true) throw new ApiError(ERR.BAD_INPUT, '請先勾選同意上傳照片。');
+  return withLock_(function () {
+    var cub = honorBinding_(who, Logic.clean(req.cubId));
+    if (cub.status !== '在團') throw new ApiError(ERR.BAD_INPUT, '在團的團員才能申請。');
+    var today = today_(), rows = loadHonor_();
+    var mine = rows.filter(function (h) { return h.cubId === cub.cubId && h.status === Logic.HONOR_STATUS.PENDING; });
+    if (mine.length >= HONOR_MAX_PENDING) throw new ApiError(ERR.BAD_INPUT, '等待審核的申請太多了，請等團部審核後再申請。');
+    var h = { id: newId_('H', rows.map(function (x) { return x.id; })), cubId: cub.cubId, type: type, kind: '紅', count: 0, status: Logic.HONOR_STATUS.PENDING,
+      applicant: who.account.accountId, section: cub.section };
+    if (type === '成績') {
+      var n = Math.floor(Number(req.count));
+      if (!(n >= 1 && n <= 30)) throw new ApiError(ERR.BAD_INPUT, '請填寫達標科數（1～30）。');
+      var cur = Logic.honorPeriod(today), prev = Logic.honorPrevPeriod(cur);
+      var p = Logic.clean(req.period) === prev.key ? prev : cur;
+      if (mine.some(function (x) { return x.type === '成績' && x.period === p.key; })) throw new ApiError(ERR.BAD_INPUT, '這一期已經有一筆成績紅章在等審核，請先等團部處理，或取消後重新申請。');
+      h.asked = n; h.date = today; h.period = p.key; h.note = Logic.clean(req.note).slice(0, 60);
+    } else {
+      var title = Logic.clean(req.title).slice(0, 80), date = Logic.clean(req.date) || today;
+      if (!title) throw new ApiError(ERR.BAD_INPUT, '請填寫比賽名稱、名次或事蹟。');
+      if (!Logic.isDateStr(date) || date > today) throw new ApiError(ERR.BAD_INPUT, '請填寫正確的日期（不能是未來的日期）。');
+      h.asked = 0; h.date = date; h.period = Logic.honorPeriod(date).key; h.note = title;
+      if (photo) {
+        var blob = Utilities.newBlob(Utilities.base64Decode(photo.slice(photo.indexOf(',') + 1)), 'image/jpeg', h.id + '.jpg');
+        h.photoId = honorFolder_().createFile(blob).getId();
+      }
+    }
+    ensureHonorSheet_();
+    appendRows_(SHEET.HONOR, [honorRow_(h)]);
+    logOp_(who.account.accountId, '申請' + type + '紅章', cub.cubId, '', h.id + (h.photoId ? '（附照片）' : ''));
+    return { id: h.id };
+  });
+}
+AUTHED_ACTIONS.honorApply = apiHonorApply_;
+
+/** 家長取消自己還沒審核的申請（刪掉那一列與照片） */
+function apiHonorCancel_(req, who) {
+  return withLock_(function () {
+    var cub = honorBinding_(who, Logic.clean(req.cubId));
+    var h = loadHonor_().filter(function (x) { return x.id === Logic.clean(req.id) && x.cubId === cub.cubId; })[0];
+    if (!h || h.status !== Logic.HONOR_STATUS.PENDING || h.applicant !== who.account.accountId) throw new ApiError(ERR.NOT_FOUND, '找不到這筆申請，可能已經審核了。');
+    trashHonorPhoto_(h.photoId);
+    deleteRows_(SHEET.HONOR, [h._row]);
+    logOp_(who.account.accountId, '取消紅章申請', cub.cubId, h.id, '');
+    return { removed: 1 };
+  });
+}
+AUTHED_ACTIONS.honorCancel = apiHonorCancel_;
+
+// ───────────── 後台 ─────────────
+
+function requireHonor_() { if (!honorEnabled_()) throw new ApiError(ERR.FORBIDDEN, curSec_() + '目前沒有使用榮譽章，可以在「設定」打開。'); }
+
+/** 目前分團等待審核的申請筆數（後台首頁提醒用） */
+function honorPendingCount_() {
+  if (!honorEnabled_()) return 0;
+  var mine = {};
+  secCubs_().forEach(function (c) { mine[c.cubId] = true; });
+  return loadHonor_().filter(function (h) { return h.status === Logic.HONOR_STATUS.PENDING && mine[h.cubId]; }).length;
+}
+
+/** 找目前分團的一筆紀錄 */
+function findHonor_(id, rows) {
+  var h = (rows || loadHonor_()).filter(function (x) { return x.id === Logic.clean(id); })[0];
+  if (!h) throw new ApiError(ERR.NOT_FOUND, '找不到這筆紀錄，請重新整理。');
+  findCub_(h.cubId); // 不在目前分團會丟 NOT_FOUND
+  return h;
+}
+
+registerAdmin_('honorList', 'signoff', function (req, who) {
+  if (!honorEnabled_()) return { enabled: false, pending: [], cubs: [], period: null };
+  var today = today_(), period = Logic.honorPeriod(today), all = loadHonor_(), acc = accountsById_();
+  var cubs = secCubs_().filter(function (c) { return c.status === '在團' || c.status === Logic.TRIAL; }), by = {};
+  secCubs_().forEach(function (c) { by[c.cubId] = c; });
+  var per = {};
+  all.forEach(function (h) { if (by[h.cubId]) (per[h.cubId] = per[h.cubId] || []).push(h); });
+  return {
+    enabled: true, today: today, period: { key: period.key, label: period.label }, rate: Logic.HONOR_RATE,
+    canRevoke: Logic.can(who.admin.role, 'award'),
+    pending: all.filter(function (h) { return h.status === Logic.HONOR_STATUS.PENDING && by[h.cubId]; }).map(function (h) {
+      var c = by[h.cubId], out = { id: h.id, cubId: c.cubId, name: c.name, squad: c.squad, type: h.type, asked: h.asked, date: h.date, note: h.note, hasPhoto: !!h.photoId,
+        by: (acc[h.applicant] || {}).nickname || '（帳號已刪除）' };
+      if (h.type === '成績') {
+        var p = Logic.honorPeriodOfKey(h.period) || period, g = honorGradeState_(c.cubId, p, all);
+        out.period = p.label; out.attended = g.attended; out.issued = g.issued; out.grant = Logic.honorGradeGrant(h.asked, g.attended, g.issued);
+      }
+      return out;
+    }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }),
+    cubs: cubs.map(function (c) {
+      var t = Logic.honorTotals(per[c.cubId] || []);
+      return { cubId: c.cubId, name: c.name, squad: c.squad, red: t.red, hold: t.hold, certs: t.certs, canApply: t.canApply };
+    }),
+    squads: squadsOf_(cubs)
+  };
+});
+
+/** 一位團員的全部紀錄 */
+registerAdmin_('honorCub', 'signoff', function (req) {
+  requireHonor_();
+  var cub = findCub_(req.cubId), names = adminNames_();
+  var rows = loadHonor_().filter(function (h) { return h.cubId === cub.cubId; });
+  return {
+    cub: { cubId: cub.cubId, name: cub.name, squad: cub.squad }, totals: Logic.honorTotals(rows), rate: Logic.HONOR_RATE,
+    rows: rows.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, 300).map(function (h) {
+      return { id: h.id, type: h.type, kind: h.kind, count: h.count, date: h.date, note: h.note, status: h.status, reply: h.reply, by: names[h.handler] || '' };
+    })
+  };
+});
+
+/** 看佐證照片（只有可以審核的人；回傳 data URL，不給雲端硬碟連結） */
+registerAdmin_('honorPhoto', 'signoff', function (req) {
+  requireHonor_();
+  var h = findHonor_(req.id);
+  if (!h.photoId) throw new ApiError(ERR.NOT_FOUND, '這筆申請沒有照片，或照片已經過了保留期限。');
+  try {
+    var blob = DriveApp.getFileById(h.photoId).getBlob();
+    return { photo: 'data:image/jpeg;base64,' + Utilities.base64Encode(blob.getBytes()) };
+  } catch (e) { throw new ApiError(ERR.NOT_FOUND, '照片已經不在了。'); }
+});
+
+/** 審核：{ id, ok, count, kind, reply }。ok=true 核發（特殊表現由團部決定枚數；成績依達標科數並套用出席上限），false＝這次不核發 */
+registerAdmin_('honorReview', 'signoff', function (req, who) {
+  requireHonor_();
+  var reply = Logic.clean(req.reply).slice(0, 80);
+  return withLock_(function () {
+    var all = loadHonor_(), h = findHonor_(req.id, all);
+    if (h.status !== Logic.HONOR_STATUS.PENDING) throw new ApiError(ERR.NOT_FOUND, '這筆申請已經處理過了，請重新整理。');
+    var before = h.status;
+    if (req.ok === false) {
+      h.status = Logic.HONOR_STATUS.NO; h.count = 0;
+    } else {
+      var n = Math.floor(Number(req.count));
+      if (h.type === '成績') {
+        if (!(n >= 1 && n <= 30)) n = h.asked;
+        var p = Logic.honorPeriodOfKey(h.period) || Logic.honorPeriod(today_()), g = honorGradeState_(h.cubId, p, all);
+        var grant = Logic.honorGradeGrant(n, g.attended, g.issued);
+        if (!grant) throw new ApiError(ERR.BAD_INPUT, '這一期的成績紅章已經發到出席次數的上限（出席 ' + g.attended + ' 次、已發 ' + g.issued + ' 枚）。可以等出席次數增加後再核發，或按「這次不核發」。');
+        h.count = grant;
+        if (grant < n && !reply) reply = '達標 ' + n + ' 科，依本期出席 ' + g.attended + ' 次核發 ' + grant + ' 枚';
+      } else {
+        if (!(n >= 1 && n <= HONOR_MAX_COUNT)) throw new ApiError(ERR.BAD_INPUT, '請填寫要核發的枚數（1～' + HONOR_MAX_COUNT + '）。');
+        h.count = n;
+        h.kind = Logic.clean(req.kind) === '綠' ? '綠' : '紅';
+      }
+      h.status = Logic.HONOR_STATUS.OK;
+    }
+    h.handler = who.account.accountId; h.handledAt = nowStamp_(); h.reply = reply;
+    // 保留天數設 0：審核完就刪照片
+    if (h.photoId && Number(loadSettings_().values['榮譽章照片保留天數']) === 0) { trashHonorPhoto_(h.photoId); h.photoId = ''; }
+    updateRows_(SHEET.HONOR, [{ row: h._row, values: honorRow_(h) }]);
+    logOp_(who.account.accountId, '審核紅章申請', h.cubId, before, h.id + ' ' + h.status + (h.count ? ' ' + h.kind + '章 ' + h.count + ' 枚' : ''));
+    return { status: h.status, count: h.count };
+  });
+});
+
+/**
+ * 直接發章：{ cubIds, type, kind, count, date, note }
+ * 特殊活動、其他、特殊表現：每人發 count 枚。成績：每人最多發到該期出席次數的上限（超過的自動減少，0 枚的略過）。
+ */
+registerAdmin_('honorGrant', 'signoff', function (req, who) {
+  requireHonor_();
+  var type = Logic.clean(req.type), kind = Logic.clean(req.kind) === '綠' ? '綠' : '紅';
+  if (Logic.HONOR_TYPES.indexOf(type) < 0 || type === '出席') throw new ApiError(ERR.BAD_INPUT, '請選擇類別（成績、特殊表現、特殊活動或其他）。出席紅章請在點名頁核發。');
+  var n = Math.floor(Number(req.count));
+  if (!(n >= 1 && n <= (type === '成績' ? 30 : HONOR_MAX_COUNT))) throw new ApiError(ERR.BAD_INPUT, '請填寫枚數（1～' + (type === '成績' ? 30 : HONOR_MAX_COUNT) + '）。');
+  if (type === '成績') kind = '紅';
+  var date = Logic.clean(req.date) || today_();
+  if (!Logic.isDateStr(date) || date > today_()) throw new ApiError(ERR.BAD_INPUT, '請填寫正確的日期（不能是未來的日期）。');
+  var note = Logic.clean(req.note).slice(0, 80);
+  if (!note && type !== '成績') throw new ApiError(ERR.BAD_INPUT, '請填寫說明（例如活動名稱）。');
+  var ids = (Array.isArray(req.cubIds) ? req.cubIds : []).map(Logic.clean).filter(String);
+  if (!ids.length || ids.length > 200) throw new ApiError(ERR.BAD_INPUT, '請先勾選要發章的團員。');
+  return withLock_(function () {
+    var all = loadHonor_(), used = all.map(function (x) { return x.id; }), period = Logic.honorPeriod(date), seen = {}, add = [], capped = 0, skipped = 0;
+    ids.forEach(function (id) {
+      if (seen[id]) return;
+      seen[id] = true;
+      var cub = findCub_(id), count = n;
+      if (type === '成績') {
+        var g = honorGradeState_(cub.cubId, period, all);
+        count = Logic.honorGradeGrant(n, g.attended, g.issued);
+        if (count < n) capped++;
+        if (!count) { skipped++; return; }
+      }
+      var h = { id: newId_('H', used), cubId: cub.cubId, type: type, kind: kind, count: count, date: date, period: period.key, note: note, status: Logic.HONOR_STATUS.OK,
+        handler: who.account.accountId, handledAt: nowStamp_(), section: cub.section };
+      used.push(h.id);
+      add.push(honorRow_(h));
+    });
+    if (add.length) {
+      ensureHonorSheet_();
+      appendRows_(SHEET.HONOR, add);
+      logOp_(who.account.accountId, '發' + type + kind + '章', add.length + ' 位', '', date + ' 每人 ' + n + ' 枚' + (note ? '：' + note : ''));
+    }
+    return { added: add.length, capped: capped, skipped: skipped };
+  });
+});
+
+/** 撤銷一筆已核發的紀錄（只改狀態，紀錄留著）。團長 */
+registerAdmin_('honorRevoke', 'award', function (req, who) {
+  requireHonor_();
+  return withLock_(function () {
+    var h = findHonor_(req.id);
+    if (h.status !== Logic.HONOR_STATUS.OK) throw new ApiError(ERR.BAD_INPUT, '只有已核發的紀錄可以撤銷。');
+    var before = h.type + ' ' + h.kind + '章 ' + h.count + ' 枚 ' + h.date;
+    h.status = Logic.HONOR_STATUS.REVOKED; h.reply = Logic.clean(req.reply).slice(0, 80) || h.reply;
+    h.handler = who.account.accountId; h.handledAt = nowStamp_();
+    updateRows_(SHEET.HONOR, [{ row: h._row, values: honorRow_(h) }]);
+    logOp_(who.account.accountId, '撤銷榮譽章', h.cubId, before, h.id + ' ' + h.status);
+    return { status: h.status };
+  });
+});
+
+/** 登記已申請榮譽狀（每張用掉 3 枚金章）。團長 */
+registerAdmin_('honorCert', 'award', function (req, who) {
+  requireHonor_();
+  var date = Logic.clean(req.date) || today_();
+  if (!Logic.isDateStr(date) || date > today_()) throw new ApiError(ERR.BAD_INPUT, '請填寫正確的日期（不能是未來的日期）。');
+  return withLock_(function () {
+    var cub = findCub_(req.cubId), all = loadHonor_();
+    var t = Logic.honorTotals(all.filter(function (h) { return h.cubId === cub.cubId; }));
+    if (t.canApply < 1) throw new ApiError(ERR.BAD_INPUT, '金章滿 ' + Logic.HONOR_RATE.goldPerCert + ' 枚才能申請榮譽狀。');
+    var h = { id: newId_('H', all.map(function (x) { return x.id; })), cubId: cub.cubId, type: Logic.HONOR_CERT, kind: '紅', count: 1, date: date, period: Logic.honorPeriod(date).key,
+      note: Logic.clean(req.note).slice(0, 80), status: Logic.HONOR_STATUS.OK, handler: who.account.accountId, handledAt: nowStamp_(), section: cub.section };
+    appendRows_(SHEET.HONOR, [honorRow_(h)]);
+    logOp_(who.account.accountId, '登記榮譽狀申請', cub.cubId, '', h.id + ' ' + date);
+    return { id: h.id };
+  });
+});
+
+// ───────────── 出席紅章（點名之後） ─────────────
+
+/** 這場集會誰可以拿出席紅章：準時出席的人（遲到、請假不發）；has＝已經發了 */
+registerAdmin_('honorAttendGet', 'attendance', function (req) {
+  var m = findMeeting_(req.meetingId);
+  if (!honorEnabled_() || m.type !== '一般') return { enabled: false, cubs: [] };
+  var st = {}, has = {};
+  loadAttendance_().forEach(function (a) { if (a.meetingId === m.meetingId) st[a.cubId] = a.status; });
+  loadHonor_().forEach(function (h) { if (h.type === '出席' && h.meetingId === m.meetingId && h.status === Logic.HONOR_STATUS.OK) has[h.cubId] = true; });
+  var cubs = cubsOnDate_(m.date, m.type).filter(function (c) { return st[c.cubId] === '出席'; });
+  return { enabled: true, saved: Object.keys(has).length > 0,
+    cubs: cubs.map(function (c) { return { cubId: c.cubId, name: c.name, squad: c.squad, has: !!has[c.cubId] }; }) };
+});
+
+/** 儲存出席紅章：{ meetingId, cubIds }＝這場集會（目前分團）要發的人；沒勾到的把先前發的拿掉 */
+registerAdmin_('honorAttendSave', 'attendance', function (req, who) {
+  requireHonor_();
+  var want = {};
+  (Array.isArray(req.cubIds) ? req.cubIds : []).slice(0, 500).forEach(function (id) { want[Logic.clean(id)] = true; });
+  return withLock_(function () {
+    var m = findMeeting_(req.meetingId);
+    if (m.type !== '一般') throw new ApiError(ERR.BAD_INPUT, '出席紅章只在一般團集會核發；大活動請到「榮譽章 → 發章」選特殊活動。');
+    if (m.date > today_()) throw new ApiError(ERR.BAD_INPUT, '集會還沒到，不能先發出席紅章。');
+    var st = {}, mine = {};
+    loadAttendance_().forEach(function (a) { if (a.meetingId === m.meetingId) st[a.cubId] = a.status; });
+    cubsOnDate_(m.date, m.type).forEach(function (c) { mine[c.cubId] = c; });
+    var all = loadHonor_(), used = all.map(function (x) { return x.id; }), cur = {};
+    all.forEach(function (h) { if (h.type === '出席' && h.meetingId === m.meetingId && h.status === Logic.HONOR_STATUS.OK && mine[h.cubId]) cur[h.cubId] = h; });
+    var add = [], del = [], period = Logic.honorPeriod(m.date);
+    Object.keys(mine).forEach(function (id) {
+      var ok = want[id] && st[id] === '出席';
+      if (ok && !cur[id]) {
+        var h = { id: newId_('H', used), cubId: id, type: '出席', kind: '紅', count: 1, date: m.date, period: period.key, note: m.name, status: Logic.HONOR_STATUS.OK,
+          handler: who.account.accountId, handledAt: nowStamp_(), section: mine[id].section, meetingId: m.meetingId };
+        used.push(h.id); add.push(honorRow_(h));
+      } else if (!ok && cur[id]) del.push(cur[id]._row);
+    });
+    // 先刪再加（刪除會讓列號位移，新增一律接在最後面）
+    if (del.length) deleteRows_(SHEET.HONOR, del);
+    if (add.length) { ensureHonorSheet_(); appendRows_(SHEET.HONOR, add); }
+    if (add.length || del.length) logOp_(who.account.accountId, '出席紅章', m.meetingId, '', m.date + ' 發 ' + add.length + ' 位、取消 ' + del.length + ' 位');
+    return { added: add.length, removed: del.length, total: Object.keys(cur).length + add.length - del.length };
+  });
+});
+
+// ───────────── 清理 ─────────────
+
+/** 每日排程：審核後超過保留天數的佐證照片丟進垃圾桶，並清掉紀錄上的檔案ID */
+function purgeHonorPhotos_() {
+  if (!ss_().getSheetByName(SHEET.HONOR)) return 0;
+  var keep = Number(loadSettings_().values['榮譽章照片保留天數']);
+  if (!(keep >= 0)) keep = 30;
+  var today = today_();
+  return withLock_(function () {
+    var upd = [];
+    loadHonor_().forEach(function (h) {
+      if (!h.photoId || h.status === Logic.HONOR_STATUS.PENDING) return;
+      var day = Logic.isDateStr(h.handledAt.slice(0, 10)) ? h.handledAt.slice(0, 10) : h.date;
+      if (Logic.isDateStr(day) && (Date.parse(today) - Date.parse(day)) / 86400000 < keep) return;
+      trashHonorPhoto_(h.photoId);
+      h.photoId = '';
+      upd.push({ row: h._row, values: honorRow_(h) });
+    });
+    updateRows_(SHEET.HONOR, upd);
+    return upd.length;
+  });
+}
+
+/** 個資處理（匿名化、完全刪除）時：這位團員的申請說明與照片一併清掉（枚數留著不影響統計；完全刪除則整列刪掉） */
+function honorPrivacy_(cubId, mode) {
+  if (!ss_().getSheetByName(SHEET.HONOR)) return;
+  var rows = loadHonor_().filter(function (h) { return h.cubId === cubId; });
+  rows.forEach(function (h) { trashHonorPhoto_(h.photoId); });
+  if (mode === 'delete') { deleteRows_(SHEET.HONOR, rows.map(function (h) { return h._row; })); return; }
+  updateRows_(SHEET.HONOR, rows.map(function (h) { h.photoId = ''; if (h.type === '特殊表現') h.note = ''; h.reply = ''; return { row: h._row, values: honorRow_(h) }; }));
+}
+
 // ════════════════ IoApi.js ════════════════
 // 匯入與匯出（SPEC 附錄第 85 點）：舊的頒章紀錄、舊的出席紀錄、活動、單一團員的完整紀錄。
 // 匯入一律「全部檢查通過才寫入」，而且只新增、不覆蓋既有紀錄；dryRun=true 只檢查不寫入（給畫面預覽）。
@@ -7573,7 +8073,7 @@ function scanCubs_(ctx, cubs) {
   return { pending: pending, waiting: waiting, near: near, due: due };
 }
 
-function unitLabel_(p) { return p.category === Logic.CATEGORY.PROGRESS ? (p.unit === Logic.NEWBIE ? p.unit : p.unit + '級') : p.unit + '技能章'; }
+function unitLabel_(p) { return p.category === Logic.CATEGORY.PROGRESS ? Logic.levelLabel(p.unit) : p.unit + '技能章'; }
 /** 網站網址（結尾有 /）：指令碼屬性 WEB_URL → GitHub 正式網站（SPEC 附錄第 59 點：正式網站是 GitHub Pages） */
 function webUrl_() {
   var p = PropertiesService.getScriptProperties().getProperty('WEB_URL');
@@ -7781,6 +8281,7 @@ function isOwnTrigger_(e) {
 }
 function runDaily_() {
   DB_CACHE_ = {};
+  try { purgeHonorPhotos_(); } catch (e) { console.error('榮譽章照片清理失敗：' + (e && e.message)); }
   try { purgeEndedEvents_(); } catch (e) { console.error('活動封存失敗：' + (e && e.message)); }
   DB_CACHE_ = {};
   notifySafely_(false);
@@ -7960,7 +8461,7 @@ function lineProgressText_(cub, view) {
   if (cub.status === Logic.TRIAL) return head + '\n體驗中' + (view.trial ? '：已出席 ' + view.trial.count + '／' + view.trial.need + ' 次' : '');
   if (view.hasProgress === false || !view.units.length) return head + '\n出席 ' + view.attendance.counts.attended + ' 次、請假 ' + view.attendance.counts.leave + ' 次';
   var S = Logic.STATUS, prog = view.units.filter(function (u) { return u.category === Logic.CATEGORY.PROGRESS; });
-  var lv = function (u) { return u === Logic.NEWBIE ? u : u + '級'; };
+  var lv = function (u) { return Logic.levelLabel(u); };
   var lines = [head, '目前：' + (view.cub.currentLevel ? lv(view.cub.currentLevel) : '還沒拿到第一個級別')];
   prog.filter(function (u) { return u.status === S.IN_PROGRESS || u.status === S.DONE_PENDING; }).slice(0, 2).forEach(function (u) {
     lines.push(u.status === S.DONE_PENDING ? '🎉 ' + lv(u.unit) + '項目都完成了，等待頒章' : '挑戰中：' + lv(u.unit) + ' ⭐ ' + u.done + '／' + u.total);
