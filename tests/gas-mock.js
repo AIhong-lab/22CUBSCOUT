@@ -123,15 +123,17 @@ function loadGas(opts = {}) {
   const mkHtml = (content) => { const o = { kind: 'html', content, meta: {}, getContent: () => o.content, setTitle(t) { o.title = t; return o; }, addMetaTag(k, v) { o.meta[k] = v; return o; } }; return o; };
   drive.api = {
     Access: { ANYONE: 'ANYONE', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' },
-    getFileById: (id) => ({
+    getFileById: (id) => { const bf = (drive.blobs || []).find((f) => f.id === id); if (bf) { if (bf.trashed) throw new Error('找不到檔案'); return { getId: () => id, getBlob: () => ({ getBytes: () => bf.bytes }), setTrashed: (v) => { bf.trashed = v; } }; } return ({
       moveTo: (folder) => { drive.moved.push([id, folder.getId()]); },
       getSharingAccess: () => drive.sharing.file,
       makeCopy: (name) => { if (drive.failCopy) throw new Error('模擬複製失敗'); const f = { name, created: clock, trashed: false, getName: () => f.name, getDateCreated: () => new RealDate(f.created), setTrashed: (v) => { f.trashed = v; } }; drive.files.push(f); clock += 1000; return f; },
-    }),
-    createFolder: (name) => { drive.folders = (drive.folders || []).concat([name]); return { getId: () => 'FOLDER-' + drive.folders.length, getName: () => name }; },
+    }); },
+    createFolder: (name) => { drive.folders = (drive.folders || []).concat([name]); return drive.api.getFolderById('FOLDER-' + drive.folders.length); },
     getFolderById: (fid) => ({
       getId: () => fid,
       getSharingAccess: () => drive.sharing.folder,
+      // 上傳的檔案（榮譽章佐證照片）：放在 drive.blobs，不和備份檔混在一起
+      createFile: (blob) => { drive.blobs = drive.blobs || []; const f = { id: 'BLOB-' + (drive.blobs.length + 1), folder: fid, name: blob.name, type: blob.type, bytes: blob.bytes, trashed: false }; drive.blobs.push(f); return { getId: () => f.id }; },
       getFiles: () => { const list = drive.files.filter((f) => !f.trashed); let i = 0; return { hasNext: () => i < list.length, next: () => list[i++] }; },
     }),
   };
@@ -157,6 +159,8 @@ function loadGas(opts = {}) {
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ t, setMimeType() { return this; } }) },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
+      base64Decode: (t) => [...Buffer.from(t, 'base64')], base64Encode: (b) => Buffer.from(b).toString('base64'),
+      newBlob: (bytes, type, name) => ({ bytes, type, name, getBytes: () => bytes }),
       computeHmacSha256Signature: (v, k) => toSigned(crypto.createHmac('sha256', k).update(v, 'utf8').digest()),
       computeDigest: (a, s) => toSigned(crypto.createHash('sha256').update(s, 'utf8').digest()),
       formatDate: (d, tz, fmt) => {

@@ -357,6 +357,8 @@ var Logic = (function () {
     { key: '允許外部網頁連線', type: 'bool', def: true, desc: '是：GitHub 等外部網頁也能連到後端（舊做法）。否：只有放在 GAS 上的網頁能用（鎖在 GAS）。請先確認 GAS 版網頁可以正常登入，再改成「否」' },
     { key: '開放家長回報進程', type: 'bool', def: true, desc: '是：家長可以在孩子的闖關畫面回報「在家完成了」，服務員確認後才算完成。否：只能由服務員簽核' },
     { key: '開放小隊長點名', type: 'bool', def: true, desc: '是：童軍以上的正副小隊長，用自己的本人帳號可以幫自己的小隊點當天的名。否：只有團長、服務員能點名' },
+    { key: '啟用榮譽章', scope: 'section', secDef: false, type: 'bool', def: true, desc: '是：這個分團使用榮譽章（紅章、綠章、金章），家長可以申請成績與特殊表現紅章。否：不顯示' },
+    { key: '榮譽章照片保留天數', type: 'int', def: 30, min: 0, max: 365, desc: '特殊表現紅章的佐證照片，審核後保留幾天再自動刪除；填 0 表示審核完當天就刪' },
     { key: '每日註冊申請上限', type: 'int', def: 30, min: 5, max: 500, desc: '24 小時內最多幾個新帳號送出註冊申請，超過就暫停註冊（防止濫用）' }
   ];
   // 晉級所需技能章枚數（附錄第 96 點）：小狼用原本的鍵；預設 0＝不要求。官方枚數請團長自己查證後填
@@ -367,7 +369,7 @@ var Logic = (function () {
   // 各分團自己的設定（附錄第 73 點⑥⑧）：小狼用原本的鍵，其他分團的鍵後面加「（分團）」；沒填就用預設值，不算錯誤
   SETTINGS.filter(function (s) { return s.scope === 'section'; }).forEach(function (s) {
     SECTIONS.filter(function (sec) { return sec !== DEFAULT_SECTION; }).forEach(function (sec) {
-      SETTINGS.push({ key: s.key + '（' + sec + '）', base: s.key, section: sec, scope: 'section', optional: true, type: s.type, def: s.def, min: s.min, max: s.max, desc: sec + '：' + s.desc });
+      SETTINGS.push({ key: s.key + '（' + sec + '）', base: s.key, section: sec, scope: 'section', optional: true, type: s.type, def: s.secDef === undefined ? s.def : s.secDef, min: s.min, max: s.max, desc: sec + '：' + s.desc });
     });
   });
   // 進程模組的設定（附錄第 73 點⑩）：小狼用原本的鍵（scope 'cub'）；其他有進程的分團各一組，鍵後面加「（分團）」
@@ -848,6 +850,74 @@ var Logic = (function () {
 
   /** 章的圖片：前端縮小後的 data URL（png／jpeg／webp），放得進試算表一格 */
   function isUnitImage(s) { return typeof s === 'string' && s.length <= 45000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s); }
+
+  // ───────────── 榮譽章（紅章、綠章、金章；SPEC 附錄第 101 點） ─────────────
+  var HONOR_TYPES = ['出席', '成績', '特殊表現', '特殊活動', '其他'];
+  var HONOR_CERT = '榮譽狀';
+  var HONOR_KINDS = ['紅', '綠'];
+  var HONOR_STATUS = { PENDING: '待審核', OK: '已核發', NO: '不核發', REVOKED: '已撤銷' };
+  var HONOR_RATE = { redPerGreen: 5, greenPerGold: 5, goldPerCert: 3 };
+
+  /** 某一天屬於哪一期：第一期 5～10 月、第二期 11 月～隔年 4 月（鍵用開始那一年） */
+  function honorPeriod(date) {
+    if (!isDateStr(date)) return null;
+    var y = Number(date.slice(0, 4)), m = Number(date.slice(5, 7));
+    if (m >= 5 && m <= 10) return { key: y + '-1', label: y + ' 年第一期（5～10 月）', start: y + '-05-01', end: y + '-10-31' };
+    if (m <= 4) y -= 1;
+    return { key: y + '-2', label: y + ' 年第二期（11 月～隔年 4 月）', start: y + '-11-01', end: (y + 1) + '-04-30' };
+  }
+  /** 期別鍵 → 期別（'2026-1'） */
+  function honorPeriodOfKey(key) {
+    var m = /^(\d{4})-([12])$/.exec(clean(key));
+    return m ? honorPeriod(m[1] + (m[2] === '1' ? '-05-01' : '-11-01')) : null;
+  }
+  function honorPrevPeriod(p) { return honorPeriod(addDays(p.start, -1)); }
+  function addDays(dateStr, n) {
+    var d = new Date(Date.UTC(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)) + n));
+    var z = function (x) { return (x < 10 ? '0' : '') + x; };
+    return d.getUTCFullYear() + '-' + z(d.getUTCMonth() + 1) + '-' + z(d.getUTCDate());
+  }
+
+  /**
+   * 換章統計：只算「已核發」的列。紅章 5 枚換綠章 1 枚、綠章 5 枚換金章 1 枚、金章 3 枚可申請榮譽狀。
+   * @param {Array<{type, kind, count, status}>} rows
+   * @return {{red, greenDirect, green, gold, certs, hold:{gold, green, red}, canApply}}
+   *   red＝累計紅章；green＝累計綠章（直接發的＋紅章換的）；gold＝累計金章；hold＝換完後手上的；canApply＝還能申請幾張榮譽狀
+   */
+  function honorTotals(rows) {
+    var red = 0, greenDirect = 0, certs = 0;
+    (rows || []).forEach(function (r) {
+      if (r.status !== HONOR_STATUS.OK) return;
+      var n = Math.max(0, Math.floor(Number(r.count) || 0));
+      if (r.type === HONOR_CERT) certs += n;
+      else if (r.kind === '綠') greenDirect += n;
+      else red += n;
+    });
+    var green = greenDirect + Math.floor(red / HONOR_RATE.redPerGreen);
+    var gold = Math.floor(green / HONOR_RATE.greenPerGold);
+    var holdGold = Math.max(0, gold - certs * HONOR_RATE.goldPerCert);
+    return { red: red, greenDirect: greenDirect, green: green, gold: gold, certs: certs,
+      hold: { gold: holdGold, green: green % HONOR_RATE.greenPerGold, red: red % HONOR_RATE.redPerGreen },
+      canApply: Math.floor(holdGold / HONOR_RATE.goldPerCert) };
+  }
+
+  /** 成績紅章：每期不超過該期出席次數。回傳這次實際可以發幾枚 */
+  function honorGradeGrant(want, attended, issued) {
+    var w = Math.max(0, Math.floor(Number(want) || 0));
+    return Math.max(0, Math.min(w, Math.max(0, attended) - Math.max(0, issued)));
+  }
+
+  /** 某一期「一般」團集會的出席次數（遲到算；大活動、寒暑令營不算） */
+  function honorAttended(records, period) {
+    var seen = {};
+    (records || []).forEach(function (a) {
+      if (isPresent(a.status) && (a.type || '一般') === '一般' && isDateStr(a.date) && a.date >= period.start && a.date <= period.end) seen[a.meetingId || a.date] = true;
+    });
+    return Object.keys(seen).length;
+  }
+
+  /** 佐證照片：JPEG 的 data URL，約 450KB 以內 */
+  function isHonorPhoto(s) { return typeof s === 'string' && s.length <= 620000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(s); }
 
   /**
    * 體驗者的進度：只算「一般」且「計入進程」的團集會出席（遲到算出席；大活動、請假不算）。
@@ -1843,6 +1913,7 @@ var Logic = (function () {
     isLocked: isLocked, isGlobalBindLocked: isGlobalBindLocked,
     latestConsentVersion: latestConsentVersion, needsReconsent: needsReconsent,
     TRIAL: TRIAL, GRADUATED: GRADUATED, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
+    HONOR_TYPES: HONOR_TYPES, HONOR_CERT: HONOR_CERT, HONOR_KINDS: HONOR_KINDS, HONOR_STATUS: HONOR_STATUS, HONOR_RATE: HONOR_RATE, honorPeriod: honorPeriod, honorPeriodOfKey: honorPeriodOfKey, honorPrevPeriod: honorPrevPeriod, honorTotals: honorTotals, honorGradeGrant: honorGradeGrant, honorAttended: honorAttended, isHonorPhoto: isHonorPhoto,
     IDENTITY: IDENTITY, validateChildNames: validateChildNames, recentRequestAccounts: recentRequestAccounts,
     PERM_LEVELS: PERM_LEVELS, PERM_FEATURES: PERM_FEATURES, defaultPermRows: defaultPermRows, parsePermRules: parsePermRules, validatePermUpdate: validatePermUpdate, allowsFeature: allowsFeature, resolvePermissions: resolvePermissions,
     can: can, canRevokeSignoff: canRevokeSignoff, validateAdminChange: validateAdminChange, OWNER_ONLY_MESSAGE: OWNER_ONLY_MESSAGE, OWNER_LOCKED_MESSAGE: OWNER_LOCKED_MESSAGE, canDeleteAccount: canDeleteAccount,

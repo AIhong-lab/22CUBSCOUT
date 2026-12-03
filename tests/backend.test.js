@@ -31,11 +31,11 @@ test('setup：建立所有分頁、匯入種子資料、產生第一位團長邀
   const env = loadGas();
   const r = env.ctx.setupCore_();
   const names = Object.values(env.ctx.SHEET);
-  assert.equal(names.length, 33);
+  assert.equal(names.length, 34);
   // 只顯示團長要編輯的 5 個分頁，排最前面；其他系統分頁隱藏
   const shown = env.ctx.ss_().getSheets().filter((x) => !x.isSheetHidden()).map((x) => x.getName());
   assert.deepEqual(shown, ['項目總表', '進程細項', '級別與章說明', '設定', '告知同意內容']);
-  assert.equal(r.hidden, 28);
+  assert.equal(r.hidden, 29);
   for (const n of names) {
     assert.ok(env.sheet(n), '缺分頁 ' + n);
     assert.deepEqual(env.sheet(n).getRange(1, 1, 1, env.ctx.HEADERS[n].length).getValues()[0], [...env.ctx.HEADERS[n]]);
@@ -51,7 +51,7 @@ test('setup：建立所有分頁、匯入種子資料、產生第一位團長邀
   assert.equal(env.rows('進程細項').length, 375, '團自訂細項只匯入一次');
   assert.equal(env.rows('告知同意內容').length, 2, '家長版＋羅浮本人版');
   assert.match(env.rows('告知同意內容')[0][1], /我們會記錄哪些資料/);
-  assert.equal(env.rows('設定').length, 26);
+  assert.equal(env.rows('設定').length, 28);
   assert.match(r.firstLeaderInvite.code, /^[A-Z2-9]{8}$/);
   assert.ok(env.logs.some(([, m]) => String(m).includes(r.firstLeaderInvite.code)), '邀請碼印在執行紀錄');
   assert.ok(env.props.SPREADSHEET_ID && env.props.WEBHOOK_KEY);
@@ -415,7 +415,7 @@ test('分頁顯示切換：顯示全部再收起，只動顯示狀態不動資�
   env.ctx.ss_().insertSheet('團長自己的筆記');
   env.ctx.organizeSheets_(false);
   assert.equal(env.ctx.ss_().getSheets().filter((x) => x.isSheetHidden()).length, 0);
-  assert.equal(env.ctx.organizeSheets_(true), 28);
+  assert.equal(env.ctx.organizeSheets_(true), 29);
   assert.equal(env.sheet('團長自己的筆記').isSheetHidden(), false);
   assert.equal(JSON.stringify(env.rows('帳號')), before);
   // 隱藏中的分頁照常讀寫（系統功能不受影響）

@@ -253,6 +253,7 @@ function isOwnTrigger_(e) {
 }
 function runDaily_() {
   DB_CACHE_ = {};
+  try { purgeHonorPhotos_(); } catch (e) { console.error('榮譽章照片清理失敗：' + (e && e.message)); }
   try { purgeEndedEvents_(); } catch (e) { console.error('活動封存失敗：' + (e && e.message)); }
   DB_CACHE_ = {};
   notifySafely_(false);

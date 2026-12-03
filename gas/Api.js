@@ -671,6 +671,8 @@ function apiMe_(req, who) {
     staff: who.staff || [],
     isCentral: !!who.isCentral,
     canManageStaff: !!who.isCentral || !!who.isOwner,
+    // 有啟用榮譽章的分團（附錄第 101 點）：決定後台要不要顯示「榮譽章」
+    honorSecs: Logic.SECTIONS.filter(function (s) { return honorEnabled_(s); }),
     serverVersion: APP_VERSION, // 網頁用來檢查後端是否已部署新版本（附錄第 72 點）
     cubs: list,
     // 自己的申請：待審核的全部、已退回的最近 5 筆（已退回的姓名已清除，只留類型與團長備註）
@@ -709,6 +711,9 @@ function apiCubDetail_(req, who) {
   view.relation = binding.relation || Logic.RELATION.PARENT;
   // 小隊長用本人帳號可以幫小隊點名（附錄第 86 點）
   view.canSquadRoll = canSquadRoll_(binding, cub);
+  // 榮譽章（附錄第 101 點）：沒有啟用的分團是 null；未成年的本人帳號只能看、不能申請
+  view.honor = honorView_(cub, today_(), who.account.accountId);
+  if (view.honor && isSelf) view.honor.canApply = false;
   if (!pv.tabs.member_progress) { view.hasProgress = false; view.units = []; view.nextChallenge = null; view.progressDisabledByPerm = true; }
   if (!pv.tabs.member_attendance) { view.attendanceDisabledByPerm = true; view.attendance = { meetings: [], upcoming: [], counts: { attended: 0, late: 0, leave: 0 }, rate: null }; }
   return view;

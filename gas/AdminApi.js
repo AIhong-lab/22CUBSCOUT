@@ -196,6 +196,8 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       // 家長回報、等服務員確認的筆數（附錄第 83 點）
       pendingReports: hasProgress ? pendingReports_().length : 0,
       // 家長說已繳、等團長對帳的筆數（只算自己管得到的活動；附錄第 84 點）
+      // 家長申請的紅章、等團部審核的筆數（附錄第 101 點）
+      honorPending: honorPendingCount_(),
       payReports: Logic.can(who.admin.role, 'manageEvents') ? payReportCount_(who) : 0,
       // LINE 推播額度（附錄第 73 點㉑）：只給總團與最高管理員（沒有最高管理員時團長）
       lineQuota: canManageAll_(who) ? lineQuota_() : null,
@@ -1720,6 +1722,7 @@ registerAdmin_('privacyExecute', 'privacy', function (req, who) {
     if (Logic.clean(req.confirmName) !== plan.cubName) throw new ApiError(ERR.BAD_INPUT, '輸入的姓名不符，未執行。');
     Object.keys(plan.updateRows).forEach(function (s) { updateRows_(s, plan.updateRows[s]); });
     Object.keys(plan.deleteRows).forEach(function (s) { deleteRows_(s, plan.deleteRows[s]); });
+    honorPrivacy_(cub.cubId, mode); // 榮譽章的申請說明與佐證照片一併清掉（附錄第 101 點）
     logOp_(who.account.accountId, mode === 'delete' ? '個資處理：完全刪除' : '個資處理：匿名化', '一位小狼', '', '');
     return { counts: plan.counts };
   });
