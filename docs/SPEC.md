@@ -1169,3 +1169,8 @@ docs/TESTING.md（手動）至少涵蓋：
     - **資料**：「網站內容」分頁多一個鍵 `official`（JSON，只能由 `officialSave` 寫；`siteContentSave` 不會動到它）。公開 `siteInfo` 多回 `official`（白名單整理過，沒設定時是全部開）。後台 API `officialGet`／`officialSave`（`Logic.normalizeOfficial(raw, strict)` 只認白名單鍵，存的時候有錯整筆不存）。
     - **網頁**：官網原始檔在 `site/`（`tools/site-build.js` 產生 15 頁的 `index.html`，共用 `site/assets/site.css`、`site.js`；`npm run build` 一起產生，`npm test` 檢查一致）。發佈時 `site/` 放在網站根目錄、`web/` 照舊，根目錄原本轉址到 `web/` 的 `index.html` 拿掉。每頁有自己的 CSP（只允許連到 Google 後端），不載入外部資源、不放內嵌程式；被別的網站框住時不顯示。`site.js` 的 `GAS_URL` 必須和 `web/index.html` 一樣（測試檢查）。公開資料存在瀏覽器 6 小時（`site:pub`，只有公開資料），開頁時先畫再背景更新；讀不到時顯示「暫時讀不到資料」。記住我登入過的人，右上角變「進入系統」。「關於」「加入我們」的文字還是範本或有【請填寫】時，訪客看到「準備中」。
     - 待定：各頁文字（團長提供）。
+104. **搬家給總團：網址不要跟著人走（2026-12-06 團長同意）**：官網上線後，網站網址會被 Google 收錄、印在 QR code、存在家長手機主畫面；repo 換擁有者時 GitHub Pages 的網址會變，舊網址不會轉址。
+    - **決定**：建一個團用的 GitHub 組織（免費），把 repo 移進去，網址變成 `https://組織名.github.io/22CUBSCOUT/`；移交總團時只把總團加成組織 Owner，網址不變。之後可以再接團自己的網域。組織由團長在 GitHub 建（名稱待團長決定），建好後由維護人員換網址。
+    - **換網址工具** `tools/move-site.js`：`--web-url`（網站根目錄，不含 `web/`）、`--gas-url`（後端）、`--repo`（GitHub 位置）；目前的值從 `gas/Menu.js` 的 `DEFAULT_WEB_URL`、`web/index.html` 的 `GAS_URL`、`docs/SETUP.md` 讀；預設只列出會改哪些地方，加 `--write` 才寫入；SPEC、CHANGELOG、交接手冊變更紀錄是歷史，不改。新增會寫網站網址的檔案時要加進工具的 `FILES`（`tests/move.test.js` 會檢查漏掉的）。測試不再寫死網址，改用 `DEFAULT_WEB_URL`。
+    - **交接手冊第四之二節**補上：建組織與移 repo 的步驟、搬家當天檢查清單（含官網、下載專區、榮譽章照片資料夾、GitHub 組織、網域）、用測試帳號先演練一次的步驟。
+    - 沒有改 `gas/` 程式，後端版本不變（2026-12-06a）。

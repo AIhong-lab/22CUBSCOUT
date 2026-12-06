@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadGas } = require('./gas-mock.js');
+/** 正式網站根目錄（gas/Menu.js 的 DEFAULT_WEB_URL；搬家時由 tools/move-site.js 一起換） */
+const WEB_ROOT = loadGas().ctx.DEFAULT_WEB_URL;
 
 function world() {
   const env = loadGas(); // 模擬時間 2026-11-14
@@ -50,7 +52,7 @@ test('LINE 查詢：只回自己孩子的資料；沒連結的人拿不到任何
   call(L, 'signoff', { cubIds: [a.cubId], itemIds: guide, date: '2026-11-01' });
   // 沒連結：告訴他怎麼連結，不含任何姓名
   say('進度', 'Ustranger');
-  assert.match(last().text, /aihong-lab\.github\.io\/22CUBSCOUT\//);
+  assert.ok(last().text.includes(WEB_ROOT));
   assert.match(last().text, /連結 LINE/);
   assert.ok(!/測試小狼/.test(last().text));
   say('請假', 'Ustranger');
