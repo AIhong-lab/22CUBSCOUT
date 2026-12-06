@@ -367,7 +367,9 @@ AUTHED_ACTIONS.parentCreateScoutAccount = apiParentCreateScoutAccount_;
 
 // ───────────── 網站內容：認識 22 團（原「了解幼童軍」）、活動時間說明、FB 網址（SPEC 附錄第 49 點） ─────────────
 
-var SITE_KEYS = ['about', 'activity', 'fb'];
+var SITE_KEYS = ['about', 'activity', 'fb', 'official'];
+/** siteContentSave 寫的三個鍵（official 由 officialSave 另外寫） */
+var SITE_TEXT_KEYS = ['about', 'activity', 'fb'];
 /** 還沒設定「認識 22 團」時顯示的範本（全團版，附錄第 73 點），請管理員到後台改成實際內容 */
 var DEFAULT_ABOUT = [
   '【這是範本，請到後台「設定 → 網站內容」改成實際內容】',
@@ -391,6 +393,8 @@ function siteValues_() {
   var s = loadSite_();
   return { about: s.about ? s.about.value : DEFAULT_ABOUT, activity: s.activity ? s.activity.value : '', fb: s.fb ? s.fb.value : '' };
 }
+/** 官網的功能開關與文字（附錄第 103 點）；沒設定或壞掉時用預設（全部開） */
+function officialOf_() { var s = loadSite_(); return Logic.normalizeOfficial(s.official ? s.official.value : '', false); }
 
 /** 公開：認識 22 團、活動時間說明、FB 網址，以及這個月 1 日以後、啟用中的集會（只有日期、名稱、類型、備註） */
 /**
@@ -413,7 +417,7 @@ function buildSiteInfo_() {
   var meetings = loadMeetings_().filter(function (m) { return m.enabled && Logic.isDateStr(m.date) && m.date >= from; })
     .sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 200)
     .map(function (m) { return { date: m.date, name: m.name, type: m.type, note: m.note, target: m.target }; });
-  return { about: v.about, activity: v.activity, fb: v.fb, today: today, meetings: meetings, events: publicEvents_(), publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
+  return { about: v.about, activity: v.activity, fb: v.fb, official: officialOf_(), today: today, meetings: meetings, events: publicEvents_(), publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
 }
 PUBLIC_ACTIONS.siteInfo = apiSiteInfo_;
 
@@ -427,7 +431,7 @@ registerAdmin_('siteContentSave', 'manageSettings', function (req, who) {
   if (next.fb && !/^https:\/\/((www|m)\.)?(facebook\.com|fb\.com|fb\.me)\/[^\s<>"']{1,300}$/.test(next.fb)) throw new ApiError(ERR.BAD_INPUT, 'FB 網址請貼 Facebook 粉絲專頁的網址（https://www.facebook.com/…）。');
   return withLock_(function () {
     var cur = loadSite_(), ups = [], adds = [], now = new Date();
-    SITE_KEYS.forEach(function (k) {
+    SITE_TEXT_KEYS.forEach(function (k) {
       var row = [k, next[k], who.account.accountId, now];
       if (cur[k]) { if (cur[k].value !== next[k]) ups.push({ row: cur[k]._row, values: row }); } else adds.push(row);
     });
@@ -435,6 +439,26 @@ registerAdmin_('siteContentSave', 'manageSettings', function (req, who) {
     if (adds.length) appendRows_(SHEET.SITE, adds);
     logOp_(who.account.accountId, '修改網站內容', '認識 22 團／活動時間／FB', '', '');
     return { changed: ups.length + adds.length };
+  });
+});
+
+// ───────────── 22 團官網的功能開關（SPEC 附錄第 103 點） ─────────────
+
+registerAdmin_('officialGet', 'manageSettings', function () {
+  return { official: officialOf_(), pages: Logic.OFFICIAL_PAGES, blocks: Logic.OFFICIAL_BLOCKS, themes: Logic.OFFICIAL_THEMES, sections: Logic.SECTIONS };
+});
+
+registerAdmin_('officialSave', 'manageSettings', function (req, who) {
+  var r = Logic.normalizeOfficial(req.official, true);
+  if (r.errors.length) throw new ApiError(ERR.BAD_INPUT, r.errors.slice(0, 5).join('\n'));
+  var json = JSON.stringify(r.value);
+  if (json.length > 40000) throw new ApiError(ERR.BAD_INPUT, '內容太多了，請減少花絮或下載的筆數、或縮短文字。');
+  return withLock_(function () {
+    var cur = loadSite_(), now = new Date(), row = ['official', json, who.account.accountId, now];
+    if (cur.official) { if (cur.official.value !== json) updateRows_(SHEET.SITE, [{ row: cur.official._row, values: row }]); }
+    else appendRows_(SHEET.SITE, [row]);
+    logOp_(who.account.accountId, '修改官網設定', '官網', '', '');
+    return { official: r.value };
   });
 });
 

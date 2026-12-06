@@ -1904,8 +1904,76 @@ var Logic = (function () {
     return hit;
   }
 
+
+  // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
+  /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
+  var OFFICIAL_PAGES = [
+    ['about', '關於 22 團'], ['join', '加入我們'], ['units', '分團介紹'], ['calendar', '行事曆'], ['news', '公佈欄'],
+    ['events', '活動報名'], ['progress', '進程與章查詢'], ['gallery', '活動花絮'], ['downloads', '下載專區']
+  ];
+  /** 首頁的區塊（可以個別關掉） */
+  var OFFICIAL_BLOCKS = [
+    ['hero', '大標題與按鈕'], ['units', '分團入口'], ['calendar', '近期行事曆'], ['news', '最新公告'],
+    ['events', '活動報名'], ['join', '加入我們'], ['links', '其他頁面捷徑']
+  ];
+  var OFFICIAL_THEMES = [['A', '溫暖戶外風'], ['B', '清爽學校風'], ['C', '簡潔正式風']];
+  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200 };
+  var OFFICIAL_LIST_MAX = 50;
+  function defaultOfficial() {
+    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: { tagline: '', subtitle: '', join: '', contact: '', footer: '' }, gallery: [], downloads: [] };
+    OFFICIAL_PAGES.forEach(function (p) { o.pages[p[0]] = true; });
+    OFFICIAL_BLOCKS.forEach(function (b) { o.home[b[0]] = true; });
+    SECTIONS.forEach(function (s) { o.units[s] = true; });
+    return o;
+  }
+  function officialText_(v) { return String(v === undefined || v === null ? '' : v).replace(/\r\n/g, '\n').trim(); }
+  function isHttpsUrl_(u) { return /^https:\/\/[^\s<>"'`]{3,500}$/.test(u); }
+  /**
+   * 官網設定：讀（strict=false，壞掉的值改回預設）與存（strict=true，有錯就回 errors）共用。
+   * 只認得白名單裡的鍵，其他一律丟掉。
+   */
+  function normalizeOfficial(raw, strict) {
+    var src = raw;
+    if (typeof src === 'string') { try { src = JSON.parse(src || '{}'); } catch (e) { src = {}; } }
+    if (!src || typeof src !== 'object') src = {};
+    var o = defaultOfficial(), errors = [];
+    var themes = OFFICIAL_THEMES.map(function (t) { return t[0]; });
+    if (src.theme !== undefined) { if (themes.indexOf(src.theme) >= 0) o.theme = src.theme; else errors.push('外觀只能選 A、B、C。'); }
+    var bools = function (key, keys) {
+      var x = src[key];
+      if (!x || typeof x !== 'object') return;
+      keys.forEach(function (k) { if (typeof x[k] === 'boolean') o[key][k] = x[k]; });
+    };
+    bools('pages', OFFICIAL_PAGES.map(function (p) { return p[0]; }));
+    bools('home', OFFICIAL_BLOCKS.map(function (b) { return b[0]; }));
+    bools('units', SECTIONS);
+    if (!SECTIONS.some(function (s) { return o.units[s]; })) { errors.push('至少要顯示一個分團。'); SECTIONS.forEach(function (s) { o.units[s] = true; }); }
+    var t = src.text && typeof src.text === 'object' ? src.text : {};
+    Object.keys(OFFICIAL_TEXT).forEach(function (k) {
+      var v = officialText_(t[k]);
+      if (v.length > OFFICIAL_TEXT[k]) { errors.push('文字太長（最多 ' + OFFICIAL_TEXT[k] + ' 字）。'); v = v.slice(0, OFFICIAL_TEXT[k]); }
+      o.text[k] = v;
+    });
+    var list = function (key, label, withDate) {
+      var arr = Array.isArray(src[key]) ? src[key] : [];
+      if (arr.length > OFFICIAL_LIST_MAX) errors.push(label + '最多 ' + OFFICIAL_LIST_MAX + ' 筆。');
+      arr.slice(0, OFFICIAL_LIST_MAX).forEach(function (x, i) {
+        if (!x || typeof x !== 'object') return;
+        var it = { title: clean(x.title).slice(0, 60), note: officialText_(x.note).slice(0, 200), url: clean(x.url) };
+        if (withDate) it.date = clean(x.date);
+        var bad = !it.title ? '要填名稱' : !isHttpsUrl_(it.url) ? '連結要是 https:// 開頭的網址' : withDate && it.date && !isDateStr(it.date) ? '日期格式不對' : '';
+        if (bad) { errors.push(label + '第 ' + (i + 1) + ' 筆' + bad + '。'); return; }
+        o[key].push(it);
+      });
+    };
+    list('gallery', '活動花絮', true);
+    list('downloads', '下載專區', false);
+    return strict ? { value: o, errors: errors } : o;
+  }
+
   return {
     consentPlaceholders: consentPlaceholders,
+    OFFICIAL_PAGES: OFFICIAL_PAGES, OFFICIAL_BLOCKS: OFFICIAL_BLOCKS, OFFICIAL_THEMES: OFFICIAL_THEMES, OFFICIAL_TEXT: OFFICIAL_TEXT, defaultOfficial: defaultOfficial, normalizeOfficial: normalizeOfficial,
     LEVELS: LEVELS, NEWBIE: NEWBIE, levelLabel: levelLabel, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,
     SETTINGS: SETTINGS, PERMISSIONS: PERMISSIONS, CUB_ID_COLUMNS: CUB_ID_COLUMNS,
@@ -2073,7 +2141,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-03b';
+var APP_VERSION = '2026-12-06a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3795,7 +3863,7 @@ var PROGRESS_ACTIONS = ['signoffData', 'signoff', 'signoffRevoke', 'overview', '
   'itemsTree', 'itemSave', 'itemToggle', 'itemMove', 'sectionRename', 'unitSave', 'detailSave', 'detailToggle', 'itemsExport', 'itemsReload', 'unitImageSave'];
 /** 全團共用功能（由管理員指定誰可以用）：動作 → 功能名稱 */
 var SHARED_ACTIONS = {
-  siteContentGet: '網站內容', siteContentSave: '網站內容', consentSave: '個資告知',
+  siteContentGet: '網站內容', siteContentSave: '網站內容', officialGet: '網站內容', officialSave: '網站內容', consentSave: '個資告知',
   accountList: '帳號管理', accountTempCode: '帳號管理', accountStatus: '帳號管理', accountDelete: '帳號管理',
   backupNow: '備份', backupPurge: '備份', permCheck: '備份'
 };
@@ -5994,7 +6062,9 @@ AUTHED_ACTIONS.parentCreateScoutAccount = apiParentCreateScoutAccount_;
 
 // ───────────── 網站內容：認識 22 團（原「了解幼童軍」）、活動時間說明、FB 網址（SPEC 附錄第 49 點） ─────────────
 
-var SITE_KEYS = ['about', 'activity', 'fb'];
+var SITE_KEYS = ['about', 'activity', 'fb', 'official'];
+/** siteContentSave 寫的三個鍵（official 由 officialSave 另外寫） */
+var SITE_TEXT_KEYS = ['about', 'activity', 'fb'];
 /** 還沒設定「認識 22 團」時顯示的範本（全團版，附錄第 73 點），請管理員到後台改成實際內容 */
 var DEFAULT_ABOUT = [
   '【這是範本，請到後台「設定 → 網站內容」改成實際內容】',
@@ -6018,6 +6088,8 @@ function siteValues_() {
   var s = loadSite_();
   return { about: s.about ? s.about.value : DEFAULT_ABOUT, activity: s.activity ? s.activity.value : '', fb: s.fb ? s.fb.value : '' };
 }
+/** 官網的功能開關與文字（附錄第 103 點）；沒設定或壞掉時用預設（全部開） */
+function officialOf_() { var s = loadSite_(); return Logic.normalizeOfficial(s.official ? s.official.value : '', false); }
 
 /** 公開：認識 22 團、活動時間說明、FB 網址，以及這個月 1 日以後、啟用中的集會（只有日期、名稱、類型、備註） */
 /**
@@ -6040,7 +6112,7 @@ function buildSiteInfo_() {
   var meetings = loadMeetings_().filter(function (m) { return m.enabled && Logic.isDateStr(m.date) && m.date >= from; })
     .sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 200)
     .map(function (m) { return { date: m.date, name: m.name, type: m.type, note: m.note, target: m.target }; });
-  return { about: v.about, activity: v.activity, fb: v.fb, today: today, meetings: meetings, events: publicEvents_(), publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
+  return { about: v.about, activity: v.activity, fb: v.fb, official: officialOf_(), today: today, meetings: meetings, events: publicEvents_(), publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
 }
 PUBLIC_ACTIONS.siteInfo = apiSiteInfo_;
 
@@ -6054,7 +6126,7 @@ registerAdmin_('siteContentSave', 'manageSettings', function (req, who) {
   if (next.fb && !/^https:\/\/((www|m)\.)?(facebook\.com|fb\.com|fb\.me)\/[^\s<>"']{1,300}$/.test(next.fb)) throw new ApiError(ERR.BAD_INPUT, 'FB 網址請貼 Facebook 粉絲專頁的網址（https://www.facebook.com/…）。');
   return withLock_(function () {
     var cur = loadSite_(), ups = [], adds = [], now = new Date();
-    SITE_KEYS.forEach(function (k) {
+    SITE_TEXT_KEYS.forEach(function (k) {
       var row = [k, next[k], who.account.accountId, now];
       if (cur[k]) { if (cur[k].value !== next[k]) ups.push({ row: cur[k]._row, values: row }); } else adds.push(row);
     });
@@ -6062,6 +6134,26 @@ registerAdmin_('siteContentSave', 'manageSettings', function (req, who) {
     if (adds.length) appendRows_(SHEET.SITE, adds);
     logOp_(who.account.accountId, '修改網站內容', '認識 22 團／活動時間／FB', '', '');
     return { changed: ups.length + adds.length };
+  });
+});
+
+// ───────────── 22 團官網的功能開關（SPEC 附錄第 103 點） ─────────────
+
+registerAdmin_('officialGet', 'manageSettings', function () {
+  return { official: officialOf_(), pages: Logic.OFFICIAL_PAGES, blocks: Logic.OFFICIAL_BLOCKS, themes: Logic.OFFICIAL_THEMES, sections: Logic.SECTIONS };
+});
+
+registerAdmin_('officialSave', 'manageSettings', function (req, who) {
+  var r = Logic.normalizeOfficial(req.official, true);
+  if (r.errors.length) throw new ApiError(ERR.BAD_INPUT, r.errors.slice(0, 5).join('\n'));
+  var json = JSON.stringify(r.value);
+  if (json.length > 40000) throw new ApiError(ERR.BAD_INPUT, '內容太多了，請減少花絮或下載的筆數、或縮短文字。');
+  return withLock_(function () {
+    var cur = loadSite_(), now = new Date(), row = ['official', json, who.account.accountId, now];
+    if (cur.official) { if (cur.official.value !== json) updateRows_(SHEET.SITE, [{ row: cur.official._row, values: row }]); }
+    else appendRows_(SHEET.SITE, [row]);
+    logOp_(who.account.accountId, '修改官網設定', '官網', '', '');
+    return { official: r.value };
   });
 });
 

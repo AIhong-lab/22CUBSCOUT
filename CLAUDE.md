@@ -15,7 +15,7 @@
 - 階段 1 完成：`gas/Logic.js`（純邏輯，GAS 以全域 `Logic` 使用、Node 以 require 使用）＋ `tests/logic.test.js`（46 項，`npm test` 全過；另以故意改壞程式確認測試抓得到錯）。
 - 點名系統已寫入 SPEC 7.13（排入階段 4A）。出席與進程的連動已寫入 Logic.js：羚羊 `P-羚羊-7` 依出席自動完成（計算而得、不寫入完成紀錄）、狼鹿豹需「晉級所需出席次數」。出席率已寫入 Logic.js（`attendanceRate`、`periodOf`）。
 - 階段 2 完成（程式與模擬測試）：`setup()`、帳號註冊／登入／憑證、綁定與告知同意、家長查詢 API。72 項測試全過。待團長部署並執行 `setup()` 確認試算表。
-- 階段 3 完成（前端與模擬測試）：`web/index.html` 家長端（登入／註冊三步驟／忘記密碼／重新同意／首頁／進程／技能章／出席／我的資料／列印簽核單），後台為佔位頁。根目錄 `index.html` 轉址到 `web/`。`GAS_URL` 已填入團長的部署網址（2026-11-14），待團長實測。
+- 階段 3 完成（前端與模擬測試）：`web/index.html` 家長端（登入／註冊三步驟／忘記密碼／重新同意／首頁／進程／技能章／出席／我的資料／列印簽核單），後台為佔位頁。`GAS_URL` 已填入團長的部署網址（2026-11-14），待團長實測。
 - 階段 4A 完成（程式與模擬測試）：後台 API（`AdminApi.js`、`Backup.js`、LINE 配對）與後台畫面；網頁改為闖關冒險風格（SPEC 附錄第 19 點）。`npm test` 92 項、`npm run test:web` 全過。
 - 里程碑一期間新增：小隊清單（SPEC 7.2、附錄第 20 點）：`Logic.parseList`／`changeSquads`、API `squadList`／`squadSave`、後台「更多 → 🏕️ 小隊設定」；`cubSave` 只接受清單內的小隊。
 - 里程碑一期間新增：公開頁面（SPEC 第六節第 11 點、附錄第 21、22 點）：公開 API `catalog`（`PUBLIC_ACTIONS`，只回傳啟用項目與說明，快取 5 分鐘）；前端 `renderHome`（首頁 `#home`）、`renderCatalog('progress'|'badges')`（`#progress`、`#badges`），`setHash` 更新網址方便分享；未登入者預設看首頁。
@@ -108,8 +108,11 @@
 
 - **小波實測回報的修正（SPEC 附錄第 102 點，2026-12-03，後端 `2026-12-03b`）**：`navEpoch`（`setTabs` 每次加 1）＋`api()`：換畫面前送出的「讀取」（`PURE_READS`／`CACHE_READS`，`NAV_FREE` 除外）回來時不再往下執行——**頁面函式照常 `await api()` 就好，不用自己防；但不要在送出讀取之後、拿到結果之前自己呼叫會換畫面的函式**。`apiRaw` 的 `sentToken`：只有目前這張憑證過期才 `onExpired()`。`logout()` 先本機登出再背景送。`busyOn`／`busyOff`（按鈕 `aria-busy`，CSS 顯示「（處理中…）」）、`errText(e)`（後端舊版時的「不支援的操作」）；**送出一律用 `bindForm` 或 `act`**。`pubDirty`（自己改過資料後公開資料重新讀）、`signedIn()`（有登入憑證就算；公開頁面用它，不要只看 `state.me`）、`idName()`（活動身分別顯示）、`lvName`／`Logic.levelLabel`（**不要自己接「級」字**）、`secSelectHtml` 沒有預設值（`SEC_PICK_MSG`）、`renderMine` 的 `selfOnly`。簽核 `ensureCubs` 預設不勾（`#allCubs`、`#noCubs`、`#onlyAtt`）。測試 `tests/fieldfix.test.js`、`tests/web/fieldfix.js`。
 
+- **22 團官網（SPEC 附錄第 103 點，2026-12-06，後端 `2026-12-06a`，模擬測試通過、未在真實環境驗證）**：官網原始檔在 `site/`，**每頁的 `index.html` 由 `tools/site-build.js` 產生，不要直接改**（改頁面內容改產生程式，`npm run build` 重新產生，`npm test` 檢查一致）；共用 `site/assets/site.css`（三種外觀 `html[data-theme=A|B|C]`）與 `site.js`（**`GAS_URL` 要和 `web/index.html` 一樣**；只讀公開資料；`[data-p]` 頁面、`[data-block]` 首頁區塊、`[data-unit]` 分團依設定藏起來）。發佈時 `site/` 放在網站根目錄、`web/` 照舊（`pages.yml`）。設定存在「網站內容」分頁的 `official` 鍵：`Logic.normalizeOfficial`／`defaultOfficial`／`OFFICIAL_PAGES`／`OFFICIAL_BLOCKS`／`OFFICIAL_THEMES`、`officialOf_()`、API `officialGet`／`officialSave`（`SHARED_ACTIONS` 的「網站內容」），`siteInfo.official`。後台 `ADMIN_PAGES.website`（「團務設定」組，`GLOBAL_PAGES`，`pageOk` 用 `tab_site`）。**官網每頁有自己的 CSP，不能用內嵌 `style=""` 或 `<script>`；要載入外部資源時兩邊的 CSP 都要改**。測試 `tests/official.test.js`、`tests/web/official.js`。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
+- 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。
 - 後端：Google Apps Script Web App（`gas/`，用 clasp 管理），資料庫是 Google 試算表。
 - 登入：家長、服務員、團長都用帳號密碼。註冊改為自己選身分送出申請、團長審核（SPEC 附錄第 31 點）；綁定碼仍可直接註冊；邀請碼已恢復（附錄第 68、71 點，帶分團與職稱，由 admin 或總團產生）。密碼加鹽多次雜湊；登入後發隨機憑證，前端存瀏覽器，後端只存雜湊。忘記密碼由團長產生臨時碼。
 - LINE：只用 Messaging API channel（官方帳號），僅通知「已連結 LINE」的管理員與管理員關鍵字查詢。沒有 LINE Login、沒有 LIFF、不推播給家長。圖文選單是給所有人的六個網頁連結（附錄第 49 點），按鈕不經過後端；由試算表選單一鍵安裝（附錄第 60 點）。
@@ -131,7 +134,8 @@
 | `docs/ROADMAP.md` | 第二期功能（現在不做） |
 | `docs/CHANGELOG.md` | 每次變更一行 |
 | `gas/` | GAS 後端、`appsscript.json`、`.clasp.json`（scriptId 由團長填） |
-| `web/index.html` | 前端 |
+| `web/index.html` | 前端（團部系統，網址 `/web/`） |
+| `site/` | 22 團官網（網站根目錄；頁面由 `tools/site-build.js` 產生） |
 | `web/manifest.json`、`web/sw.js`、`web/icons/` | 手機 App（PWA，附錄第 62 點） |
 | `data/items.csv` | 種子資料，只供 `setup()` 第一次匯入 |
 | `data/details.csv` | 團自訂進程細項種子（掛在官方項目ID下），只供 `setup()` 在「進程細項」分頁為空時匯入 |

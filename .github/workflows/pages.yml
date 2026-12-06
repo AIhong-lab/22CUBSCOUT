@@ -1,7 +1,7 @@
 # GitHub Pages：只發佈網站需要的檔案（SPEC 附錄第 96 點）
 # 以前 Pages 直接發佈整個 repo（規格、手冊、gas/ 程式都在網站上）；改成只放：
-#   web/                    → 網站本體（網址不變：/22CUBSCOUT/web/）
-#   index.html              → 根目錄轉址到 web/
+#   site/                   → 22 團官網，放在網站根目錄（/22CUBSCOUT/、/about/ 等，SPEC 附錄第 103 點）
+#   web/                    → 團部系統（網址不變：/22CUBSCOUT/web/）
 #   docs/line-richmenu.jpg  → LINE 圖文選單圖片（試算表選單「安裝 LINE 圖文選單」從這裡抓）
 # 團長要做一次：GitHub repo → Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
 name: 發佈網站
@@ -31,8 +31,8 @@ jobs:
       - name: 組出要發佈的檔案
         run: |
           mkdir -p _site/docs
+          cp -r site/* _site/
           cp -r web _site/web
-          cp index.html _site/index.html
           cp docs/line-richmenu.jpg _site/docs/line-richmenu.jpg
           touch _site/.nojekyll
           find _site -type f | sort

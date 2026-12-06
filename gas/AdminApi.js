@@ -25,7 +25,7 @@ var PROGRESS_ACTIONS = ['signoffData', 'signoff', 'signoffRevoke', 'overview', '
   'itemsTree', 'itemSave', 'itemToggle', 'itemMove', 'sectionRename', 'unitSave', 'detailSave', 'detailToggle', 'itemsExport', 'itemsReload', 'unitImageSave'];
 /** 全團共用功能（由管理員指定誰可以用）：動作 → 功能名稱 */
 var SHARED_ACTIONS = {
-  siteContentGet: '網站內容', siteContentSave: '網站內容', consentSave: '個資告知',
+  siteContentGet: '網站內容', siteContentSave: '網站內容', officialGet: '網站內容', officialSave: '網站內容', consentSave: '個資告知',
   accountList: '帳號管理', accountTempCode: '帳號管理', accountStatus: '帳號管理', accountDelete: '帳號管理',
   backupNow: '備份', backupPurge: '備份', permCheck: '備份'
 };

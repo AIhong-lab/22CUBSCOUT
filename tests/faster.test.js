@@ -54,7 +54,7 @@ test('GitHub Pages 只發佈網站需要的檔案（不能公開 docs/、gas/、
   const fs = require('node:fs');
   const wf = fs.readFileSync(require('node:path').join(__dirname, '..', '.github/workflows/pages.yml'), 'utf8');
   const cps = wf.split('\n').map((x) => x.trim()).filter((x) => /^cp /.test(x));
-  assert.deepEqual(cps, ['cp -r web _site/web', 'cp index.html _site/index.html', 'cp docs/line-richmenu.jpg _site/docs/line-richmenu.jpg']);
+  assert.deepEqual(cps, ['cp -r site/* _site/', 'cp -r web _site/web', 'cp docs/line-richmenu.jpg _site/docs/line-richmenu.jpg']);
   assert.match(wf, /path: _site\b/);
   assert.doesNotMatch(wf, /cp -r \.|cp -r docs|cp -r gas|CLAUDE\.md/);
 });
