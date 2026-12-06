@@ -2351,10 +2351,10 @@ async function start() {
   }
   if (h === '#login') { setHash(''); if (!store.get('token')) return renderLogin(); }
   if (h === '#home' || h === '#catalog') return renderHome();
-  if (h === '#progress' || h === '#badges') return renderCatalog(h.slice(1), { sec: '小狼' }); // 舊網址與 LINE 選單：小狼
+  if (h === '#progress' || h === '#badges') return renderCatalog(h.slice(1), { sec: '小狼', replace: true }); // 舊網址與 LINE 選單：小狼（轉到官網）
   // 分團網址（附錄第 73 點④）：#scout、#scout/progress、#scout/badges
   const sm = /^#([a-z]+)(?:\/(progress|badges))?$/.exec(h);
-  if (sm && secOfSlug(sm[1])) return sm[2] ? renderCatalog(sm[2], { sec: secOfSlug(sm[1]) }) : renderSectionPage(secOfSlug(sm[1]));
+  if (sm && secOfSlug(sm[1])) return sm[2] ? renderCatalog(sm[2], { sec: secOfSlug(sm[1]), replace: true }) : renderSectionPage(secOfSlug(sm[1]));
   if (INFO_PAGES[h.slice(1)]) return renderInfo(h.slice(1)); // LINE 圖文選單的連結
   if (!store.get('token')) return renderHome(); // 沒登入：先看首頁（SPEC 附錄第 34 點）
   loading();
@@ -3165,8 +3165,10 @@ const signedIn = () => !!state.me || !!store.get('token');
 const PUBLIC_TABS = () => [
   ['home', '🏠', '首頁'],
   hasTab('pub_notices', true) && ['notices', '📣', '公佈欄'],
-  hasTab('pub_progress', true) && ['progress', '🗺️', '進程查詢'],
-  hasTab('pub_badges', true) && ['badges', '🎖️', '章查詢'],
+  // 進程與章在官網（附錄第 108 點）：GitHub 版合成一個分頁，按了打開官網；GAS 版照舊兩個
+  !IN_GAS && (hasTab('pub_progress', true) || hasTab('pub_badges', true)) && ['progress', '🗺️', '進程與章'],
+  IN_GAS && hasTab('pub_progress', true) && ['progress', '🗺️', '進程查詢'],
+  IN_GAS && hasTab('pub_badges', true) && ['badges', '🎖️', '章查詢'],
   ['login', '🔑', signedIn() ? '我的頁面' : '登入'],
 ].filter(Boolean);
 const PUBLIC_HASH = { home: '#home', progress: '#progress', badges: '#badges' };
@@ -3396,11 +3398,20 @@ function wireHomeIntro(secs) {
   }).catch(() => {});
 }
 
-/** 進程查詢（view='progress'）或技能章查詢（view='badges'），各自一頁、各自搜尋 */
+/** 官網上某分團的進程與章（附錄第 108 點）：網站根目錄/progress/分團代號/，章加 #badges */
+const officialProgressUrl = (sec, view) => webRoot() + 'progress/' + ((SEC_INFO[sec] || SEC_INFO['小狼']).slug) + '/' + (view === 'badges' ? '#badges' : '');
+/** 進程查詢（view='progress'）或技能章查詢（view='badges'）：GitHub 版轉到官網；GAS 版各自一頁、各自搜尋 */
 async function renderCatalog(view, opt = {}) {
-  markPublicRender(() => renderCatalog(view, opt));
   const sec = SECTIONS.includes(opt.sec) ? opt.sec : curPubSec();
   setPubSec(sec);
+  // 公開的進程與章已搬到官網（附錄第 108 點）：舊網址（#progress、#cub/badges…）、LINE 選單與按鈕都轉過去。
+  // 家長看孩子進度的畫面不在這裡，不受影響。由 GAS 提供網頁時（不使用）照舊在系統裡顯示。
+  if (!IN_GAS) {
+    const url = officialProgressUrl(sec, view);
+    if (opt.replace) location.replace(url); else location.assign(url);
+    return;
+  }
+  markPublicRender(() => renderCatalog(view, opt));
   document.getElementById('title').textContent = '22團 ' + secFull(sec);
   setHeader(''); setHash(sec === '小狼' ? PUBLIC_HASH[view] : `#${SEC_INFO[sec].slug}/${view}`);
   setTabs(PUBLIC_TABS(), view, onPublicTab);
@@ -5760,7 +5771,7 @@ function navWrap(name, fn) {
 }
 renderHome = navWrap('renderHome', renderHome);
 renderInfo = navWrap('renderInfo', renderInfo);
-renderCatalog = navWrap('renderCatalog', renderCatalog);
+if (IN_GAS) renderCatalog = navWrap('renderCatalog', renderCatalog); // GitHub 版是轉到官網，不留返回紀錄（附錄第 108 點）
 renderSectionPage = navWrap('renderSectionPage', renderSectionPage);
 renderEventForm = navWrap('renderEventForm', renderEventForm);
 renderParent = navWrap('renderParent', renderParent);

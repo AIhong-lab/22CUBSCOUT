@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
 const { loadGas } = require('../gas-mock.js');
+const { siteRoute } = require('./site-route.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GAS = 'https://script.google.com/macros/s/TEST/exec';
@@ -19,7 +20,7 @@ async function open(env, run) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('dialog', (d) => d.accept());
-  await page.route('https://pages.test/**', (rt) => rt.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+  await page.route('https://pages.test/**', siteRoute(html, GAS)); // 官網在根目錄（附錄第 108 點）
   await page.route(GAS, (rt) => rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: env.ctx.doPost({ parameter: {}, postData: { contents: rt.request().postData() } }).t }));
   const login = async (u, p) => {
     await page.locator('nav.tabs button[data-v=login]').click();
@@ -150,7 +151,8 @@ async function open(env, run) {
     // ═════ ⑪ 童軍進程「核對中」：團長按核對完成後公開頁不再顯示 ═════
     await fresh();
     await page.goto('about:blank'); await page.goto(PAGE + '#scout/progress');
-    await page.getByText('核對中').first().waitFor();
+    await page.waitForURL(/progress\/scout\/$/); // 轉到官網（附錄第 108 點）
+    await page.locator('#catVerify:not([hidden])').waitFor();
     await fresh();
     await login(made.username, made.password);
     await page.locator('#allGrid').waitFor();
@@ -161,9 +163,10 @@ async function open(env, run) {
     await page.getByText('已核對').first().waitFor();
     await fresh();
     await page.goto('about:blank'); await page.goto(PAGE + '#scout/progress');
-    await page.getByText('童軍、行義童軍訓練進程').first().waitFor();
+    await page.waitForURL(/progress\/scout\/$/);
+    await page.locator('#catBody details.lv').first().waitFor();
     await page.waitForTimeout(1500); // 等背景更新
-    assert.doesNotMatch(await text(), /核對中/);
+    assert.equal(await page.locator('#catVerify').isHidden(), true, '核對完成後不顯示核對中');
   });
   console.log('團長交辦清單網頁測試通過（惡意碼注入、個資範本、記住我、離線點名開關與過期清除、核對完成）');
 })().catch((e) => { console.error(e); process.exit(1); });

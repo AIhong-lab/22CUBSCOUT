@@ -1,6 +1,6 @@
 // 22 團官網（SPEC 附錄第 103 點）：每一頁共用的程式。
 // 這個 repo 是公開的：這裡唯一的設定值是後端網址（必須和 web/index.html 的 GAS_URL 一樣，npm test 會檢查）。
-// 只讀公開資料（行事曆、公告、活動、官網設定），不碰任何登入後的資料。
+// 只讀公開資料（行事曆、公告、活動、官網設定、進程與章），不碰任何登入後的資料。
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
 
 (function () {
@@ -163,6 +163,85 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     set('#downloadList', ((o && o.downloads) || []).map((x) => `<div class="event"><div><b>${esc(x.title)}</b>${x.note ? `<p class="muted">${esc(x.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(x.url))}">開啟檔案</a></div>`).join('') || empty('目前沒有檔案。'));
   }
 
+  // ═════ 各分團的進程與章（附錄第 108 點）：讀公開 API catalog，畫出每一級、每一項與每一個章；可以搜尋 ═════
+  /** 不加「級」的級別名稱（和 Logic.levelLabel 一樣） */
+  const LEVEL_PLAIN = ['剛入團', '長城', '國花', '見習羅浮', '授銜羅浮', '服務羅浮'];
+  const lvName = (x) => (LEVEL_PLAIN.indexOf(x) >= 0 || /級$/.test(x) ? x : x + '級');
+  function loadCatalog(sec) {
+    const key = 'site:cat:' + sec;
+    let c = null;
+    try { c = JSON.parse(ls.get(key) || 'null'); } catch (e) { c = null; }
+    const fresh = post('catalog', { section: sec }).then((d) => {
+      const data = { units: d.units || [], levels: d.levels || [], badgeGroups: d.badgeGroups || null, badgeLabel: d.badgeLabel || '', verified: d.verified };
+      ls.set(key, JSON.stringify({ at: Date.now(), data }));
+      return data;
+    });
+    return { cached: c && Date.now() - c.at < CACHE_MS ? c.data : null, fresh };
+  }
+  /** 本團細項（只有幼童軍有）：收合在項目下面 */
+  function subHtml(it, mk) {
+    const gs = it.details || [];
+    if (!gs.length) return '';
+    const n = gs.reduce((a, g) => a + (g.subs || []).length, 0);
+    return `<details class="sub"><summary>本團細項 ${n} 條</summary>${gs.map((g) => `${gs.length > 1 && g.group ? `<p class="g">${mk(g.group)}</p>` : ''}<ul>${(g.subs || []).map((t) => `<li>${mk(t)}</li>`).join('')}</ul>${g.standard ? `<p class="std">通過標準：${mk(g.standard)}</p>` : ''}${g.life ? `<p class="std">生活應用：${mk(g.life)}</p>` : ''}`).join('')}</details>`;
+  }
+  /** 一級或一個章的項目：依大項分組，編號接續 */
+  function itemsHtml(u, mk) {
+    const groups = [];
+    u.items.forEach((it) => { let g = groups.find((x) => x.name === it.section); if (!g) groups.push((g = { name: it.section, items: [] })); g.items.push(it); });
+    const named = groups.length > 1 || (groups[0] && groups[0].name && groups[0].name !== '－');
+    let n = 0;
+    return groups.map((g) => { const start = n + 1; n += g.items.length;
+      return `${named ? `<h3 class="grp">${mk(g.name)}</h3>` : ''}<ol class="items" start="${start}">${g.items.map((it) => `<li>${mk(it.text)}${subHtml(it, mk)}</li>`).join('')}</ol>`; }).join('');
+  }
+  function drawCatalog(data) {
+    const box = $('#catalog'), body = $('#catBody');
+    const label = data.badgeLabel || box.dataset.badge || '技能章';
+    const levels = (data.levels || []).map((l) => data.units.find((u) => u.category === '進程' && u.unit === l)).filter(Boolean);
+    const badges = data.units.filter((u) => u.category === '技能章');
+    const hasBadges = !!box.dataset.badge && badges.length > 0;
+    const view = location.hash === '#badges' && hasBadges ? 'badges' : 'progress';
+    $$('#catTabs a').forEach((a) => { a.setAttribute('aria-current', String(a.dataset.v === view)); a.hidden = a.dataset.v === 'badges' && !hasBadges; });
+    $('#catVerify').hidden = data.verified !== false;
+    if (!levels.length && !badges.length) { body.innerHTML = empty('這個分團的進程內容還在整理中，預定陸續上線。'); return; }
+    const q = $('#catQ').value.trim();
+    if (q) {
+      // 搜尋：進程與章一起找（級別或章名、大項、項目、本團細項）
+      const mk = (t) => esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`);
+      const hits = [];
+      levels.concat(hasBadges ? badges : []).forEach((u) => u.items.forEach((it) => {
+        if ((u.unit + it.section + it.text).includes(q) || (it.details || []).some((g) => (g.group + (g.subs || []).join('') + g.standard + g.life).includes(q))) hits.push({ u, it });
+      }));
+      body.innerHTML = `<p class="muted" id="catCount">找到 ${hits.length} 項</p>` + (hits.length ? `<ul class="hits">${hits.map(({ u, it }) => `<li><span class="tag">${u.category === '進程' ? esc(lvName(u.unit)) : esc(u.unit) + esc(label)}${it.section && it.section !== '－' ? '・' + mk(it.section) : ''}</span> ${mk(it.text)}${subHtml(it, mk)}</li>`).join('')}</ul>` : empty('找不到符合的項目，換個關鍵字試試。'));
+      return;
+    }
+    const plain = (t) => esc(t);
+    if (view === 'progress') {
+      body.innerHTML = `<p class="muted">共 ${levels.length} 級，點一級展開項目。</p>` + levels.map((u, i) => `<details class="lv"${i === 0 ? ' open' : ''} data-unit-name="${esc(u.unit)}"><summary><b>${esc(lvName(u.unit))}</b><small>${u.items.length} 項</small></summary>
+        ${u.desc ? `<p>${esc(u.desc)}</p>` : ''}${u.rule ? `<p class="rule"><b>晉級條件：</b>${esc(u.rule)}</p>` : ''}${itemsHtml(u, plain)}</details>`).join('');
+    } else {
+      const groups = (data.badgeGroups || []).slice();
+      badges.forEach((u) => { if (u.group && groups.indexOf(u.group) < 0) groups.push(u.group); });
+      const other = badges.filter((u) => !u.group);
+      body.innerHTML = `<p class="muted">共 ${badges.length} 個${esc(label)}，點一個章展開合格標準。</p>` + groups.concat(other.length ? [''] : []).map((g) => {
+        const list = g ? badges.filter((u) => u.group === g) : other;
+        if (!list.length) return '';
+        return `<h2 class="bgrp">${esc(g || '其他')}<small>${list.length} 個</small></h2>` + list.map((u) => `<details class="lv badge" data-unit-name="${esc(u.unit)}"><summary><b>${esc(u.unit)}</b><small>${u.items.length} 項</small></summary>${u.desc ? `<p>${esc(u.desc)}</p>` : ''}${itemsHtml(u, plain)}</details>`).join('');
+      }).join('');
+    }
+  }
+  function startCatalog() {
+    const box = $('#catalog');
+    if (!box) return;
+    const { cached: c, fresh } = loadCatalog(box.dataset.sec);
+    let data = c;
+    const redraw = () => { if (data) drawCatalog(data); };
+    $('#catQ').oninput = redraw;
+    window.addEventListener('hashchange', redraw);
+    redraw();
+    fresh.then((d) => { data = d; redraw(); }).catch(() => { if (!data) $('#catBody').innerHTML = empty('暫時讀不到資料，請稍後重新整理。'); });
+  }
+
   function fail() {
     $$('.dyn').forEach((el) => { if (/載入中/.test(el.textContent)) el.innerHTML = empty('暫時讀不到資料，請稍後重新整理。'); });
   }
@@ -174,6 +253,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     // 手機選單
     const mb = $('.menu'), nav = $('#nav');
     if (mb && nav) mb.onclick = () => { const open = mb.getAttribute('aria-expanded') !== 'true'; mb.setAttribute('aria-expanded', String(open)); document.body.classList.toggle('nav-open', open); };
+    startCatalog();
     const c = cached();
     if (c) draw(c);
     load().then(draw).catch(() => { if (!c) fail(); });

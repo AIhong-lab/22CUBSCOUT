@@ -93,3 +93,20 @@ test('官網：網址設定與系統一致、每頁有 CSP、不放外部資源'
   const out = require('child_process').execFileSync(process.execPath, [path.join(root, 'tools', 'site-build.js'), '--check'], { encoding: 'utf8' });
   assert.match(out, /一致/);
 });
+
+test('官網：每個分團有自己的進程與章頁（附錄第 108 點），分團頁連過去、不再連到系統的查詢頁', () => {
+  const { UNITS, pages, render } = require('../tools/site-build.js');
+  const all = pages();
+  UNITS.forEach((u) => {
+    const p = all.find((x) => x.dir === 'progress/' + u.slug);
+    assert.ok(p, u.slug);
+    assert.equal(p.unit, u.sec, '分團關掉時這頁也關');
+    const h = render(p);
+    assert.match(h, new RegExp(`id="catalog" data-sec="${u.sec}"`));
+    assert.equal(/data-v="badges"/.test(h), !!u.prog.badge, u.slug + ' 有沒有章的分頁');
+    assert.ok(!/ style="/.test(h), '不放內嵌樣式（CSP）');
+    const unitPage = render(all.find((x) => x.dir === 'units/' + u.slug));
+    assert.ok(unitPage.includes(`href="../../progress/${u.slug}/"`), u.slug);
+  });
+  all.forEach((p) => assert.ok(!/web\/#[a-z]+\/(progress|badges)/.test(render(p)), p.dir + ' 不連到系統的查詢頁'));
+});

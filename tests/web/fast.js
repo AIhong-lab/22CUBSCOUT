@@ -18,6 +18,8 @@ const r = env.ctx.setupCore_();
 const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' }).token;
 env.api({ action: 'noticeSave', token: L, title: '測試公告甲', content: '集合時間改了', target: '全團' });
 env.api({ action: 'unitImageSave', token: L, category: '技能章', unit: '嚮導', image: PNG });
+// 公開的進程與章已搬到官網（附錄第 108 點）：系統裡公開看得到章圖的是分團頁的級別圖
+env.api({ action: 'unitImageSave', token: L, category: '進程', unit: '羚羊', image: PNG });
 
 const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(/^const GAS_URL = '[^']*';/m, `const GAS_URL = '${GAS}';`);
 
@@ -56,9 +58,9 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
       assert.equal(await page.evaluate(() => localStorage.getItem('pubBundleOk')), null, '記住：後端還不支援一包');
     });
   }
-  // 舊後端、只開進程查詢頁（沒有讀行事曆）：章圖還是要出現
+  // 舊後端、只開分團頁：章圖還是要出現
   await session({ old: true }, async ({ page, calls }) => {
-    await page.goto(PAGE + '#cub/badges');
+    await page.goto(PAGE + '#cub');
     await page.waitForFunction(() => !!document.querySelector('.uic img'), null, { timeout: DELAY * 4 });
     assert.equal(count(calls, 'unitImages'), 1);
   });
@@ -77,7 +79,7 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
     assert.deepEqual(calls, ['siteInfo+bundle'], '只打一趟後端：' + calls);
     // 新後端一包裡的章圖會用上
     await page.goto('about:blank');
-    await page.goto(PAGE + '#cub/badges');
+    await page.goto(PAGE + '#cub');
     await page.waitForFunction(() => !!document.querySelector('.uic img'), null, { timeout: DELAY * 4 });
   });
 

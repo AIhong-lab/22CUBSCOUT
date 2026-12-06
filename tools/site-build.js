@@ -16,14 +16,19 @@ const OUT = path.join(__dirname, '..', 'site');
 /** 五個分團的固定介紹（一般性的說明，不含任何人的資料）；slug 和系統網址一致（web/#cub 等） */
 const UNITS = [
   { sec: '稚齡', name: '稚齡童軍', slug: 'beaver', ages: '小一、小二', short: '用遊戲認識大自然，學會照顧自己。',
+    prog: { badge: '技能章', search: '例如：諾言、交通、種植', intro: '依序完成地球、星星、月亮、太陽四級，完成該級項目並經團長評定後頒授。技能章依興趣挑戰，分服務類、運動類、技巧類。', src: '內容依據中華民國童軍總會〈稚齡童軍活動進程〉與〈稚齡童軍技能章合格標準〉。' },
     long: '稚齡童軍是童軍的第一站。孩子在服務員帶領下，用遊戲、故事、手作與戶外觀察認識自己和身邊的世界，學會照顧自己、和夥伴好好相處。進程分為地球、星星、月亮、太陽四級。' },
   { sec: '小狼', name: '幼童軍', slug: 'cub', ages: '小三到小六', short: '小隊生活與進程，一步步學會新本領。',
+    prog: { badge: '技能章', search: '例如：結繩、國旗、游泳', intro: '從剛入團（黃領巾）開始，依序完成羚羊、狼、鹿、豹四級，完成該級項目並經評核後頒授。項目下方的「本團細項」可以展開看細節。技能章分服務類、健身類、技巧類。', src: '內容依據中華民國童軍總會〈幼童軍活動進程〉與〈幼童軍技能章合格標準〉；「本團細項」由本團自訂。' },
     long: '幼童軍以小隊為單位一起活動，從剛入團開始，依序完成羚羊、狼、鹿、豹各級進程，並可以挑戰各種技能章。集會內容有遊戲、繩結、手作、戶外活動與服務學習。' },
   { sec: '童軍', name: '童軍', slug: 'scout', ages: '國中', short: '露營、野炊、繩結，練習自己規劃與領導。',
+    prog: { badge: '專科章', search: '例如：露營、結繩、急救', intro: '依序完成初級、中級、高級、獅級、長城、國花：童軍從初級開始，行義童軍從高級接著往上（兩個分團共用同一套）。專科章依興趣挑戰。', src: '內容依據中華民國童軍總會〈童軍、行義童軍訓練進程〉與〈童軍、行義童軍專科章考驗標準〉。' },
     long: '童軍以小隊制度運作，由隊員自己分工、規劃活動。露營、野炊、繩結、地圖與指北針都是基本功；進程與專科章讓每個人依自己的興趣與能力往前走。' },
   { sec: '行義', name: '行義童軍', slug: 'venture', ages: '高中', short: '挑戰更遠的旅程，開始服務他人。',
+    prog: { badge: '專科章', search: '例如：露營、結繩、急救', intro: '行義童軍和童軍共用同一套進程：從高級接著往上，依序完成獅級、長城、國花。專科章依興趣挑戰。', src: '內容依據中華民國童軍總會〈童軍、行義童軍訓練進程〉與〈童軍、行義童軍專科章考驗標準〉。' },
     long: '行義童軍挑戰更長的旅程與更困難的活動，也開始承擔服務與帶領學弟妹的責任，練習規劃、溝通與解決問題。' },
   { sec: '羅浮', name: '羅浮童軍', slug: 'rover', ages: '18 歲以上', short: '以服務為核心，成為團裡的支柱。',
+    prog: { badge: '', search: '例如：服務、露營', intro: '依序為見習羅浮、授銜羅浮、服務羅浮。見習羅浮的「途徑1」「途徑2」完成其中一條；服務羅浮的「主題活動」任選一項。羅浮童軍沒有技能章。', src: '內容依據中華民國童軍總會〈羅浮童軍組織與進程〉。' },
     long: '羅浮童軍以「服務」為核心，參與團務與社區服務，也持續自我探索與成長，是 22 團各項活動的重要支柱。' },
 ];
 
@@ -65,7 +70,7 @@ function pages() {
       body: (r) => `<div class="wrap stack"><section><h1>分團介紹</h1>${unitCards(r)}</section></div>` },
     ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}`,
       body: (r) => `<div class="wrap stack"><section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
-<p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="progress" href="${r}web/#${u.slug}/progress">看進程內容</a></p></section>
+<p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="progress" href="${r}progress/${u.slug}/">看進程${u.prog.badge ? '與' + u.prog.badge : ''}</a></p></section>
 <div class="two"><section class="card" data-p="calendar"><h2>近期集會與活動</h2><div id="unitCal" class="dyn">載入中…</div><a class="more" href="${r}calendar/">完整行事曆</a></section>
 <section class="card" data-p="news"><h2>公告</h2><div id="unitNews" class="dyn">載入中…</div><a class="more" href="${r}news/">所有公告</a></section></div></div>` })),
     { id: 'calendar', dir: 'calendar', title: '行事曆', desc: TEAM_NAME + '的集會與活動行事曆。',
@@ -75,8 +80,20 @@ function pages() {
     { id: 'events', dir: 'events', title: '活動報名', desc: TEAM_NAME + '開放報名的活動。',
       body: () => `<div class="wrap stack"><section class="card"><h1>活動報名</h1><p class="muted">報名要先登入；按「報名」會進到團部系統。</p><div id="eventList" class="dyn">載入中…</div></section></div>` },
     { id: 'progress', dir: 'progress', title: '進程與章', desc: TEAM_NAME + '各分團的進程與技能章（專科章）內容。',
-      body: (r) => `<div class="wrap stack"><section class="card"><h1>進程與章</h1><p>各分團的進程與章，內容依據中華民國童軍總會公布的標準。點分團進入查詢。</p>
-<div class="links">${UNITS.map((u) => `<a class="card u-${u.slug}" data-unit="${u.sec}" href="${r}web/#${u.slug}/progress">${u.name}</a>`).join('')}</div></section></div>` },
+      body: (r) => `<div class="wrap stack"><section class="card"><h1>進程與章</h1><p>各分團的進程與章，內容依據中華民國童軍總會公布的標準。點分團看完整內容，也可以搜尋關鍵字。</p>
+<div class="links">${UNITS.map((u) => `<a class="card u-${u.slug}" data-unit="${u.sec}" href="${r}progress/${u.slug}/">${u.name}</a>`).join('')}</div>
+<p class="muted">家長登入團部系統後，可以看自己孩子的進度。</p></section></div>` },
+    // 各分團的進程與章（附錄第 108 點）：內容由 site.js 向公開 API catalog 讀；行義和童軍是同一套
+    ...UNITS.map((u) => ({ id: 'progress', unit: u.sec, dir: 'progress/' + u.slug, title: `${u.name}的進程${u.prog.badge ? '與' + u.prog.badge : ''}`,
+      desc: `${TEAM_NAME}${u.name}的各級進程項目${u.prog.badge ? '與' + u.prog.badge : ''}：${u.prog.intro}`,
+      body: (r) => `<div class="wrap stack"><section class="card u-${u.slug} unit-head"><h1>${u.name}的進程${u.prog.badge ? '與' + u.prog.badge : ''}</h1><p class="ages">${u.ages}</p><p>${u.prog.intro}</p>
+<nav class="chips unitnav" aria-label="其他分團">${UNITS.map((x) => `<a data-unit="${x.sec}" href="${r}progress/${x.slug}/"${x === u ? ' aria-current="page"' : ''}>${x.name}</a>`).join('')}</nav></section>
+<section class="card" id="catalog" data-sec="${u.sec}" data-badge="${u.prog.badge}">
+<div class="chips cattabs" id="catTabs"><a href="#progress" data-v="progress">進程</a>${u.prog.badge ? `<a href="#badges" data-v="badges">${u.prog.badge}</a>` : ''}</div>
+<label class="search"><span>搜尋</span><input type="search" id="catQ" placeholder="${u.prog.search}" autocomplete="off"></label>
+<p class="note" id="catVerify" hidden>這份內容是匯入的童軍總會官方原文，團長還在逐條核對。</p>
+<div id="catBody" class="dyn">載入中…</div></section>
+<p class="muted">${u.prog.src}家長登入<a href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></div>` })),
     { id: 'gallery', dir: 'gallery', title: '活動花絮', desc: TEAM_NAME + '的活動花絮，照片請到 FB 粉絲專頁觀看。',
       body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片都放在 22 團的 FB 粉絲專頁，這個網站不放照片。每一則花絮按「看相簿」就會打開那一本相簿。</p><div id="galleryList" class="dyn">載入中…</div></section></div>` },
     { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載。',
