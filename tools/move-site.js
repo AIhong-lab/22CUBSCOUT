@@ -12,10 +12,17 @@
 const fs = require('fs');
 const path = require('path');
 
+/** 官網每一頁（由 tools/site-build.js 產生，分享預覽圖寫了完整網址；附錄第 106 點） */
+function sitePages() {
+  const out = [];
+  const walk = (d) => { const abs = path.join(__dirname, '..', d); if (!fs.existsSync(abs)) return; fs.readdirSync(abs, { withFileTypes: true }).forEach((e) => { const rel = d + '/' + e.name; if (e.isDirectory()) walk(rel); else if (e.name === 'index.html') out.push(rel); }); };
+  walk('site');
+  return out.sort();
+}
 /** 會被換掉的檔案（相對 repo 根目錄）。新增會寫網址的檔案時要加進來 */
 const FILES = {
   web: ['gas/Menu.js', 'README.md', 'docs/HANDOVER.md', 'docs/MANUAL.md', 'docs/MANUAL-parent.md', 'docs/MANUAL-staff.md', 'docs/SETUP.md',
-    'tests/admin.test.js', 'tests/parentline.test.js'],
+    'tests/admin.test.js', 'tests/parentline.test.js', 'tools/site-build.js'].concat(sitePages()),
   gas: ['web/index.html', 'site/assets/site.js'],
   repo: ['README.md', 'docs/HANDOVER.md', 'docs/SETUP.md'],
 };

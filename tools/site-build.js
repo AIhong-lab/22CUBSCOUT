@@ -6,6 +6,8 @@
 'use strict';
 /** 團的正式名稱（2026-12-06 團長指定，SPEC 附錄第 105 點） */
 const TEAM_NAME = '臺北市22團崇善文教基金會童軍團';
+/** 網站根目錄網址（分享到 LINE、FB 時的預覽圖要完整網址）；搬家時由 tools/move-site.js 一起換（附錄第 104、106 點） */
+const SITE_URL = 'https://aihong-lab.github.io/22CUBSCOUT/';
 const fs = require('fs');
 const path = require('path');
 
@@ -76,7 +78,7 @@ function pages() {
       body: (r) => `<div class="wrap stack"><section class="card"><h1>進程與章</h1><p>各分團的進程與章，內容依據中華民國童軍總會公布的標準。點分團進入查詢。</p>
 <div class="links">${UNITS.map((u) => `<a class="card u-${u.slug}" data-unit="${u.sec}" href="${r}web/#${u.slug}/progress">${u.name}</a>`).join('')}</div></section></div>` },
     { id: 'gallery', dir: 'gallery', title: '活動花絮', desc: TEAM_NAME + '的活動花絮，照片請到 FB 粉絲專頁觀看。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片放在 22 團的 FB 粉絲專頁，按「看相簿」開啟。</p><div id="galleryList" class="dyn">載入中…</div></section></div>` },
+      body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片都放在 22 團的 FB 粉絲專頁，這個網站不放照片。每一則花絮按「看相簿」就會打開那一本相簿。</p><div id="galleryList" class="dyn">載入中…</div></section></div>` },
     { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載。',
       body: () => `<div class="wrap stack"><section class="card"><h1>下載專區</h1><div id="downloadList" class="dyn">載入中…</div></section></div>` },
   ];
@@ -102,6 +104,14 @@ function render(p) {
 <!-- 這個檔案由 tools/site-build.js 產生，不要直接改 -->
 <title>${title}</title>
 <meta name="description" content="${p.desc}">
+<link rel="icon" type="image/png" sizes="192x192" href="${r}web/icons/icon-192.png">
+<link rel="apple-touch-icon" href="${r}web/icons/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${TEAM_NAME}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${p.desc}">
+<meta property="og:url" content="${SITE_URL}${p.dir ? p.dir + '/' : ''}">
+<meta property="og:image" content="${SITE_URL}web/icons/icon-512.png">
 <link rel="stylesheet" href="${r}assets/site.css">
 <script src="${r}assets/site.js"></script>
 </head>
@@ -119,22 +129,34 @@ function render(p) {
 ${p.body(r)}
 </div>
 </main>
-<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText">集會地點與聯絡方式請見「加入我們」。</p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
+<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
 </body>
 </html>
 `;
 }
 
+/** 網站根目錄的 favicon.ico（舊瀏覽器、LINE 會直接要這個檔）：把 192 像素的 App 圖示包成 ICO（內含 PNG） */
+function faviconIco() {
+  const png = fs.readFileSync(path.join(__dirname, '..', 'web', 'icons', 'icon-192.png'));
+  const head = Buffer.alloc(22);
+  head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(1, 4); // ICO、1 張圖
+  head.writeUInt8(192, 6); head.writeUInt8(192, 7); head.writeUInt8(0, 8); head.writeUInt8(0, 9);
+  head.writeUInt16LE(1, 10); head.writeUInt16LE(32, 12); head.writeUInt32LE(png.length, 14); head.writeUInt32LE(22, 18);
+  return Buffer.concat([head, png]);
+}
+
 function build(check) {
   const want = pages().map((p) => [path.join(OUT, p.dir, 'index.html'), render(p)]);
-  const diff = want.filter(([f, h]) => !fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== h).map(([f]) => path.relative(OUT, f));
+  want.push([path.join(OUT, 'favicon.ico'), faviconIco()]);
+  const same = (f, h) => fs.existsSync(f) && (Buffer.isBuffer(h) ? fs.readFileSync(f).equals(h) : fs.readFileSync(f, 'utf8') === h);
+  const diff = want.filter(([f, h]) => !same(f, h)).map(([f]) => path.relative(OUT, f));
   if (check) {
     if (diff.length) { console.error('官網頁面和 tools/site-build.js 不一致，請執行 node tools/site-build.js：' + diff.join('、')); process.exit(1); }
-    console.log('官網頁面與產生程式一致（' + want.length + ' 頁）');
+    console.log('官網頁面與產生程式一致（' + (want.length - 1) + ' 頁＋favicon）');
     return;
   }
   want.forEach(([f, h]) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, h); });
-  console.log('已產生官網 ' + want.length + ' 頁' + (diff.length ? '（更新：' + diff.join('、') + '）' : '（沒有變動）'));
+  console.log('已產生官網 ' + (want.length - 1) + ' 頁＋favicon' + (diff.length ? '（更新：' + diff.join('、') + '）' : '（沒有變動）'));
 }
 
 if (require.main === module) build(process.argv.includes('--check'));
