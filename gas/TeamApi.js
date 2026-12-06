@@ -375,7 +375,7 @@ var DEFAULT_ABOUT = [
   '【這是範本，請到後台「設定 → 網站內容」改成實際內容】',
   '',
   '22 團是什麼？',
-  '22 團有五個分團：稚齡童軍（小一、小二）、幼童軍（小三到小六）、童軍（國中）、行義童軍（高中）、羅浮童軍（18 歲以上）。孩子在小隊裡和夥伴一起玩遊戲、學技能、到戶外探索，從「做中學」培養自己動手、照顧別人和團隊合作的習慣。',
+  '22 團有五個分團：稚齡童軍（5～8 歲）、幼童軍（8～12 歲）、童軍（11～15 歲）、行義童軍（14～18 歲）、羅浮童軍（17～26 歲）。孩子在小隊裡和夥伴一起玩遊戲、學技能、到戶外探索，從「做中學」培養自己動手、照顧別人和團隊合作的習慣。',
   '',
   '我們平常做什麼？',
   '各分團定期舉行團集會，內容包含遊戲、手作、繩結、戶外活動與服務學習；每年另有露營、團慶等全團活動。',
@@ -395,6 +395,55 @@ function siteValues_() {
 }
 /** 官網的功能開關與文字（附錄第 103 點）；沒設定或壞掉時用預設（全部開） */
 function officialOf_() { var s = loadSite_(); return Logic.normalizeOfficial(s.official ? s.official.value : '', false); }
+/** 公開用的官網設定：拿掉行事曆試算表的檔案ID（試算表裡有活動內容與人名，不能讓人拿到檔案ID，附錄第 109 點） */
+function publicOfficial_() { var o = officialOf_(); delete o.calendarFile; return o; }
+
+/**
+ * 讀行事曆試算表（附錄第 109 點）：Google 試算表或 .xlsx 都可以；找第一張有「日期」「活動地點」表頭的工作表。
+ * 只回日期、團群、地點（Logic.parseCalendar），試算表裡其他欄位（活動內容、值日生）一律不讀出來。
+ * @return { year, items, error }；讀不到時 error 有說明（只給後台看）
+ */
+function readOfficialCalendar_(fileId) {
+  var file;
+  try { file = DriveApp.getFileById(fileId); } catch (e) { return { year: 0, items: [], error: '打不開這個檔案：請確認網址正確，而且部署後端的 Google 帳號看得到這個檔案。' }; }
+  var mime = '', title = '';
+  try { mime = file.getMimeType(); title = file.getName(); } catch (e) { /* 取不到就照 xlsx 試 */ }
+  var tables = [];
+  try {
+    if (mime === 'application/vnd.google-apps.spreadsheet') {
+      SpreadsheetApp.openById(fileId).getSheets().forEach(function (sh) { tables.push(function () { return sh.getDataRange().getDisplayValues(); }); });
+    } else {
+      var blob = file.getBlob();
+      blob.setContentType('application/zip');
+      var parts = {};
+      Utilities.unzip(blob).forEach(function (b) { parts[b.getName()] = b; });
+      var text = function (n) { return parts[n] ? parts[n].getDataAsString('UTF-8') : ''; };
+      if (!parts['xl/workbook.xml']) return { year: 0, items: [], error: '這個檔案不是試算表（請用 Google 試算表或 Excel 的 .xlsx）。' };
+      var shared = Logic.xlsxSharedStrings(text('xl/sharedStrings.xml'));
+      Logic.xlsxSheetList(text('xl/workbook.xml'), text('xl/_rels/workbook.xml.rels')).forEach(function (s) { tables.push(function () { return Logic.xlsxRows(text(s.path), shared, 1000); }); });
+    }
+  } catch (e2) { return { year: 0, items: [], error: '讀取試算表失敗，請稍後再試。' }; }
+  var first = null;
+  for (var i = 0; i < tables.length; i++) {
+    var rows = tables[i]();
+    if (!Logic.calendarHeader(rows)) continue;
+    var r = Logic.parseCalendar(rows, { title: title, year: Number(today_().slice(0, 4)) });
+    if (!r.error) return r;
+    if (!first) first = r;
+  }
+  return first || { year: 0, items: [], error: '找不到表頭：要有一列寫著「日期」和「活動地點」。' };
+}
+/** 公開的官網行事曆（快取 30 分鐘；後台有動作時一起清掉）；沒設定時回 null，官網改用系統的集會 */
+function officialCalendar_() {
+  var id = officialOf_().calendarFile;
+  if (!id) return null;
+  var cache = CacheService.getScriptCache(), key = 'PUB_CAL';
+  try { var hit = cache.get(key); if (hit) { var c = JSON.parse(hit); if (c.id === id) return c.data; } } catch (e) { /* 重讀 */ }
+  var r = readOfficialCalendar_(id);
+  var data = { year: r.year, ok: !r.error, items: r.items.map(function (x) { return { date: x.date, end: x.end, text: x.text, week: x.week, sort: x.sort, groups: x.groups, group: x.group, place: x.place }; }) };
+  try { var json = JSON.stringify({ id: id, data: data }); if (json.length <= PUB_CHUNK_CHARS) cache.put(key, json, 1800); } catch (e3) { /* 不快取 */ }
+  return data;
+}
 
 /** 公開：認識 22 團、活動時間說明、FB 網址，以及這個月 1 日以後、啟用中的集會（只有日期、名稱、類型、備註） */
 /**
@@ -417,7 +466,7 @@ function buildSiteInfo_() {
   var meetings = loadMeetings_().filter(function (m) { return m.enabled && Logic.isDateStr(m.date) && m.date >= from; })
     .sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 200)
     .map(function (m) { return { date: m.date, name: m.name, type: m.type, note: m.note, target: m.target }; });
-  return { about: v.about, activity: v.activity, fb: v.fb, official: officialOf_(), today: today, meetings: meetings, events: publicEvents_(), publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
+  return { about: v.about, activity: v.activity, fb: v.fb, official: publicOfficial_(), calendar: officialCalendar_(), today: today, meetings: meetings, events: publicEvents_(), publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
 }
 PUBLIC_ACTIONS.siteInfo = apiSiteInfo_;
 
@@ -453,13 +502,20 @@ registerAdmin_('officialSave', 'manageSettings', function (req, who) {
   if (r.errors.length) throw new ApiError(ERR.BAD_INPUT, r.errors.slice(0, 5).join('\n'));
   var json = JSON.stringify(r.value);
   if (json.length > 40000) throw new ApiError(ERR.BAD_INPUT, '內容太多了，請減少花絮或下載的筆數、或縮短文字。');
-  return withLock_(function () {
+  var out = withLock_(function () {
     var cur = loadSite_(), now = new Date(), row = ['official', json, who.account.accountId, now];
     if (cur.official) { if (cur.official.value !== json) updateRows_(SHEET.SITE, [{ row: cur.official._row, values: row }]); }
     else appendRows_(SHEET.SITE, [row]);
     logOp_(who.account.accountId, '修改官網設定', '官網', '', '');
     return { official: r.value };
   });
+  // 有設定行事曆試算表時順便讀一次，告訴團長讀到幾筆（讀不到時說原因）
+  if (r.value.calendarFile) {
+    try { CacheService.getScriptCache().remove('PUB_CAL'); } catch (e) { /* 不影響 */ }
+    var cal = readOfficialCalendar_(r.value.calendarFile);
+    out.calendar = { count: cal.items.length, year: cal.year, error: cal.error };
+  }
+  return out;
 });
 
 // ───────────── 升團（SPEC 附錄第 69、80 點） ─────────────

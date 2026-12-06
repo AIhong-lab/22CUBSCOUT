@@ -118,6 +118,8 @@
 
 - **進程與章搬到官網（SPEC 附錄第 108 點，2026-12-07，後端不變）**：官網 `progress/<代號>/`（`tools/site-build.js` 的 `UNITS[].prog`；`site.js` 的 `startCatalog`／`drawCatalog` 讀公開 `catalog`，存 `site:cat:分團`）。系統 GitHub 版的 `renderCatalog` 只是轉到官網（`officialProgressUrl`；hash 進來用 `replace`），不經過 `navWrap`；公開導覽列合成一個「進程與章」；GAS 版照舊。**家長看孩子進度的畫面（viewMap 等）不受影響**。測試走到官網時用 `tests/web/site-route.js`。
 
+- **年齡、官網行事曆試算表、首頁活動只能看（SPEC 附錄第 109 點，後端 `2026-12-07b`）**：年齡依總會網站（`UNITS[].ages`、`SEC_INFO[].ages`、`#bootHome`）。官網行事曆讀團長的雲端硬碟試算表：`official.calendarFile`（只存檔案ID，`publicOfficial_()` 公開時拿掉）、`readOfficialCalendar_`／`officialCalendar_`（`PUB_CAL` 30 分鐘）、`Logic.parseCalendar`／`xlsxRows` 等；**只回日期、團群、地點，試算表其他欄位有人名，不可以加進回傳**。官網 `drawSheetCal`（先問團群 `#calAsk`、`site:calSec`）、`sheetRows`。官網首頁活動 `eventRows(list, true)` 沒按鈕。測試 `tests/calendar.test.js`、mock `drive.calFiles`。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。

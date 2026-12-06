@@ -895,11 +895,11 @@ try {
     <section class="card"><h2>臺北市22團崇善文教基金會童軍團</h2>
       <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，共五個分團。點分團查看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
     <div class="quick" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
-      <button type="button" data-boot="sec:稚齡"><span class="ic secmark" style="background:#d97706">稚</span>稚齡童軍<br><span class="s">小一、小二</span></button>
-      <button type="button" data-boot="sec:小狼"><span class="ic secmark" style="background:#1f4e9c">幼</span>幼童軍<br><span class="s">小三到小六</span></button>
-      <button type="button" data-boot="sec:童軍"><span class="ic secmark" style="background:#15803d">童</span>童軍<br><span class="s">國中</span></button>
-      <button type="button" data-boot="sec:行義"><span class="ic secmark" style="background:#7c3aed">行</span>行義童軍<br><span class="s">高中</span></button>
-      <button type="button" data-boot="sec:羅浮"><span class="ic secmark" style="background:#be123c">羅</span>羅浮童軍<br><span class="s">18 歲以上</span></button>
+      <button type="button" data-boot="sec:稚齡"><span class="ic secmark" style="background:#d97706">稚</span>稚齡童軍<br><span class="s">5～8 歲</span></button>
+      <button type="button" data-boot="sec:小狼"><span class="ic secmark" style="background:#1f4e9c">幼</span>幼童軍<br><span class="s">8～12 歲</span></button>
+      <button type="button" data-boot="sec:童軍"><span class="ic secmark" style="background:#15803d">童</span>童軍<br><span class="s">11～15 歲</span></button>
+      <button type="button" data-boot="sec:行義"><span class="ic secmark" style="background:#7c3aed">行</span>行義童軍<br><span class="s">14～18 歲</span></button>
+      <button type="button" data-boot="sec:羅浮"><span class="ic secmark" style="background:#be123c">羅</span>羅浮童軍<br><span class="s">17～26 歲</span></button>
     </div>
     <div class="quick" style="grid-template-columns:repeat(2,1fr)">
       <button type="button" class="pri" data-boot="login"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg></span>登入／註冊</button>
@@ -914,7 +914,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-07a';
+const APP_VERSION = '2026-12-07b';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1149,11 +1149,11 @@ const hasTab = (id, fallback) => {
 const SECTIONS = ['稚齡', '小狼', '童軍', '行義', '羅浮'];
 /** 分團的完整名稱、網址代號（#cub/progress）、圖示與簡介（顯示用） */
 const SEC_INFO = {
-  稚齡: { full: '稚齡童軍', slug: 'beaver', icon: '稚', ages: '小一、小二' },
-  小狼: { full: '幼童軍', slug: 'cub', icon: '幼', ages: '小三到小六' },
-  童軍: { full: '童軍', slug: 'scout', icon: '童', ages: '國中' },
-  行義: { full: '行義童軍', slug: 'venture', icon: '行', ages: '高中' },
-  羅浮: { full: '羅浮童軍', slug: 'rover', icon: '羅', ages: '18 歲以上' },
+  稚齡: { full: '稚齡童軍', slug: 'beaver', icon: '稚', ages: '5～8 歲' },
+  小狼: { full: '幼童軍', slug: 'cub', icon: '幼', ages: '8～12 歲' },
+  童軍: { full: '童軍', slug: 'scout', icon: '童', ages: '11～15 歲' },
+  行義: { full: '行義童軍', slug: 'venture', icon: '行', ages: '14～18 歲' },
+  羅浮: { full: '羅浮童軍', slug: 'rover', icon: '羅', ages: '17～26 歲' },
 };
 /** 分團的標記：分團顏色的方塊＋一個字（不用圖案） */
 const secMark = (s, cls) => `<span class="${cls ? cls + ' ' : ''}secmark" style="background:${CTX_COLOR[s] || '#555'}">${esc(SEC_INFO[s] ? SEC_INFO[s].icon : String(s).slice(0, 1))}</span>`;
@@ -1812,7 +1812,7 @@ function mountEvents(secs, where, showEmpty) {
     const waitAcc = !!state.me && !state.me.role && !(state.me.cubs || []).length;
     const row = (e) => `<div class="list-row ev-row"><span class="grow"><span class="t">${esc(e.title)}</span> <span class="pill ${EV_PILL[e.state]}">${e.state}</span>${secs ? '' : ' ' + (e.targets || []).map(targetPill).join(' ')}<br>
       <span class="s">${fmtDate(e.date)}${e.endDate && e.endDate !== e.date ? '～' + fmtDate(e.endDate) : ''}・${when(e)}・${feeText(e)}${seats(e)}</span></span>
-      <button class="btn ${e.state === '報名中' && !noReg ? 'cta' : 'ghost'} small" data-evgo="${esc(e.id)}" data-open="${e.state === '報名中' && !noReg ? 1 : ''}" style="margin-top:0">${e.state === '報名中' && !noReg ? '報名' : '看說明'}</button></div>`;
+      <button class="btn ${e.state === '報名中' && !noReg ? 'cta' : 'ghost'} small" data-evgo="${esc(e.id)}" data-open="${e.state === '報名中' && !noReg ? 1 : ''}" style="margin-top:0">${e.state === '報名中' && !noReg ? (signedIn() ? '報名' : '登入後報名') : '看說明'}</button></div>`;
     const html = `<section class="card" id="evCard"><h2>活動報名</h2>${list.length ? list.slice(0, 6).map(row).join('') : '<p class="muted" style="margin:0">目前沒有開放報名的活動，有新活動會出現在這裡。</p>'}
       ${list.length > 6 ? '<button class="linkbtn" id="evMore">看全部活動 ›</button>' : ''}${list.length && !signedIn() ? '<p class="muted small" style="margin:6px 0 0">報名要先登入；還沒有帳號請先註冊。</p>' : ''}${list.length && waitAcc ? '<p class="muted small" style="margin:6px 0 0">你的帳號還在等團長審核（或還沒有綁定孩子），核准後才能線上報名。</p>' : ''}${list.length && noReg ? '<p class="muted small" style="margin:6px 0 0">這個帳號不能線上報名，請由家長的帳號報名。</p>' : ''}</section>`;
     ref.insertAdjacentHTML(where.before ? 'beforebegin' : 'afterend', html);
@@ -4282,11 +4282,15 @@ const ADMIN_PAGES = {
         <div class="chips">${d.sections.map((s) => box('units', s, secFull(s), o.units[s])).join('')}</div></section>
       <section class="card"><h2>文字</h2><p class="muted small">沒填的會用預設文字或不顯示。「關於 22 團」的內容在「一般設定 → 網站內容」。</p>
         ${TEXT.map(([k, t, max, rows]) => `<label for="ot-${k}">${esc(t)}</label>${rows > 1 ? `<textarea id="ot-${k}" data-text="${k}" maxlength="${max}" style="min-height:${rows * 28}px">${esc(o.text[k])}</textarea>` : `<input id="ot-${k}" data-text="${k}" maxlength="${max}" value="${esc(o.text[k])}">`}`).join('')}</section>
+      <section class="card"><h2>行事曆試算表</h2>
+        <p class="muted small">官網的行事曆改讀團長在雲端硬碟維護的行事曆試算表（Google 試算表或 Excel 檔都可以）。官網只顯示<b>日期、團群、活動地點</b>，活動內容、值日生等其他欄位不會出現在官網上。試算表要有一列表頭寫著「日期」「活動地點」，分團欄打記號（例如 ▲）；表頭上方寫「116年」這樣的年份。改了試算表後，官網最多 30 分鐘內更新。不填的話，官網照舊顯示系統裡的集會行事曆。</p>
+        <label for="ocal">雲端硬碟檔案網址</label><input id="ocal" type="url" placeholder="https://drive.google.com/file/d/…" value="${o.calendarFile ? 'https://drive.google.com/file/d/' + esc(o.calendarFile) + '/view' : ''}">
+        <div id="ocalOut"></div></section>
       ${listCard('gallery')}${listCard('downloads')}
       <section class="card"><form id="fo"><div class="savebar"><button class="btn green" type="submit">儲存官網設定</button><div class="out"></div></div></form></section></div>`;
     wireBack();
     const collect = () => {
-      const next = { theme: ($('input[name=otheme]:checked') || {}).value || o.theme, pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [] };
+      const next = { theme: ($('input[name=otheme]:checked') || {}).value || o.theme, pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [], calendarFile: $('#ocal').value.trim() };
       $$('[data-grp]').forEach((el) => { next[el.dataset.grp][el.dataset.key] = el.checked; });
       $$('[data-text]').forEach((el) => { next.text[el.dataset.text] = el.value; });
       $$('.orow').forEach((r) => {
@@ -4306,9 +4310,13 @@ const ADMIN_PAGES = {
     bindForm($('#fo'), async (fd, out) => {
       const next = collect();
       if (!Object.values(next.units).some(Boolean)) return msg(out, '至少要顯示一個分團。');
-      await api('officialSave', { official: next });
+      const r = await api('officialSave', { official: next });
       leaveGuard = null;
       msg(out, '已儲存。官網重新整理後就會更新。', 'ok');
+      // 行事曆試算表讀到幾筆（附錄第 109 點）
+      const c = r.calendar;
+      if (c) $('#ocalOut').innerHTML = c.error ? `<div class="msg err">行事曆試算表讀不到：${esc(c.error)}</div>` : `<div class="msg ok">行事曆試算表讀到 ${c.year - 1911} 年（${c.year}）共 ${c.count} 筆。</div>`;
+      else $('#ocalOut').innerHTML = '';
       toast('官網設定已儲存');
     });
   },

@@ -38,7 +38,7 @@ function bootData_() {
 }
 
 /** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
-var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME'];
+var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME']; // 官網行事曆（PUB_CAL）不在這裡：只在官網設定存檔時清，30 分鐘自動更新（附錄第 109 點）
 /** CacheService 一個值最多 100KB：超過就切段存（主鍵存「#段數」），章圖多的時候也能快取（附錄第 97 點） */
 var PUB_CHUNK_CHARS = 30000; // 中文一個字 3 bytes，30000 字最多約 90KB
 function cachedPublic_(key, build) {
