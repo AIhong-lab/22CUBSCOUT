@@ -5790,7 +5790,10 @@ if (!IN_GAS) window.addEventListener('popstate', (ev) => {
   const st = ev.state;
   if (!st || st.nav !== navSid || !navEntries[st.i]) { if (st && st.nav && st.nav !== navSid) { navIdx = -1; navEntries.length = 0; start(); } return; } // 重新整理過的舊紀錄：從頭開始
   const from = navIdx;
-  if (leaveGuard && !canLeave()) { try { history.pushState({ nav: navSid, i: from }, ''); } catch (e) {} return; } // 有沒存的資料，使用者選擇留下
+  if (st.i === from) return; // 還是目前這一頁（例如上面改回來的那一筆），不用重畫
+  // 有沒存的資料，使用者選擇留下：把瀏覽紀錄放回目前這一頁。按「返回」時補一筆在後面；按「下一頁」時把這一筆改回目前這頁
+  // （用 push 會在後面多出一筆舊的頁面，再按返回會跑到錯的畫面）
+  if (leaveGuard && !canLeave()) { try { if (st.i < from) history.pushState({ nav: navSid, i: from }, ''); else history.replaceState({ nav: navSid, i: from }, ''); } catch (e) {} return; }
   leaveGuard = null;
   navIdx = st.i;
   const entry = navEntries[st.i];
