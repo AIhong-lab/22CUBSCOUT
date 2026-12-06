@@ -116,3 +116,17 @@ test('三處版本號一致（gas/Config.js、web/index.html、dist/）', () => 
   assert.equal(ver('dist/Code.gs', /^var APP_VERSION = '([^']+)';/m), g);
   assert.equal(ver('dist/Index.html', /^const APP_VERSION = '([^']+)';/m), g);
 });
+
+test('第 5 項（方案 A 的主流程）：剛註冊的服務員不會出現在「從已註冊的帳號指定」，但團長在帳號申請核准後就是服務員，之後也找得到', () => {
+  const { env, call, L, S, v } = world();
+  env.api({ action: 'register', identity: '服務員', staffSection: '小狼', username: 'newhelper', password: 'newhelperpass1', nickname: '新來的服務員', consentVersion: v });
+  const names = () => call(L, 'adminCandidates', { q: '' }).accounts.map((a) => a.username);
+  assert.ok(!names().includes('newhelper'), '審核前不列');
+  const req = call(L, 'requestList').items.find((x) => x.type === '服務員');
+  assert.ok(req, '團長在帳號申請看得到');
+  assert.equal(call(L, 'requestApprove', { requestId: req.requestId, name: '新來的服務員' }).ok, true);
+  const acc = env.rows('帳號').find((x) => x[1] === 'newhelper')[0];
+  assert.ok(env.rows('管理員').some((x) => x[0] === acc && x[2] === '服務員'), '核准後就是服務員');
+  assert.ok(!names().includes('newhelper'), '已經是小狼的服務員：小狼團長的清單不重複列');
+  assert.ok(call(S, 'adminCandidates', { q: 'newhelper' }).accounts.some((a) => a.username === 'newhelper'), '其他分團（童軍）團長要請他兼任時找得到');
+});
