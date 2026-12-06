@@ -1913,7 +1913,7 @@ var Logic = (function () {
   var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200 };
   var OFFICIAL_LIST_MAX = 50;
   function defaultOfficial() {
-    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: { tagline: '', subtitle: '', join: '', contact: '', footer: '' }, gallery: [], downloads: [] };
+    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: { tagline: '', subtitle: '', join: '', contact: '', footer: '' }, gallery: [], downloads: [], calendarFile: '' };
     OFFICIAL_PAGES.forEach(function (p) { o.pages[p[0]] = true; });
     OFFICIAL_BLOCKS.forEach(function (b) { o.home[b[0]] = true; });
     SECTIONS.forEach(function (s) { o.units[s] = true; });
@@ -1961,12 +1961,188 @@ var Logic = (function () {
     };
     list('gallery', '活動花絮', true);
     list('downloads', '下載專區', false);
+    // 行事曆試算表（附錄第 109 點）：雲端硬碟的網址或檔案ID，只存檔案ID；不會出現在公開資料
+    var cf = clean(src.calendarFile);
+    if (cf) { var fid = driveFileId(cf); if (fid) o.calendarFile = fid; else errors.push('行事曆試算表請貼雲端硬碟的檔案網址。'); }
     return strict ? { value: o, errors: errors } : o;
+  }
+
+  // ───────────── 官網行事曆：讀團長在雲端硬碟維護的行事曆試算表（附錄第 109 點） ─────────────
+  /** 雲端硬碟網址或檔案ID → 檔案ID；不是的話回 '' */
+  function driveFileId(v) {
+    var x = clean(v);
+    var m = /^https:\/\/(?:docs|drive)\.google\.com\/[^\s]*?\/d\/([A-Za-z0-9_-]{20,100})/.exec(x) || /^https:\/\/drive\.google\.com\/[^\s]*?[?&]id=([A-Za-z0-9_-]{20,100})/.exec(x);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{20,100}$/.test(x) ? x : '';
+  }
+  /** xlsx 裡的 XML 文字 → 純文字（處理 &amp; 等） */
+  function xmlText_(t) {
+    return String(t || '').replace(/&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, function (all, k) {
+      if (k === 'amp') return '&'; if (k === 'lt') return '<'; if (k === 'gt') return '>'; if (k === 'quot') return '"'; if (k === 'apos') return "'";
+      var n = k.charAt(1) === 'x' || k.charAt(1) === 'X' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+      return isFinite(n) ? String.fromCharCode(n) : '';
+    });
+  }
+  /** xlsx 的 sharedStrings.xml → 字串陣列（一格裡有不同格式的字時把每一段接起來） */
+  function xlsxSharedStrings(xml) {
+    var out = [], re = /<si\b[^>]*>([\s\S]*?)<\/si>/g, m;
+    while ((m = re.exec(String(xml || '')))) {
+      var parts = [], r2 = /<t\b[^>]*>([\s\S]*?)<\/t>|<t\b[^>]*\/>/g, t;
+      var body = m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''); // 注音（ruby）不要
+      while ((t = r2.exec(body))) parts.push(xmlText_(t[1] || ''));
+      out.push(parts.join(''));
+    }
+    return out;
+  }
+  /** 欄名（A、B…AA）→ 從 0 開始的欄號 */
+  function colIndex_(ref) { var letters = /^[A-Z]+/.exec(ref || ''); if (!letters) return -1; var n = 0; for (var i = 0; i < letters[0].length; i++) n = n * 26 + (letters[0].charCodeAt(i) - 64); return n - 1; }
+  /** xlsx 的一張工作表 XML → 二維字串陣列（最多 maxRows 列、40 欄） */
+  function xlsxRows(sheetXml, shared, maxRows) {
+    var rows = [], reRow = /<row\b([^>]*)>([\s\S]*?)<\/row>/g, m, limit = maxRows || 1000;
+    while ((m = reRow.exec(String(sheetXml || ''))) && rows.length < limit) {
+      var rn = /\br="(\d+)"/.exec(m[1]), idx = rn ? Number(rn[1]) - 1 : rows.length;
+      if (idx >= limit) break;
+      var row = [], reC = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, c;
+      while ((c = reC.exec(m[2]))) {
+        var attr = c[1], body = c[2] || '';
+        var col = colIndex_((/\br="([A-Z]+)\d*"/.exec(attr) || [])[1] || '');
+        if (col < 0 || col >= 40) continue;
+        var type = (/\bt="([^"]+)"/.exec(attr) || [])[1] || '';
+        var v = (/<v>([\s\S]*?)<\/v>/.exec(body) || [])[1];
+        var val = '';
+        if (type === 's') val = shared[Number(v)] || '';
+        else if (type === 'inlineStr') { var ts = [], rt = /<t\b[^>]*>([\s\S]*?)<\/t>/g, q; while ((q = rt.exec(body))) ts.push(xmlText_(q[1])); val = ts.join(''); }
+        else val = xmlText_(v === undefined ? '' : v);
+        while (row.length < col) row.push('');
+        row[col] = val;
+      }
+      while (rows.length < idx) rows.push([]);
+      rows[idx] = row;
+    }
+    return rows;
+  }
+  /** workbook.xml＋workbook.xml.rels → 工作表的順序與檔案路徑 [{ name, path }] */
+  function xlsxSheetList(workbookXml, relsXml) {
+    var rels = {}, m, reR = /<Relationship\b([^>]*)\/?>/g;
+    while ((m = reR.exec(String(relsXml || '')))) {
+      var id = (/\bId="([^"]+)"/.exec(m[1]) || [])[1], target = (/\bTarget="([^"]+)"/.exec(m[1]) || [])[1];
+      if (id && target) rels[id] = target.replace(/^\/?xl\//, '').replace(/^\//, '');
+    }
+    var out = [], reS = /<sheet\b([^>]*)\/?>/g;
+    while ((m = reS.exec(String(workbookXml || '')))) {
+      var rid = (/\br:id="([^"]+)"/.exec(m[1]) || [])[1], name = (/\bname="([^"]*)"/.exec(m[1]) || [])[1] || '';
+      if (rid && rels[rid]) out.push({ name: xmlText_(name), path: 'xl/' + rels[rid] });
+    }
+    return out;
+  }
+
+  /** 行事曆的分團欄（表頭寫法）→ 分團 */
+  var CAL_UNIT_HEAD = { '稚齡': '稚齡', '稚齡童軍': '稚齡', '小狼': '小狼', '幼童軍': '小狼', '童軍': '童軍', '行義': '行義', '行義童軍': '行義', '羅浮': '羅浮', '羅浮童軍': '羅浮' };
+  var CAL_MAX = 300;
+  /** 找表頭：同一列有「日期」與「地點」 */
+  function calendarHeader(rows) {
+    for (var i = 0; i < Math.min(rows.length, 30); i++) {
+      var r = (rows[i] || []).map(function (x) { return clean(x); });
+      var d = r.indexOf('日期'), place = -1;
+      r.forEach(function (x, j) { if (place < 0 && /地點/.test(x) && !/集散|集合/.test(x)) place = j; });
+      if (d >= 0 && place >= 0) return { row: i, date: d, place: place, cells: r };
+    }
+    return null;
+  }
+  /** 分團欄的格子是不是「有參加」的記號（▲、□、* 等）；寫了一串字（例如跨欄的「春節連假」）不算 */
+  function isCalMark_(v) { var x = clean(v); return !!x && x.length <= 2 && !/[\u4e00-\u9fff]/.test(x); }
+  var WEEK_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+  function weekOf_(d) { var t = new Date(d + 'T00:00:00Z'); return isNaN(t.getTime()) ? '' : WEEK_ZH[t.getUTCDay()]; }
+  function pad2_(n) { return (n < 10 ? '0' : '') + n; }
+  function mdToDate_(year, m, d) {
+    m = Number(m); d = Number(d);
+    if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return '';
+    var s = year + '-' + pad2_(m) + '-' + pad2_(d);
+    var t = new Date(s + 'T00:00:00Z');
+    return !isNaN(t.getTime()) && t.getUTCDate() === d ? s : '';
+  }
+  /** 日期格 → { date, end, month }；「1/16～1/17」「2/4-2/9」「12/24～26」；看不懂的（「7月底8月初」）只抓月份 */
+  function parseCalDate_(text, year) {
+    var x = clean(text).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[／]/g, '/').replace(/\s+/g, '');
+    var m = /^(\d{1,2})\/(\d{1,2})(?:[～~\-－–—至到](?:(\d{1,2})\/)?(\d{1,2}))?$/.exec(x);
+    if (m) {
+      var date = mdToDate_(year, m[1], m[2]);
+      if (!date) return { date: '', end: '', month: Number(m[1]) || 0 };
+      var end = '';
+      if (m[4]) {
+        var em = m[3] ? Number(m[3]) : Number(m[1]);
+        end = mdToDate_(em < Number(m[1]) ? year + 1 : year, em, m[4]);
+        if (end && end <= date) end = '';
+      }
+      return { date: date, end: end, month: Number(m[1]) };
+    }
+    var mm = /(\d{1,2})\s*月/.exec(x);
+    return { date: '', end: '', month: mm ? Number(mm[1]) : 0 };
+  }
+  /** 表頭上方或檔名裡的年份：「116年」（民國）或「2027」 */
+  function calendarYear(texts, fallback) {
+    for (var i = 0; i < texts.length; i++) {
+      var t = clean(texts[i]);
+      var m = /(?:^|[^\d])(1[0-9]{2})\s*年/.exec(t); if (m) return Number(m[1]) + 1911;
+      var g = /(?:^|[^\d])(20\d{2})(?:[^\d]|$)/.exec(t); if (g) return Number(g[1]);
+    }
+    return fallback;
+  }
+  /** 「團群」那一格的文字 → 分團（全團、○○以上、單一分團）；看不懂（服務員、家長）就是空的 */
+  function calGroupsFromText_(t) {
+    var x = clean(t);
+    if (!x) return [];
+    if (/全團/.test(x)) return SECTIONS.slice();
+    var up = /^(稚齡|小狼|幼童軍|童軍|行義|羅浮)(?:童軍)?以上$/.exec(x);
+    if (up) { var i = SECTIONS.indexOf(CAL_UNIT_HEAD[up[1]]); return i >= 0 ? SECTIONS.slice(i) : []; }
+    var out = [];
+    x.split(/[、,，\/／\s]+/).forEach(function (p) { var s = CAL_UNIT_HEAD[p]; if (s && out.indexOf(s) < 0) out.push(s); });
+    return out;
+  }
+  /**
+   * 行事曆試算表（二維字串陣列）→ 官網要的資料。只回日期、團群、地點：試算表裡的活動內容、值日生、集合時間等一律不讀。
+   * 沒有任何團群記號、團群欄也空白、也沒有地點的列（連假、節日）不列。
+   * @return { year, items: [{ date, end, text, week, sort, groups, group, place }], error }
+   */
+  function parseCalendar(rows, opt) {
+    opt = opt || {};
+    rows = Array.isArray(rows) ? rows : [];
+    var h = calendarHeader(rows);
+    if (!h) return { year: 0, items: [], error: '找不到表頭（同一列要有「日期」和「活動地點」）。' };
+    var above = [];
+    for (var a = 0; a < h.row; a++) (rows[a] || []).forEach(function (x) { if (clean(x)) above.push(x); });
+    var year = calendarYear(above.concat(opt.title ? [opt.title] : []), opt.year || 0);
+    if (!year) return { year: 0, items: [], error: '看不出是哪一年（表頭上方或檔名請寫「116年」這樣的年份）。' };
+    var week = h.cells.indexOf('星期'), grp = -1, units = [];
+    h.cells.forEach(function (x, j) {
+      if (grp < 0 && /團群|對象/.test(x)) grp = j;
+      var s = CAL_UNIT_HEAD[x]; if (s) units.push({ col: j, sec: s });
+    });
+    var items = [];
+    for (var i = h.row + 1; i < rows.length && items.length < CAL_MAX; i++) {
+      var r = rows[i] || [];
+      var dtext = clean(r[h.date]);
+      if (!dtext) continue;
+      var marked = units.filter(function (u) { return isCalMark_(r[u.col]); }).map(function (u) { return u.sec; });
+      var gtext = grp >= 0 ? clean(r[grp]) : '';
+      var place = clean(r[h.place]).replace(/\s+/g, ' ');
+      if (!marked.length && !gtext && !place) continue; // 連假、節日
+      var groups = marked.length ? SECTIONS.filter(function (s) { return marked.indexOf(s) >= 0; }) : calGroupsFromText_(gtext);
+      var group = gtext || (groups.length === SECTIONS.length ? '全團' : groups.map(function (s) { return SECTION_FULL[s] || s; }).join('、'));
+      if (CAL_UNIT_HEAD[group]) group = SECTION_FULL[CAL_UNIT_HEAD[group]] || group;
+      var d = parseCalDate_(dtext, year);
+      var wk = d.date ? weekOf_(d.date) + (d.end ? '～' + weekOf_(d.end) : '') : (week >= 0 ? clean(r[week]).replace(/\\/g, '') : '');
+      items.push({ date: d.date, end: d.end, text: dtext.replace(/\s+/g, '').slice(0, 30), week: wk.slice(0, 10),
+        sort: d.date || (year + '-' + pad2_(d.month || 12) + '-32'), groups: groups, group: group.slice(0, 30), place: place.slice(0, 40) });
+    }
+    items.sort(function (x, y) { return x.sort < y.sort ? -1 : x.sort > y.sort ? 1 : 0; });
+    return { year: year, items: items, error: '' };
   }
 
   return {
     consentPlaceholders: consentPlaceholders,
     OFFICIAL_PAGES: OFFICIAL_PAGES, OFFICIAL_BLOCKS: OFFICIAL_BLOCKS, OFFICIAL_THEMES: OFFICIAL_THEMES, OFFICIAL_TEXT: OFFICIAL_TEXT, defaultOfficial: defaultOfficial, normalizeOfficial: normalizeOfficial,
+    driveFileId: driveFileId, xlsxSharedStrings: xlsxSharedStrings, xlsxRows: xlsxRows, xlsxSheetList: xlsxSheetList, calendarHeader: calendarHeader, calendarYear: calendarYear, parseCalendar: parseCalendar,
     LEVELS: LEVELS, NEWBIE: NEWBIE, levelLabel: levelLabel, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,
     SETTINGS: SETTINGS, PERMISSIONS: PERMISSIONS, CUB_ID_COLUMNS: CUB_ID_COLUMNS,

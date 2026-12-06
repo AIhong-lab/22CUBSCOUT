@@ -123,7 +123,9 @@ function loadGas(opts = {}) {
   const mkHtml = (content) => { const o = { kind: 'html', content, meta: {}, getContent: () => o.content, setTitle(t) { o.title = t; return o; }, addMetaTag(k, v) { o.meta[k] = v; return o; } }; return o; };
   drive.api = {
     Access: { ANYONE: 'ANYONE', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' },
-    getFileById: (id) => { const bf = (drive.blobs || []).find((f) => f.id === id); if (bf) { if (bf.trashed) throw new Error('找不到檔案'); return { getId: () => id, getBlob: () => ({ getBytes: () => bf.bytes }), setTrashed: (v) => { bf.trashed = v; } }; } return ({
+    // 官網行事曆試算表（附錄第 109 點）：drive.calFiles[id] = { mime, name, entries（xlsx 的各檔內容）或 sheets（Google 試算表各分頁的二維陣列） }
+    getFileById: (id) => { const cf = (drive.calFiles || {})[id]; if (cf) { if (cf.missing) throw new Error('找不到檔案'); return { getMimeType: () => cf.mime, getName: () => cf.name, getBlob: () => ({ setContentType() { return this; }, entries: cf.entries || {} }) }; }
+      const bf = (drive.blobs || []).find((f) => f.id === id); if (bf) { if (bf.trashed) throw new Error('找不到檔案'); return { getId: () => id, getBlob: () => ({ getBytes: () => bf.bytes }), setTrashed: (v) => { bf.trashed = v; } }; } return ({
       moveTo: (folder) => { drive.moved.push([id, folder.getId()]); },
       getSharingAccess: () => drive.sharing.file,
       makeCopy: (name) => { if (drive.failCopy) throw new Error('模擬複製失敗'); const f = { name, created: clock, trashed: false, getName: () => f.name, getDateCreated: () => new RealDate(f.created), setTrashed: (v) => { f.trashed = v; } }; drive.files.push(f); clock += 1000; return f; },
@@ -143,7 +145,7 @@ function loadGas(opts = {}) {
     Date: FakeDate,
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss, ProtectionType: { RANGE: 'RANGE' },
-      openById: (id) => { if (ext.books[id]) return ext.books[id]; if (String(id).startsWith('EXT-')) throw new Error('找不到檔案'); return ss; },
+      openById: (id) => { const cf = (drive.calFiles || {})[id]; if (cf && cf.sheets) return { getSheets: () => cf.sheets.map((rows) => ({ getDataRange: () => ({ getDisplayValues: () => rows }) })) }; if (ext.books[id]) return ext.books[id]; if (String(id).startsWith('EXT-')) throw new Error('找不到檔案'); return ss; },
       create: (name) => { if (ext.fail) throw new Error('模擬建立試算表失敗'); const b = new Spreadsheet('EXT-' + (Object.keys(ext.books).length + 1), name); b.insertSheet('工作表1'); ext.books[b.getId()] = b; return b; },
       // 試算表選單的對話框：ui.answers 依序提供 prompt 的回答，ui.alerts 收集跳出的訊息
       getUi: () => { if (ui.unavailable) throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); return ui; },
@@ -161,6 +163,7 @@ function loadGas(opts = {}) {
       getUuid: () => crypto.randomUUID(),
       base64Decode: (t) => [...Buffer.from(t, 'base64')], base64Encode: (b) => Buffer.from(b).toString('base64'),
       newBlob: (bytes, type, name) => ({ bytes, type, name, getBytes: () => bytes }),
+      unzip: (blob) => Object.keys(blob.entries || {}).map((n) => ({ getName: () => n, getDataAsString: () => blob.entries[n] })),
       computeHmacSha256Signature: (v, k) => toSigned(crypto.createHmac('sha256', k).update(v, 'utf8').digest()),
       computeDigest: (a, s) => toSigned(crypto.createHash('sha256').update(s, 'utf8').digest()),
       formatDate: (d, tz, fmt) => {

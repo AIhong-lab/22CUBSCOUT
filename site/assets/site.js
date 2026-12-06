@@ -53,7 +53,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const [site, news] = await Promise.all([post('siteInfo'), post('notices').catch(() => ({ notices: [] }))]);
     const data = {
       official: site.official || null, about: site.about || '', activity: site.activity || '', fb: site.fb || '', today: site.today || '',
-      meetings: site.meetings || [], events: site.events || [], notices: news.notices || [],
+      meetings: site.meetings || [], events: site.events || [], notices: news.notices || [], calendar: site.calendar || null,
     };
     ls.set(CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
     return data;
@@ -101,15 +101,44 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       ? `<details class="row news"><summary><span class="d">${md(n.date)}</span><span class="t">${n.pinned ? '<span class="tag strong">置頂</span> ' : ''}${esc(n.title)}</span>${tag(n.target)}</summary><div class="text">${para(n.content)}${n.meeting ? `<p class="muted">相關集會：${md(n.meeting.date)} ${esc(n.meeting.name)}</p>` : ''}</div></details>`
       : `<div class="row"><span class="d">${md(n.date)}</span><span class="t">${n.pinned ? '<span class="tag strong">置頂</span> ' : ''}${esc(n.title)}</span>${tag(n.target)}</div>`).join('');
   }
-  function eventRows(list) {
+  /** 活動：首頁只列出來看（view=true）；活動報名頁的按鈕進到系統，報名要登入（附錄第 109 點） */
+  function eventRows(list, view) {
     return list.map((e) => {
       const when = md(e.date) + (e.endDate && e.endDate !== e.date ? '～' + md(e.endDate) : '');
       const open = e.state === '報名中';
       return `<div class="event"><div><b>${esc(e.title)}</b><p>${when}・${esc(e.state)}${open && e.regEnd ? `，報名到 ${md(e.regEnd)}` : ''}${e.capacity && typeof e.left === 'number' ? `・剩 ${e.left} 位` : ''}</p>
         <p class="muted">對象：${(e.targets || []).map(unitName).map(esc).join('、') || '全團'}</p></div>
-        <a class="btn ${open ? 'p' : 's'}" href="${esc(sys('event=' + encodeURIComponent(e.id)))}">${open ? '看活動與報名' : '看活動'}</a></div>`;
+        ${view ? '' : `<a class="btn ${open ? 'p' : 's'}" href="${esc(sys('event=' + encodeURIComponent(e.id)))}">${open ? '登入後報名' : '看活動'}</a>`}</div>`;
     }).join('');
   }
+  // ═════ 團長的行事曆試算表（附錄第 109 點）：日期、團群、地點 ═════
+  const calDate = (x) => esc(x.text) + (x.week ? `（${esc(x.week)}）` : '');
+  /** 首頁、分團頁的幾筆 */
+  function sheetRows(list) {
+    return list.map((x) => `<div class="row"><span class="d">${calDate(x)}</span><span class="t">${x.place ? esc(x.place) : '<span class="muted">地點未定</span>'}</span><span class="tag">${esc(x.group || '全團')}</span></div>`).join('');
+  }
+  /** 行事曆頁：先問要看哪個團群（記住選擇），之後可以用上方按鈕換 */
+  function drawSheetCal(cal, o) {
+    const un = (o && o.units) || {};
+    const opts = UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]).concat([['all', '全部團群']]);
+    const filter = $('#calFilter'), list = $('#calList');
+    const show = (v) => {
+      ls.set('site:calSec', v);
+      filter.hidden = false;
+      filter.innerHTML = opts.map(([k, t]) => `<button type="button" data-v="${esc(k)}" aria-pressed="${k === v}">${esc(t)}</button>`).join('');
+      const rows = v === 'all' ? cal : cal.filter((x) => x.groups.indexOf(v) >= 0);
+      list.innerHTML = rows.length ? `<table class="tbl cal"><thead><tr><th>日期</th><th>團群</th><th>活動地點</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${calDate(x)}</td><td>${esc(x.group || '全團')}</td><td>${x.place ? esc(x.place) : '<span class="muted">未定</span>'}</td></tr>`).join('')}</tbody></table>` : empty('這個團群近期沒有排定的活動。');
+    };
+    const ask = () => {
+      filter.hidden = true;
+      list.innerHTML = `<div class="ask" id="calAsk"><p class="q">你要看哪個團群的行事曆？</p><div class="chips">${opts.map(([k, t]) => `<button type="button" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
+    };
+    const cur = ls.get('site:calSec');
+    if (cur && opts.some((x) => x[0] === cur)) show(cur); else ask();
+    const onPick = (ev) => { const b = ev.target.closest('button[data-v]'); if (b) show(b.dataset.v); };
+    filter.onclick = onPick; list.onclick = onPick;
+  }
+
   /** 篩選按鈕（全部＋顯示中的分團） */
   function chips(el, o, onPick) {
     if (!el) return;
@@ -135,19 +164,26 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const fbA = $('#fbLink');
     if (fbA) { if (fb) { fbA.href = fb; fbA.rel = 'noopener'; } else fbA.hidden = true; }
 
+    // 行事曆：有設定團長的行事曆試算表就用它（只有日期、團群、地點，附錄第 109 點）；沒有就用系統裡的集會
+    const cal = d.calendar && d.calendar.ok ? d.calendar.items.filter((x) => (x.end || x.date || x.sort) >= today && shownUnit(o, x.groups.length ? x.groups : ['全團'])) : null;
+    const pick = ls.get('site:calSec'); // 使用者選的團群（'all'＝全部）
     // 首頁
-    set('#homeCal', calRows(meetings.slice(0, 5)) || empty('近期沒有排定的集會。'));
+    if (cal) {
+      const mine = pick && pick !== 'all' ? cal.filter((x) => x.groups.indexOf(pick) >= 0) : cal;
+      set('#homeCal', (sheetRows(mine.slice(0, 5)) || empty('近期沒有排定的活動。')) + (pick && pick !== 'all' ? `<p class="muted">只列出${esc(FULL[pick] || pick)}的活動，到完整行事曆可以換團群。</p>` : ''));
+    } else set('#homeCal', calRows(meetings.slice(0, 5)) || empty('近期沒有排定的集會。'));
     set('#homeNews', newsRows(notices.slice(0, 5)) || empty('目前沒有公告。'));
-    set('#homeEvents', eventRows(events.filter((e) => e.state === '報名中').slice(0, 3)) || empty('目前沒有開放報名的活動。'));
+    set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty('目前沒有開放報名的活動。')) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名要先登入團部系統。</p>' : ''));
     // 分團頁
     const u = document.body.dataset.unit;
     if (u) {
-      set('#unitCal', calRows(meetings.filter((m) => forUnit(m.target, u)).slice(0, 6)) || empty('近期沒有排定的集會。'));
+      set('#unitCal', (cal ? sheetRows(cal.filter((x) => x.groups.indexOf(u) >= 0).slice(0, 6)) : calRows(meetings.filter((m) => forUnit(m.target, u)).slice(0, 6))) || empty('近期沒有排定的集會。'));
       set('#unitNews', newsRows(notices.filter((n) => forUnit(n.target, u)).slice(0, 6), true) || empty('目前沒有公告。'));
     }
     // 行事曆、公佈欄
     const calDraw = (v) => set('#calList', calRows(meetings.filter((m) => !v || m.target === v)) || empty('沒有排定的集會。'));
-    if ($('#calList')) { chips($('#calFilter'), o, calDraw); calDraw(''); }
+    if ($('#calList') && cal) drawSheetCal(cal, o);
+    else if ($('#calList')) { chips($('#calFilter'), o, calDraw); calDraw(''); }
     const newsDraw = (v) => set('#newsList', newsRows(notices.filter((n) => !v || n.target === v), true) || empty('目前沒有公告。'));
     if ($('#newsList')) { chips($('#newsFilter'), o, newsDraw); newsDraw(''); }
     set('#eventList', eventRows(events) || empty('目前沒有活動。'));

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { loadGas } = require('../gas-mock.js');
+const { xlsxEntries, ROWS } = require('../calendar-fixture.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GAS = 'https://script.google.com/macros/s/TEST/exec';
@@ -191,6 +192,60 @@ const SHOT = process.env.SHOT_DIR;
   await page.goto(BASE + 'calendar/');
   assert.equal((await page.locator('#loginBtn').innerText()).trim(), '進入系統');
   await context.close();
+
+  // ⑤ 行事曆改讀團長的行事曆試算表、活動報名首頁只能看（附錄第 109 點）
+  {
+    const XID = '1XlsxCalendarFileIdForTests000001';
+    env.drive.calFiles = { [XID]: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: '22團116年團集會行事曆.xlsx', entries: xlsxEntries(ROWS) } };
+    const cur = call(O, 'officialGet').official;
+    const sv = call(O, 'officialSave', { official: { ...cur, home: { ...cur.home, events: true }, calendarFile: 'https://drive.google.com/file/d/' + XID + '/view?usp=sharing' } });
+    assert.equal(sv.calendar.count, 5, JSON.stringify(sv));
+    assert.ok(call(L, 'eventSave', { title: '冬季露營', desc: '兩天一夜', date: '2026-12-20', regStart: '2026-11-01T00:00', regEnd: '2026-12-10T23:59', fee: 500, questions: [] }).id);
+    ({ context, page } = await ctxOf({ width: 390, height: 844 }));
+    await page.goto(BASE + 'calendar/');
+    // 第一次打開：先問要看哪個團群
+    await page.locator('#calAsk').waitFor();
+    assert.equal(await page.locator('#calFilter').isVisible(), false);
+    const opts = await page.locator('#calAsk button').allInnerTexts();
+    assert.ok(opts.includes('幼童軍') && opts.includes('全部團群'), opts.join(','));
+    assert.ok(!opts.includes('羅浮童軍'), '官網設定關掉的分團不列');
+    if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-calendar-ask-phone.png'), fullPage: true });
+    await page.locator('#calAsk button', { hasText: '幼童軍' }).click();
+    const tbl = page.locator('#calList table.cal');
+    await tbl.waitFor();
+    assert.deepEqual(await tbl.locator('th').allInnerTexts(), ['日期', '團群', '活動地點']);
+    const t1 = await tbl.innerText();
+    assert.match(t1, /1\/1（五）[\s\S]*全團[\s\S]*七星山/);
+    assert.match(t1, /1\/16～1\/17（六～日）[\s\S]*幼童軍[\s\S]*某某林場/);
+    assert.match(t1, /7月底8月初/);
+    assert.ok(!/某營地/.test(t1), '童軍以上的活動不在幼童軍裡');
+    assert.ok(!/王小明|傳統登山|值日甲隊|春節連假/.test(await page.content()), '只有日期、團群、地點');
+    assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '幼童軍');
+    { const sw = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(sw <= 390, '行事曆手機沒有橫向捲動 ' + sw); }
+    if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-calendar-cub-phone.png'), fullPage: true });
+    // 第二次打開：記得上次選的；可以換成全部
+    await page.reload();
+    await tbl.waitFor();
+    assert.equal(await page.locator('#calAsk').count(), 0);
+    await page.locator('#calFilter button', { hasText: '全部團群' }).click();
+    assert.equal(await tbl.locator('tbody tr').count(), 5);
+    // 首頁：近期行事曆是試算表的；活動報名只能看、沒有報名按鈕
+    await page.goto(BASE);
+    await page.locator('#homeCal .row').first().waitFor();
+    assert.match(await page.locator('#homeCal').innerText(), /七星山/);
+    await page.locator('#homeEvents .event').first().waitFor();
+    assert.equal(await page.locator('#homeEvents a').count(), 0, '首頁的活動只能看');
+    assert.match(await page.locator('#homeEvents').innerText(), /冬季露營[\s\S]*報名要先登入/);
+    // 活動報名頁：按鈕是「登入後報名」，進到系統
+    await page.goto(BASE + 'events/');
+    await page.locator('#eventList .event a').first().waitFor();
+    assert.equal((await page.locator('#eventList .event a').first().innerText()).trim(), '登入後報名');
+    // 分團頁：只有那個分團的
+    await page.goto(BASE + 'units/scout/');
+    await page.locator('#unitCal .row').first().waitFor();
+    { const t = await page.locator('#unitCal').innerText(); assert.ok(/某營地/.test(t) && !/某某林場/.test(t), t); }
+    await context.close();
+  }
 
   // ④ 後端讀不到：顯示訊息，不會一直「載入中」
   ({ context, page } = await ctxOf({ width: 1280, height: 900 }));

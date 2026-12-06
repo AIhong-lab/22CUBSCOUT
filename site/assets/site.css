@@ -193,3 +193,12 @@ details.lv > summary::before { content: "＋"; color: var(--brand); font-weight:
 details.lv[open] > summary::before { content: "－"; }
 .stack > * { min-width: 0; }
 .search input { width: 100%; }
+
+/* 行事曆（團長的行事曆試算表，附錄第 109 點） */
+.ask { padding: 16px; border: 2px solid var(--brand); border-radius: var(--radius); text-align: center; }
+.ask .q { font-size: 21px; font-weight: 700; color: var(--brand); margin-bottom: 12px; }
+.ask .chips { justify-content: center; }
+.ask .chips button { font-size: 18px; padding: 10px 18px; }
+.tbl.cal td:first-child { white-space: nowrap; }
+@media (max-width: 500px) { .tbl.cal td:first-child { white-space: normal; } .tbl.cal th, .tbl.cal td { padding: 8px 4px; } }
+.tbl.cal th, .tbl.cal td:nth-child(2) { white-space: nowrap; }
