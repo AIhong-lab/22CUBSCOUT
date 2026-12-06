@@ -112,6 +112,8 @@
 
 - **搬家給總團（SPEC 附錄第 104 點，2026-12-06）**：repo 預定移到團用的 GitHub 組織（名稱待團長決定），網址才不會跟著人走。**換網站網址、後端網址、repo 位置一律用 `node tools/move-site.js`**（先看清單再加 `--write`）；新增會寫網站網址的檔案要加進它的 `FILES`（`tests/move.test.js` 檢查）；測試裡不要寫死網址，用 `env.ctx.DEFAULT_WEB_URL`。搬家步驟、檢查清單與演練在交接手冊第四之二節。
 
+- **團的正式名稱（SPEC 附錄第 105 點，2026-12-06）**：「臺北市22團崇善文教基金會童軍團」。官網用 `tools/site-build.js` 的 `TEAM_NAME`（左上角是手寫的兩行 `<i>`，改名時一起改）；系統的 `<title>`、首頁第一張卡（`#bootHome` 與 `renderHome` 兩處）、`manifest.json` 的 `name`、簽核單標題用全名。標題列 `#title`、`short_name`、按鈕維持「22團」。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。

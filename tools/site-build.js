@@ -4,6 +4,8 @@
 // 行事曆、公告、活動、功能開關由 site.js 向後端公開 API 讀。
 // 用法：node tools/site-build.js（產生）、node tools/site-build.js --check（只檢查是否一致）。
 'use strict';
+/** 團的正式名稱（2026-12-06 團長指定，SPEC 附錄第 105 點） */
+const TEAM_NAME = '臺北市22團崇善文教基金會童軍團';
 const fs = require('fs');
 const path = require('path');
 
@@ -27,7 +29,7 @@ const UNITS = [
 function pages() {
   const unitCards = (root) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.short}</p></a>`).join('')}</div>`;
   const list = [
-    { id: 'home', dir: '', title: '童軍 22 團', desc: '童軍 22 團：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，在戶外與小隊生活中陪孩子成長。行事曆、公告、活動報名與加入方式。',
+    { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，在戶外與小隊生活中陪孩子成長。行事曆、公告、活動報名與加入方式。',
       body: (r) => `<section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1><p id="subtitle">從小一到成年，五個分團陪孩子一路成長。</p>
 <div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="about" href="${r}about/">認識 22 團</a></div></div><div class="mtn" aria-hidden="true"></div></section>
 <div class="wrap stack">
@@ -42,12 +44,12 @@ function pages() {
 <a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card" data-p="downloads" href="${r}downloads/">下載專區</a><a class="card" data-p="progress" href="${r}progress/">進程與章</a><a class="card" id="fbLink" href="${r}about/">FB 粉絲專頁</a>
 </div></section>
 </div>` },
-    { id: 'about', dir: 'about', title: '關於 22 團', desc: '認識童軍 22 團：團的介紹、五個分團、平常的活動與集會時間。',
+    { id: 'about', dir: 'about', title: '關於 22 團', desc: '認識' + TEAM_NAME + '：團的介紹、五個分團、平常的活動與集會時間。',
       body: () => `<div class="wrap stack"><section class="card"><h1>關於 22 團</h1><div id="aboutText" class="text dyn">載入中…</div></section>
 <section class="card" id="activityCard" hidden><h2>集會時間與地點</h2><div id="activityText" class="text"></div></section></div>` },
-    { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入童軍 22 團：各分團招收對象、體驗流程、線上申請與聯絡方式。',
+    { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：各分團招收對象、體驗流程、線上申請與聯絡方式。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>加入我們</h1>
-<p>童軍 22 團依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p>
+<p>${TEAM_NAME}依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p>
 <table class="tbl"><thead><tr><th>分團</th><th>對象</th></tr></thead><tbody>${UNITS.map((u) => `<tr data-unit="${u.sec}"><td><a href="${r}units/${u.slug}/">${u.name}</a></td><td>${u.ages}</td></tr>`).join('')}</tbody></table></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
 <li><b>聯絡我們</b>：用下方的聯絡方式告訴我們孩子的年級。</li>
@@ -57,25 +59,25 @@ function pages() {
 <p><a class="btn p" href="${r}web/#login">線上申請／登入</a></p></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
 <section class="card"><h2>聯絡方式</h2><div id="contactText" class="text dyn">載入中…</div></section></div>` },
-    { id: 'units', dir: 'units', title: '分團介紹', desc: '童軍 22 團的五個分團：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍。',
+    { id: 'units', dir: 'units', title: '分團介紹', desc: TEAM_NAME + '的五個分團：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍。',
       body: (r) => `<div class="wrap stack"><section><h1>分團介紹</h1>${unitCards(r)}</section></div>` },
-    ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `童軍 22 團${u.name}（${u.ages}）：${u.short}`,
+    ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}`,
       body: (r) => `<div class="wrap stack"><section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
 <p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="progress" href="${r}web/#${u.slug}/progress">看進程內容</a></p></section>
 <div class="two"><section class="card" data-p="calendar"><h2>近期集會與活動</h2><div id="unitCal" class="dyn">載入中…</div><a class="more" href="${r}calendar/">完整行事曆</a></section>
 <section class="card" data-p="news"><h2>公告</h2><div id="unitNews" class="dyn">載入中…</div><a class="more" href="${r}news/">所有公告</a></section></div></div>` })),
-    { id: 'calendar', dir: 'calendar', title: '行事曆', desc: '童軍 22 團的集會與活動行事曆。',
+    { id: 'calendar', dir: 'calendar', title: '行事曆', desc: TEAM_NAME + '的集會與活動行事曆。',
       body: () => `<div class="wrap stack"><section class="card"><h1>行事曆</h1><div class="chips" id="calFilter"></div><div id="calList" class="dyn">載入中…</div></section></div>` },
-    { id: 'news', dir: 'news', title: '公佈欄', desc: '童軍 22 團的公告。',
+    { id: 'news', dir: 'news', title: '公佈欄', desc: TEAM_NAME + '的公告。',
       body: () => `<div class="wrap stack"><section class="card"><h1>公佈欄</h1><div class="chips" id="newsFilter"></div><div id="newsList" class="dyn">載入中…</div></section></div>` },
-    { id: 'events', dir: 'events', title: '活動報名', desc: '童軍 22 團開放報名的活動。',
+    { id: 'events', dir: 'events', title: '活動報名', desc: TEAM_NAME + '開放報名的活動。',
       body: () => `<div class="wrap stack"><section class="card"><h1>活動報名</h1><p class="muted">報名要先登入；按「報名」會進到團部系統。</p><div id="eventList" class="dyn">載入中…</div></section></div>` },
-    { id: 'progress', dir: 'progress', title: '進程與章', desc: '童軍 22 團各分團的進程與技能章（專科章）內容。',
+    { id: 'progress', dir: 'progress', title: '進程與章', desc: TEAM_NAME + '各分團的進程與技能章（專科章）內容。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>進程與章</h1><p>各分團的進程與章，內容依據中華民國童軍總會公布的標準。點分團進入查詢。</p>
 <div class="links">${UNITS.map((u) => `<a class="card u-${u.slug}" data-unit="${u.sec}" href="${r}web/#${u.slug}/progress">${u.name}</a>`).join('')}</div></section></div>` },
-    { id: 'gallery', dir: 'gallery', title: '活動花絮', desc: '童軍 22 團的活動花絮，照片請到 FB 粉絲專頁觀看。',
+    { id: 'gallery', dir: 'gallery', title: '活動花絮', desc: TEAM_NAME + '的活動花絮，照片請到 FB 粉絲專頁觀看。',
       body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片放在 22 團的 FB 粉絲專頁，按「看相簿」開啟。</p><div id="galleryList" class="dyn">載入中…</div></section></div>` },
-    { id: 'downloads', dir: 'downloads', title: '下載專區', desc: '童軍 22 團的表單與文件下載。',
+    { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載。',
       body: () => `<div class="wrap stack"><section class="card"><h1>下載專區</h1><div id="downloadList" class="dyn">載入中…</div></section></div>` },
   ];
   return list;
@@ -89,7 +91,7 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 function render(p) {
   const depth = p.dir ? p.dir.split('/').length : 0;
   const r = '../'.repeat(depth);
-  const title = p.id === 'home' ? p.title : `${p.title}｜童軍 22 團`;
+  const title = p.id === 'home' ? p.title : `${p.title}｜${TEAM_NAME}`;
   return `<!doctype html>
 <html lang="zh-Hant" data-theme="A">
 <head>
@@ -106,7 +108,7 @@ function render(p) {
 <body data-page="${p.id}" data-root="${r}"${p.unit ? ` data-unit="${p.unit}"` : ''}>
 <a class="skip" href="#main">跳到主要內容</a>
 <header class="top"><div class="bar">
-<a class="brand" href="${r}"><b>22</b><span>童軍 22 團</span></a>
+<a class="brand" href="${r}"><b>22</b><span><i>臺北市22團</i><i>崇善文教基金會童軍團</i></span></a>
 <button class="menu" type="button" aria-expanded="false" aria-controls="nav">選單</button>
 <nav id="nav">${NAV.map(([id, t, href]) => `<a data-p="${id}" href="${r}${href}"${id === p.id && !p.unit ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 <a class="login" id="loginBtn" href="${r}web/#login">登入</a>
@@ -117,7 +119,7 @@ function render(p) {
 ${p.body(r)}
 </div>
 </main>
-<footer><div class="wrap"><p><b>童軍 22 團</b></p><p id="footerText">集會地點與聯絡方式請見「加入我們」。</p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
+<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText">集會地點與聯絡方式請見「加入我們」。</p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
 </body>
 </html>
 `;

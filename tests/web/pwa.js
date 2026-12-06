@@ -80,7 +80,7 @@ let htmlDelay = 0;
   assert.deepEqual(await page.evaluate(() => caches.keys()), ['22cub-v3'], '舊版快取清掉，只剩這一版');
 
   // 網站更新了：先開手機裡的舊版，背景下載到新版後提示「網站有新版本」，按了就換成新版
-  html = html.replace('<title>22團</title>', '<title>22團</title><meta name="x-test" content="new">');
+  html = html.replace(/<title>[^<]*<\/title>/, (t) => t + '<meta name="x-test" content="new">');
   await page.reload();
   await page.locator('#newVer').waitFor();
   assert.equal(await page.evaluate(() => !!document.querySelector('meta[name=x-test]')), false, '這次打開的是舊版');

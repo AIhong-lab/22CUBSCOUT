@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="22團">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>22團</title>
+<title>臺北市22團崇善文教基金會童軍團</title>
 <script id="boot"></script>
 <script>
 'use strict';
@@ -876,7 +876,7 @@ try {
   <!-- 程式下載完之前就看得到的首頁（沒有按鈕功能，程式跑起來會換成真正的畫面） -->
   <div id="bootHome" aria-busy="true">
     <p class="sr-only" role="status">網站載入中……</p>
-    <section class="card"><h2>22 團</h2>
+    <section class="card"><h2>臺北市22團崇善文教基金會童軍團</h2>
       <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，共五個分團。點分團查看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
     <div class="quick" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
       <button type="button" data-boot="sec:稚齡"><span class="ic secmark" style="background:#d97706">稚</span>稚齡童軍<br><span class="s">小一、小二</span></button>
@@ -1184,7 +1184,7 @@ const IN_GAS = typeof google !== 'undefined' && !!(google.script && google.scrip
 // 不讓別的網站把這個網頁包在框框裡騙人點擊（GitHub Pages 無法設定防護標頭，所以用程式擋）；由 GAS 提供時本來就在框框裡，不擋
 if (!IN_GAS && window.top !== window.self) {
   // 瀏覽器不允許框框裡的網頁把整頁跳走，所以直接不顯示任何內容，只給一個在新視窗開啟的連結，然後停止執行
-  document.body.innerHTML = '<p style="padding:24px;font-size:20px">為了安全，請在新視窗開啟：<a href="' + location.href.replace(/"/g, '') + '" target="_blank" rel="noopener">22團幼童軍</a></p>';
+  document.body.innerHTML = '<p style="padding:24px;font-size:20px">為了安全，請在新視窗開啟：<a href="' + location.href.replace(/"/g, '') + '" target="_blank" rel="noopener">臺北市22團崇善文教基金會童軍團</a></p>';
   throw new Error('這個網頁不能被放在別的網站的框框裡');
 }
 let gasHash = '';  // 由 GAS 提供時，網址的 # 與 ?p= 要透過 google.script.url 取得
@@ -3213,7 +3213,7 @@ function renderHome() {
   setTabs(PUBLIC_TABS(), 'home', onPublicTab);
   scrollTop();
   $app.innerHTML = `
-    <section class="card"><h2>22 團</h2>
+    <section class="card"><h2>臺北市22團崇善文教基金會童軍團</h2>
       <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，共五個分團。點分團查看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
     ${state.me && !isTopAdmin() ? `<div class="msg info" style="margin:0 0 10px">分團內容隔離中：目前僅顯示你所屬分團（${myAllowedSecs().map(secFull).join('、')}）與全團開放內容。</div>` : ''}
     <div class="quick" id="secCards" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${myAllowedSecs().map((x) => `<button data-sec="${esc(x)}">${secMark(x, 'ic')}${esc(secFull(x))}<br><span class="s">${esc(SEC_INFO[x].ages)}</span></button>`).join('')}</div>
@@ -3435,7 +3435,7 @@ async function renderCatalog(view, opt = {}) {
 function printSheets(unit, sheets, rule) {
   document.getElementById('print').innerHTML = sheets.map((s) => `
     <div class="page">
-      <h1>22團${esc(secFull(progSec))}　${esc(lvName(unit))}進程簽核單</h1>
+      <h1>臺北市22團崇善文教基金會童軍團　${esc(secFull(progSec))}　${esc(lvName(unit))}進程簽核單</h1>
       <div class="meta">姓名：${esc(s.cub.name)}　　小隊：${esc(s.cub.squad || '　　　　')}　　入團日：${fmtDate(s.cub.joinDate)}　　列印日期：${fmtDate(todayStr())}</div>
       <table><thead><tr><th>#</th><th>大項</th><th>項目</th><th>完成日期</th><th>簽核人</th></tr></thead><tbody>
       ${s.items.map((it, i) => `<tr><td style="width:6%">${i + 1}</td><td style="width:12%">${esc(it.section === '－' ? '' : it.section)}</td><td>${esc(it.text)}</td>
