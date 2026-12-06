@@ -1,0 +1,180 @@
+// 22 團官網（SPEC 附錄第 103 點）：每一頁共用的程式。
+// 這個 repo 是公開的：這裡唯一的設定值是後端網址（必須和 web/index.html 的 GAS_URL 一樣，npm test 會檢查）。
+// 只讀公開資料（行事曆、公告、活動、官網設定），不碰任何登入後的資料。
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7ccnLd0MwJ9o2mf3olcYkryY0aOxFIYO1q8MCWhLsUvK5IUw/exec';
+
+(function () {
+  'use strict';
+  const CACHE_KEY = 'site:pub', CACHE_MS = 6 * 3600 * 1000;
+  const UNITS = [
+    ['稚齡', '稚齡童軍', 'beaver'], ['小狼', '幼童軍', 'cub'], ['童軍', '童軍', 'scout'], ['行義', '行義童軍', 'venture'], ['羅浮', '羅浮童軍', 'rover'],
+  ];
+  const FULL = Object.fromEntries(UNITS.map((u) => [u[0], u[1]]));
+  const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 私密瀏覽等情況：不存也沒關係 */ } },
+  };
+
+  // 被別的網站框住時不顯示內容（meta 的 CSP 不能用 frame-ancestors）
+  if (window.top !== window.self) { document.documentElement.style.display = 'none'; return; }
+  // 外觀：先用上次記住的，避免畫面閃一下（官網設定讀到後再更新）
+  const lastTheme = ls.get('site:theme');
+  if (/^[ABC]$/.test(lastTheme || '')) document.documentElement.dataset.theme = lastTheme;
+
+  const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const md = (d) => { const x = String(d || ''); return x.length >= 10 ? `${+x.slice(5, 7)}/${+x.slice(8, 10)}` : x; };
+  const wk = (d) => { const t = new Date(String(d).slice(0, 10) + 'T00:00:00'); return isNaN(t) ? '' : WEEK[t.getDay()]; };
+  const unitName = (t) => (t === '全團' ? '全團' : FULL[t] || t || '');
+  /** 段落文字：跳脫後換行 */
+  const para = (t) => String(t || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  /** 還是範本、或還有【請填寫】的文字：訪客看到「準備中」 */
+  const isDraft = (t) => !String(t || '').trim() || /【(這是範本|請填寫)/.test(String(t));
+  const safeUrl = (u) => (/^https:\/\//.test(String(u || '')) ? String(u) : '');
+
+  async function post(action, data) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;
+    try {
+      const res = await fetch(window.__GAS_URL || GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, data || {})), signal: ctl ? ctl.signal : undefined });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.message || 'error');
+      return j;
+    } finally { clearTimeout(timer); }
+  }
+
+  /** 公開資料：先用手機裡存的（6 小時內），同時背景更新 */
+  function cached() {
+    try { const c = JSON.parse(ls.get(CACHE_KEY) || 'null'); return c && Date.now() - c.at < CACHE_MS ? c.data : null; } catch (e) { return null; }
+  }
+  async function load() {
+    const [site, news] = await Promise.all([post('siteInfo'), post('notices').catch(() => ({ notices: [] }))]);
+    const data = {
+      official: site.official || null, about: site.about || '', activity: site.activity || '', fb: site.fb || '', today: site.today || '',
+      meetings: site.meetings || [], events: site.events || [], notices: news.notices || [],
+    };
+    ls.set(CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
+    return data;
+  }
+
+  const page = () => document.body.dataset.page;
+  const ROOT = () => document.body.dataset.root || '';
+  const sys = (hash) => ROOT() + 'web/' + (hash ? '#' + hash : '');
+
+  /** 功能開關：關掉的頁面、首頁區塊、分團都藏起來；整頁關掉時顯示「沒有開放」 */
+  function applyConfig(o) {
+    if (!o) return;
+    if (/^[ABC]$/.test(o.theme)) { document.documentElement.dataset.theme = o.theme; ls.set('site:theme', o.theme); }
+    const pages = o.pages || {}, home = o.home || {}, units = o.units || {};
+    $$('[data-p],[data-block],[data-unit]').forEach((el) => {
+      if (el === document.body) return;
+      const ds = el.dataset;
+      el.hidden = (ds.p && pages[ds.p] === false) || (ds.block && home[ds.block] === false) || (ds.unit && units[ds.unit] === false) || false;
+    });
+    const off = page() !== 'home' && (pages[page()] === false || (document.body.dataset.unit && units[document.body.dataset.unit] === false));
+    $('#closed').hidden = !off;
+    $('#content').hidden = off;
+    const t = o.text || {};
+    if ($('#tagline') && t.tagline) $('#tagline').textContent = t.tagline;
+    if ($('#subtitle') && t.subtitle) $('#subtitle').textContent = t.subtitle;
+    if (t.footer) $('#footerText').textContent = t.footer;
+  }
+
+  const empty = (t) => `<p class="muted">${esc(t)}</p>`;
+  const tag = (t) => `<span class="tag">${esc(unitName(t))}</span>`;
+  /** 某個分團看得到的：全團＋該分團（活動可以複選） */
+  const forUnit = (targets, u) => !u || [].concat(targets || []).some((t) => t === '全團' || t === u);
+  const shownUnit = (o, targets) => { const un = (o && o.units) || {}; const ts = [].concat(targets || []); return ts.some((t) => t === '全團' || un[t] !== false); };
+
+  function calRows(list) {
+    return list.map((m) => `<div class="row"><span class="d">${md(m.date)}（${wk(m.date)}）</span><span class="t">${esc(m.name)}${m.type === '大活動' ? ' <span class="tag strong">大活動</span>' : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span>${tag(m.target)}</div>`).join('');
+  }
+  function newsRows(list, open) {
+    return list.map((n) => open
+      ? `<details class="row news"><summary><span class="d">${md(n.date)}</span><span class="t">${n.pinned ? '<span class="tag strong">置頂</span> ' : ''}${esc(n.title)}</span>${tag(n.target)}</summary><div class="text">${para(n.content)}${n.meeting ? `<p class="muted">相關集會：${md(n.meeting.date)} ${esc(n.meeting.name)}</p>` : ''}</div></details>`
+      : `<div class="row"><span class="d">${md(n.date)}</span><span class="t">${n.pinned ? '<span class="tag strong">置頂</span> ' : ''}${esc(n.title)}</span>${tag(n.target)}</div>`).join('');
+  }
+  function eventRows(list) {
+    return list.map((e) => {
+      const when = md(e.date) + (e.endDate && e.endDate !== e.date ? '～' + md(e.endDate) : '');
+      const open = e.state === '報名中';
+      return `<div class="event"><div><b>${esc(e.title)}</b><p>${when}・${esc(e.state)}${open && e.regEnd ? `，報名到 ${md(e.regEnd)}` : ''}${e.capacity && typeof e.left === 'number' ? `・剩 ${e.left} 位` : ''}</p>
+        <p class="muted">對象：${(e.targets || []).map(unitName).map(esc).join('、') || '全團'}</p></div>
+        <a class="btn ${open ? 'p' : 's'}" href="${esc(sys('event=' + encodeURIComponent(e.id)))}">${open ? '看活動與報名' : '看活動'}</a></div>`;
+    }).join('');
+  }
+  /** 篩選按鈕（全部＋顯示中的分團） */
+  function chips(el, o, onPick) {
+    if (!el) return;
+    const un = (o && o.units) || {};
+    const opts = [['', '全部'], ['全團', '全團']].concat(UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]));
+    el.innerHTML = opts.map(([v, t], i) => `<button type="button" data-v="${esc(v)}" aria-pressed="${i === 0}">${esc(t)}</button>`).join('');
+    el.onclick = (ev) => {
+      const b = ev.target.closest('button'); if (!b) return;
+      $$('button', el).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      onPick(b.dataset.v);
+    };
+  }
+
+  function draw(d) {
+    const o = d.official;
+    applyConfig(o);
+    const today = d.today || new Date().toISOString().slice(0, 10);
+    const meetings = d.meetings.filter((m) => m.date >= today && shownUnit(o, m.target));
+    const notices = d.notices.filter((n) => shownUnit(o, n.target));
+    const events = d.events.filter((e) => shownUnit(o, e.targets));
+    const set = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
+    const fb = safeUrl(d.fb);
+    const fbA = $('#fbLink');
+    if (fbA) { if (fb) { fbA.href = fb; fbA.rel = 'noopener'; } else fbA.hidden = true; }
+
+    // 首頁
+    set('#homeCal', calRows(meetings.slice(0, 5)) || empty('近期沒有排定的集會。'));
+    set('#homeNews', newsRows(notices.slice(0, 5)) || empty('目前沒有公告。'));
+    set('#homeEvents', eventRows(events.filter((e) => e.state === '報名中').slice(0, 3)) || empty('目前沒有開放報名的活動。'));
+    // 分團頁
+    const u = document.body.dataset.unit;
+    if (u) {
+      set('#unitCal', calRows(meetings.filter((m) => forUnit(m.target, u)).slice(0, 6)) || empty('近期沒有排定的集會。'));
+      set('#unitNews', newsRows(notices.filter((n) => forUnit(n.target, u)).slice(0, 6), true) || empty('目前沒有公告。'));
+    }
+    // 行事曆、公佈欄
+    const calDraw = (v) => set('#calList', calRows(meetings.filter((m) => !v || m.target === v)) || empty('沒有排定的集會。'));
+    if ($('#calList')) { chips($('#calFilter'), o, calDraw); calDraw(''); }
+    const newsDraw = (v) => set('#newsList', newsRows(notices.filter((n) => !v || n.target === v), true) || empty('目前沒有公告。'));
+    if ($('#newsList')) { chips($('#newsFilter'), o, newsDraw); newsDraw(''); }
+    set('#eventList', eventRows(events) || empty('目前沒有活動。'));
+    // 關於、加入
+    set('#aboutText', isDraft(d.about) ? empty('這一頁的內容團長還在準備中。') : para(d.about));
+    if ($('#activityCard') && d.activity) { $('#activityCard').hidden = false; set('#activityText', para(d.activity)); }
+    const t = (o && o.text) || {};
+    if ($('#joinMore') && !isDraft(t.join)) { $('#joinMore').hidden = false; set('#joinText', para(t.join)); }
+    set('#contactText', (isDraft(t.contact) ? empty('聯絡方式團長還在準備中。') : para(t.contact)) + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : ''));
+    // 花絮、下載
+    const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || empty('還沒有花絮。'));
+    set('#downloadList', ((o && o.downloads) || []).map((x) => `<div class="event"><div><b>${esc(x.title)}</b>${x.note ? `<p class="muted">${esc(x.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(x.url))}">開啟檔案</a></div>`).join('') || empty('目前沒有檔案。'));
+  }
+
+  function fail() {
+    $$('.dyn').forEach((el) => { if (/載入中/.test(el.textContent)) el.innerHTML = empty('暫時讀不到資料，請稍後重新整理。'); });
+  }
+
+  function start() {
+    // 已登入過（勾「記住我」）的人：右上角直接進系統
+    const lb = $('#loginBtn');
+    if (lb && ls.get('token')) { lb.textContent = '進入系統'; lb.href = sys(''); }
+    // 手機選單
+    const mb = $('.menu'), nav = $('#nav');
+    if (mb && nav) mb.onclick = () => { const open = mb.getAttribute('aria-expanded') !== 'true'; mb.setAttribute('aria-expanded', String(open)); document.body.classList.toggle('nav-open', open); };
+    const c = cached();
+    if (c) draw(c);
+    load().then(draw).catch(() => { if (!c) fail(); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+  window.__site = { applyConfig, isDraft };
+})();

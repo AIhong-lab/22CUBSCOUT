@@ -898,7 +898,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-03b';
+const APP_VERSION = '2026-12-06a';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1163,7 +1163,7 @@ const CTX_COLOR = { 全團: '#0f766e', 稚齡: '#d97706', 小狼: '#1f4e9c', 童
 /** 全團模式：只有最高管理員、總團有；在這個模式下只看全團的事（附錄第 91 點） */
 const isAllMode = () => state.mode === 'admin' && !!state.allMode && isTopAdmin();
 /** 只屬於全團的頁面：最高管理員、總團只在全團模式看得到；其他人（沒有最高管理員時的團長等）照舊放在分團裡 */
-const GLOBAL_PAGES = ['allview', 'accounts', 'staff', 'perms', 'backup', 'handover', 'regis'];
+const GLOBAL_PAGES = ['allview', 'accounts', 'staff', 'perms', 'backup', 'handover', 'regis', 'website'];
 /** 兩種模式都有的頁面（內容依模式不同） */
 const BOTH_PAGES = ['notices', 'events', 'settings', 'mine', 'line', 'pub', 'more'];
 /** 網站（GitHub）比後端（Apps Script）新的時候給團長看的步驟（附錄第 72、96 點） */
@@ -1198,7 +1198,7 @@ let gasBase = '';  // 由 GAS 提供時的網站網址（給「複製給家長�
 const CACHE_MS = 30000;
 const CACHE_READS = new Set(['adminHome', 'meetingList', 'cubList', 'squadList', 'signoffData', 'overview', 'attendanceOverview', 'noticeList', 'eventAdminList', 'requestList', 'reportList', 'periodList', 'allOverview']);
 const PURE_READS = new Set(['attendanceSheet', 'cubAdminDetail', 'cubBindings', 'cubDetail', 'me', 'catalog', 'honorList', 'honorCub', 'honorPhoto', 'honorAttendGet', 'consentText', 'eventList', 'eventRegs', 'notices', 'siteInfo', 'unitImages', 'ping', 'printData',
-  'permSettingsGet', 'permCheck', 'privacyPreview', 'regisList', 'renewList', 'settingsGet', 'siteContentGet', 'staffList', 'itemsTree', 'itemsExport', 'inviteList', 'handoverSummary', 'adminList', 'accountList',
+  'permSettingsGet', 'permCheck', 'privacyPreview', 'regisList', 'renewList', 'settingsGet', 'siteContentGet', 'officialGet', 'staffList', 'itemsTree', 'itemsExport', 'inviteList', 'handoverSummary', 'adminList', 'accountList',
   'adminCandidates', 'usernameCheck', 'checkCode', 'cubExport', 'regisExport']);
 const pageCache = new Map();
 /** 每次換畫面（setTabs）加 1；換畫面前送出的讀取，回來時不再往下畫。NAV_FREE：共用或登入流程要用的讀取，不受影響 */
@@ -3484,7 +3484,7 @@ const PAGE_GROUPS = [
   [['cubs', '團員名單'], ['requests', '帳號申請'], ['squads', '小隊'], ['attOverview', '出席總覽'], ['renew', '續團確認']],
   [['notices', '公佈欄'], ['events', '活動報名']],
   [['admins', '分團管理員'], ['accounts', '所有帳號'], ['staff', '分團身分'], ['perms', '權限設定']],
-  [['settings', '一般設定'], ['items', '項目管理'], ['privacy', '個資處理'], ['io', '匯入匯出'], ['backup', '備份'], ['regis', '三項登記'], ['handover', '移交中心']],
+  [['settings', '一般設定'], ['website', '官網設定'], ['items', '項目管理'], ['privacy', '個資處理'], ['io', '匯入匯出'], ['backup', '備份'], ['regis', '三項登記'], ['handover', '移交中心']],
 ];
 
 /** 判斷單一後台頁面是否可存取（優先讀取動態權限表 me.tabs，未設定時退回角色預設） */
@@ -3524,6 +3524,8 @@ function pageOk(k) {
     case 'io': return L; // 匯入匯出：各分團團長（每一項後端各自再檢查權限）
     case 'backup': return hasTab('tab_backup', canShared('備份'));
     case 'allview': return isTopAdmin();
+    // 官網設定（附錄第 103 點）：和「網站內容」同一個權限
+    case 'website': return hasTab('tab_site', canShared('網站內容'));
     case 'mine':
     case 'line':
     case 'pub': return true;
@@ -4163,6 +4165,66 @@ const ADMIN_PAGES = {
       if (!confirm('儲存為新版本後，所有羅浮本人帳號下次登入都要重新閱讀並同意。確定嗎？')) return;
       const r = await api('consentSave', { content: fd.get('content'), audience: '羅浮本人' });
       msg(out, `已儲存為羅浮本人版第 ${r.version} 版。`, 'ok');
+    });
+  },
+
+  // ───── 官網設定（附錄第 103 點）：外觀、頁面與首頁區塊的開關、少量文字、花絮與下載清單 ─────
+  async website() {
+    const d = await api('officialGet');
+    const o = d.official;
+    const site = webRoot();
+    const box = (group, key, label, on) => `<label class="check" style="margin:4px 16px 4px 0"><input type="checkbox" data-grp="${group}" data-key="${esc(key)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
+    const TEXT = [['tagline', '首頁大標題（例如團的口號）', 40, 1], ['subtitle', '首頁大標題下面的一句話', 120, 1], ['join', '「加入我們」的說明與常見問題', 3000, 8], ['contact', '聯絡方式（只放團的公開管道，例如 LINE 官方帳號、團的信箱）', 500, 4], ['footer', '頁尾的一句話（例如集會地點）', 200, 1]];
+    const LIST = { gallery: { name: '活動花絮', date: true, url: 'FB 相簿或貼文網址' }, downloads: { name: '下載專區', date: false, url: '雲端硬碟檔案網址（要設成「知道連結的人可檢視」）' } };
+    const rowHtml = (kind, x) => `<div class="list-row orow" data-kind="${kind}" style="display:grid;gap:6px">
+        <input data-f="title" maxlength="60" placeholder="名稱" value="${esc(x.title || '')}">
+        ${LIST[kind].date ? `<input data-f="date" type="date" value="${esc(x.date || '')}">` : ''}
+        <input data-f="url" type="url" placeholder="${esc(LIST[kind].url)}" value="${esc(x.url || '')}">
+        <input data-f="note" maxlength="200" placeholder="一句說明（可不填）" value="${esc(x.note || '')}">
+        <div><button type="button" class="btn alt" data-del>刪除這一筆</button></div></div>`;
+    const listCard = (kind) => `<section class="card"><h2>${LIST[kind].name}</h2>
+        ${kind === 'gallery' ? '<p class="muted small">照片留在 FB，官網只放活動名稱、日期與連結（不放照片）。</p>' : '<p class="muted small">檔案放在雲端硬碟，這裡填名稱與連結。之後搬到團的官方雲端時，只要改連結。</p>'}
+        <div id="ol-${kind}">${(o[kind] || []).map((x) => rowHtml(kind, x)).join('')}</div>
+        <button type="button" class="btn alt" data-add="${kind}">新增一筆</button></section>`;
+    $app.innerHTML = `${backBtn()}<div id="oedit"><section class="card"><h2>官網設定</h2>
+        <p class="muted small">這裡決定 22 團官網（不用登入就看得到的網站）要開哪些功能。勾掉的頁面、區塊、分團不會出現在官網上。改完按最下面「儲存」，官網重新整理後就會更新。<b>不要放孩子的姓名、照片或其他個人資料。</b></p>
+        <p><a class="btn alt" href="${esc(site)}" target="_blank" rel="noopener">打開官網看看</a></p></section>
+      <section class="card"><h2>外觀</h2>${d.themes.map(([k, t]) => `<label class="check" style="margin:4px 16px 4px 0"><input type="radio" name="otheme" value="${k}" ${o.theme === k ? 'checked' : ''}> ${k}　${esc(t)}</label>`).join('')}</section>
+      <section class="card"><h2>要開放的頁面</h2><p class="muted small">首頁一定開放。關掉的頁面會從選單拿掉，直接打網址會看到「這個頁面目前沒有開放」。</p>
+        <div class="chips">${d.pages.map(([k, t]) => box('pages', k, t, o.pages[k])).join('')}</div></section>
+      <section class="card"><h2>首頁要顯示的區塊</h2><div class="chips">${d.blocks.map(([k, t]) => box('home', k, t, o.home[k])).join('')}</div></section>
+      <section class="card"><h2>要顯示的分團</h2><p class="muted small">還沒開始招生的分團可以先關掉；關掉後官網看不到那個分團的介紹、行事曆與公告（系統裡照常）。</p>
+        <div class="chips">${d.sections.map((s) => box('units', s, secFull(s), o.units[s])).join('')}</div></section>
+      <section class="card"><h2>文字</h2><p class="muted small">沒填的會用預設文字或不顯示。「關於 22 團」的內容在「一般設定 → 網站內容」。</p>
+        ${TEXT.map(([k, t, max, rows]) => `<label for="ot-${k}">${esc(t)}</label>${rows > 1 ? `<textarea id="ot-${k}" data-text="${k}" maxlength="${max}" style="min-height:${rows * 28}px">${esc(o.text[k])}</textarea>` : `<input id="ot-${k}" data-text="${k}" maxlength="${max}" value="${esc(o.text[k])}">`}`).join('')}</section>
+      ${listCard('gallery')}${listCard('downloads')}
+      <section class="card"><form id="fo"><div class="savebar"><button class="btn green" type="submit">儲存官網設定</button><div class="out"></div></div></form></section></div>`;
+    wireBack();
+    const collect = () => {
+      const next = { theme: ($('input[name=otheme]:checked') || {}).value || o.theme, pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [] };
+      $$('[data-grp]').forEach((el) => { next[el.dataset.grp][el.dataset.key] = el.checked; });
+      $$('[data-text]').forEach((el) => { next.text[el.dataset.text] = el.value; });
+      $$('.orow').forEach((r) => {
+        const x = {}; $$('[data-f]', r).forEach((el) => { x[el.dataset.f] = el.value.trim(); });
+        if (x.title || x.url || x.note) next[r.dataset.kind].push(x);
+      });
+      return next;
+    };
+    const start = JSON.stringify(collect());
+    leaveGuard = Object.assign(() => JSON.stringify(collect()) === start || confirm('官網設定還沒儲存，確定要離開嗎？'), { dirty: () => JSON.stringify(collect()) !== start });
+    $('#oedit').addEventListener('click', (ev) => {
+      const add = ev.target.closest('[data-add]');
+      if (add) { $('#ol-' + add.dataset.add).insertAdjacentHTML('beforeend', rowHtml(add.dataset.add, {})); return; }
+      const del = ev.target.closest('[data-del]');
+      if (del) del.closest('.orow').remove();
+    });
+    bindForm($('#fo'), async (fd, out) => {
+      const next = collect();
+      if (!Object.values(next.units).some(Boolean)) return msg(out, '至少要顯示一個分團。');
+      await api('officialSave', { official: next });
+      leaveGuard = null;
+      msg(out, '已儲存。官網重新整理後就會更新。', 'ok');
+      toast('官網設定已儲存');
     });
   },
 

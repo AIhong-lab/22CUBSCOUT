@@ -1897,8 +1897,76 @@ var Logic = (function () {
     return hit;
   }
 
+
+  // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
+  /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
+  var OFFICIAL_PAGES = [
+    ['about', '關於 22 團'], ['join', '加入我們'], ['units', '分團介紹'], ['calendar', '行事曆'], ['news', '公佈欄'],
+    ['events', '活動報名'], ['progress', '進程與章查詢'], ['gallery', '活動花絮'], ['downloads', '下載專區']
+  ];
+  /** 首頁的區塊（可以個別關掉） */
+  var OFFICIAL_BLOCKS = [
+    ['hero', '大標題與按鈕'], ['units', '分團入口'], ['calendar', '近期行事曆'], ['news', '最新公告'],
+    ['events', '活動報名'], ['join', '加入我們'], ['links', '其他頁面捷徑']
+  ];
+  var OFFICIAL_THEMES = [['A', '溫暖戶外風'], ['B', '清爽學校風'], ['C', '簡潔正式風']];
+  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200 };
+  var OFFICIAL_LIST_MAX = 50;
+  function defaultOfficial() {
+    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: { tagline: '', subtitle: '', join: '', contact: '', footer: '' }, gallery: [], downloads: [] };
+    OFFICIAL_PAGES.forEach(function (p) { o.pages[p[0]] = true; });
+    OFFICIAL_BLOCKS.forEach(function (b) { o.home[b[0]] = true; });
+    SECTIONS.forEach(function (s) { o.units[s] = true; });
+    return o;
+  }
+  function officialText_(v) { return String(v === undefined || v === null ? '' : v).replace(/\r\n/g, '\n').trim(); }
+  function isHttpsUrl_(u) { return /^https:\/\/[^\s<>"'`]{3,500}$/.test(u); }
+  /**
+   * 官網設定：讀（strict=false，壞掉的值改回預設）與存（strict=true，有錯就回 errors）共用。
+   * 只認得白名單裡的鍵，其他一律丟掉。
+   */
+  function normalizeOfficial(raw, strict) {
+    var src = raw;
+    if (typeof src === 'string') { try { src = JSON.parse(src || '{}'); } catch (e) { src = {}; } }
+    if (!src || typeof src !== 'object') src = {};
+    var o = defaultOfficial(), errors = [];
+    var themes = OFFICIAL_THEMES.map(function (t) { return t[0]; });
+    if (src.theme !== undefined) { if (themes.indexOf(src.theme) >= 0) o.theme = src.theme; else errors.push('外觀只能選 A、B、C。'); }
+    var bools = function (key, keys) {
+      var x = src[key];
+      if (!x || typeof x !== 'object') return;
+      keys.forEach(function (k) { if (typeof x[k] === 'boolean') o[key][k] = x[k]; });
+    };
+    bools('pages', OFFICIAL_PAGES.map(function (p) { return p[0]; }));
+    bools('home', OFFICIAL_BLOCKS.map(function (b) { return b[0]; }));
+    bools('units', SECTIONS);
+    if (!SECTIONS.some(function (s) { return o.units[s]; })) { errors.push('至少要顯示一個分團。'); SECTIONS.forEach(function (s) { o.units[s] = true; }); }
+    var t = src.text && typeof src.text === 'object' ? src.text : {};
+    Object.keys(OFFICIAL_TEXT).forEach(function (k) {
+      var v = officialText_(t[k]);
+      if (v.length > OFFICIAL_TEXT[k]) { errors.push('文字太長（最多 ' + OFFICIAL_TEXT[k] + ' 字）。'); v = v.slice(0, OFFICIAL_TEXT[k]); }
+      o.text[k] = v;
+    });
+    var list = function (key, label, withDate) {
+      var arr = Array.isArray(src[key]) ? src[key] : [];
+      if (arr.length > OFFICIAL_LIST_MAX) errors.push(label + '最多 ' + OFFICIAL_LIST_MAX + ' 筆。');
+      arr.slice(0, OFFICIAL_LIST_MAX).forEach(function (x, i) {
+        if (!x || typeof x !== 'object') return;
+        var it = { title: clean(x.title).slice(0, 60), note: officialText_(x.note).slice(0, 200), url: clean(x.url) };
+        if (withDate) it.date = clean(x.date);
+        var bad = !it.title ? '要填名稱' : !isHttpsUrl_(it.url) ? '連結要是 https:// 開頭的網址' : withDate && it.date && !isDateStr(it.date) ? '日期格式不對' : '';
+        if (bad) { errors.push(label + '第 ' + (i + 1) + ' 筆' + bad + '。'); return; }
+        o[key].push(it);
+      });
+    };
+    list('gallery', '活動花絮', true);
+    list('downloads', '下載專區', false);
+    return strict ? { value: o, errors: errors } : o;
+  }
+
   return {
     consentPlaceholders: consentPlaceholders,
+    OFFICIAL_PAGES: OFFICIAL_PAGES, OFFICIAL_BLOCKS: OFFICIAL_BLOCKS, OFFICIAL_THEMES: OFFICIAL_THEMES, OFFICIAL_TEXT: OFFICIAL_TEXT, defaultOfficial: defaultOfficial, normalizeOfficial: normalizeOfficial,
     LEVELS: LEVELS, NEWBIE: NEWBIE, levelLabel: levelLabel, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,
     SETTINGS: SETTINGS, PERMISSIONS: PERMISSIONS, CUB_ID_COLUMNS: CUB_ID_COLUMNS,
