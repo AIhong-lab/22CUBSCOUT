@@ -39,7 +39,7 @@ function pages() {
   const list = [
     { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，在戶外與小隊生活中陪孩子成長。行事曆、公告、活動報名與加入方式。',
       body: (r) => `<section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1><p id="subtitle">從 5 歲到 26 歲，五個分團陪孩子一路成長。</p>
-<div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="about" href="${r}about/">認識 22 團</a></div></div><div class="mtn" aria-hidden="true"></div></section>
+<div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="units" href="${r}units/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
 <div class="wrap stack">
 <section data-block="units" data-p="units"><h2>五個分團</h2>${unitCards(r)}</section>
 <div class="two">
@@ -67,8 +67,10 @@ function pages() {
 <p><a class="btn p" href="${r}web/#login">線上申請／登入</a></p></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
 <section class="card"><h2>聯絡方式</h2><div id="contactText" class="text dyn">載入中…</div></section></div>` },
-    { id: 'units', dir: 'units', title: '分團介紹', desc: TEAM_NAME + '的五個分團：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍。',
-      body: (r) => `<div class="wrap stack"><section><h1>分團介紹</h1>${unitCards(r)}</section></div>` },
+    // 「關於我們」（原「分團介紹」，附錄第 110 點）：團的介紹＋五個分團
+    { id: 'units', dir: 'units', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色與稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。',
+      body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card" data-p="about"><div id="aboutText" class="text dyn">載入中…</div></section>
+<section><h2>五個分團</h2>${unitCards(r)}</section></div>` },
     ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}`,
       body: (r) => `<div class="wrap stack"><section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
 <p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="progress" href="${r}progress/${u.slug}/">看進程${u.prog.badge ? '與' + u.prog.badge : ''}</a></p></section>
@@ -97,13 +99,14 @@ function pages() {
 <p class="muted">${u.prog.src}家長登入<a href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></div>` })),
     { id: 'gallery', dir: 'gallery', title: '活動花絮', desc: TEAM_NAME + '的活動花絮，照片請到 FB 粉絲專頁觀看。',
       body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片都放在 22 團的 FB 粉絲專頁，這個網站不放照片。每一則花絮按「看相簿」就會打開那一本相簿。</p><div id="galleryList" class="dyn">載入中…</div></section></div>` },
-    { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>下載專區</h1><div id="downloadList" class="dyn">載入中…</div></section></div>` },
+    { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載（團員與家長登入後使用）。',
+      body: (r) => `<div class="wrap stack"><section class="card" id="dlLogin"><h1>下載專區</h1><p>下載專區的表單與文件只給 22 團的團員與家長（含團長、服務員）使用，請先登入團部系統。</p>
+<p class="cta"><a class="btn p" href="${r}web/#downloads">登入後查看</a></p><p class="muted">還沒有帳號：登入畫面按「註冊新帳號」送出申請，團長審核通過後就能使用。</p></section></div>` },
   ];
   return list;
 }
 
-const NAV = [['about', '關於 22 團', 'about/'], ['units', '分團介紹', 'units/'], ['calendar', '行事曆', 'calendar/'], ['news', '公佈欄', 'news/'],
+const NAV = [['units', '關於我們', 'units/'], ['calendar', '行事曆', 'calendar/'], ['news', '公佈欄', 'news/'],
   ['events', '活動報名', 'events/'], ['gallery', '活動花絮', 'gallery/'], ['downloads', '下載專區', 'downloads/'], ['join', '加入我們', 'join/']];
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'";

@@ -182,9 +182,15 @@ const SHOT = process.env.SHOT_DIR;
   assert.equal(await page.locator('.unitnav a[data-unit=羅浮]').isVisible(), false);
   { const w = await page.evaluate(() => [document.documentElement.scrollWidth, ...Array.from(document.querySelectorAll('body *')).filter((e) => e.getBoundingClientRect().right > 391).slice(0, 3).map((e) => e.tagName + '.' + e.className)]); assert.ok(w[0] <= 390, '進程頁手機沒有橫向捲動：' + w.join(' ')); }
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-progress-cub-phone.png'), fullPage: true });
+  // 下載專區要登入（附錄第 110 點）：官網只有「登入後查看」，不列檔案
   await page.goto(BASE + 'downloads/');
-  await page.getByText('入團報名表').waitFor();
-  assert.equal(await page.locator('#downloadList a').getAttribute('href'), 'https://drive.google.com/file/d/example/view');
+  await page.locator('#dlLogin a[href$="web/#downloads"]').waitFor();
+  assert.ok(!/入團報名表/.test(await page.locator('main').innerText()), '官網不列下載檔案');
+  // 「關於我們」：團介紹＋五個分團
+  await page.goto(BASE + 'units/');
+  await page.locator('#aboutText').getByText('民國 53 年').first().waitFor();
+  assert.equal(await page.locator('#nav a', { hasText: '關於我們' }).count(), 1);
+  if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-about-phone.png'), fullPage: true });
   await page.goto(BASE + 'join/');
   await page.getByText('請透過 22 團 LINE 官方帳號聯絡我們').waitFor();
   // 記住我登入過的人：右上角是「進入系統」

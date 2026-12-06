@@ -48,7 +48,7 @@ test('官網設定：檢查花絮、下載連結與文字長度', () => {
 test('官網設定 API：公開讀得到、只有能改網站內容的人能存、不會被 siteContentSave 蓋掉', () => {
   const { env, call, L, O } = world();
   const pub = () => env.api({ action: 'siteInfo' });
-  { const def = Logic.defaultOfficial(); delete def.calendarFile; assert.deepEqual(pub().official, def, '還沒設定時是預設（公開資料不帶行事曆試算表的檔案ID）'); }
+  { const def = Logic.defaultOfficial(); delete def.calendarFile; delete def.downloads; assert.deepEqual(pub().official, def, '還沒設定時是預設（公開資料不帶行事曆試算表的檔案ID）'); }
   const next = Logic.defaultOfficial();
   next.theme = 'C'; next.pages.gallery = false; next.home.events = false; next.units.羅浮 = false;
   next.text.tagline = '在戶外學會自己動手';
@@ -60,7 +60,8 @@ test('官網設定 API：公開讀得到、只有能改網站內容的人能存�
   assert.equal(o.theme, 'C');
   assert.equal(o.pages.gallery, false);
   assert.equal(o.units.羅浮, false);
-  assert.equal(o.downloads[0].title, '入團報名表');
+  assert.ok(!('downloads' in o), '下載專區的檔案不放在公開資料（附錄第 110 點）');
+  assert.equal(call(O, 'officialGet').official.downloads[0].title, '入團報名表');
   assert.equal(call(O, 'officialGet').official.text.tagline, '在戶外學會自己動手');
   // 錯誤時不存
   const bad = JSON.parse(JSON.stringify(next)); bad.gallery = [{ title: '花絮', url: 'ftp://x' }];

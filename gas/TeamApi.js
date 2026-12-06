@@ -370,18 +370,31 @@ AUTHED_ACTIONS.parentCreateScoutAccount = apiParentCreateScoutAccount_;
 var SITE_KEYS = ['about', 'activity', 'fb', 'official'];
 /** siteContentSave 寫的三個鍵（official 由 officialSave 另外寫） */
 var SITE_TEXT_KEYS = ['about', 'activity', 'fb'];
-/** 還沒設定「認識 22 團」時顯示的範本（全團版，附錄第 73 點），請管理員到後台改成實際內容 */
+/**
+ * 還沒設定「認識 22 團」（或試算表裡還是舊範本）時顯示的內容（附錄第 110 點）：
+ * 依公開報導與本團招生簡報整理，請總團審核後到後台「網站內容」修改。
+ */
 var DEFAULT_ABOUT = [
-  '【這是範本，請到後台「設定 → 網站內容」改成實際內容】',
+  '臺北市22團崇善文教基金會童軍團（崇善童軍團）',
   '',
-  '22 團是什麼？',
-  '22 團有五個分團：稚齡童軍（5～8 歲）、幼童軍（8～12 歲）、童軍（11～15 歲）、行義童軍（14～18 歲）、羅浮童軍（17～26 歲）。孩子在小隊裡和夥伴一起玩遊戲、學技能、到戶外探索，從「做中學」培養自己動手、照顧別人和團隊合作的習慣。',
+  '團的由來',
+  '民國 53 年，萬大路玫瑰聖母堂（當時在長泰街）的神父為了讓教區的青少年有正當、有益的休閒活動，成立了童子軍臺北市第二十二團。民國 87 年 6 月 15 日，由團員與團友捐助成立「財團法人崇善童軍文教基金會」。民國 113 年（2024 年）全團舉行 60 週年團慶。',
   '',
-  '我們平常做什麼？',
-  '各分團定期舉行團集會，內容包含遊戲、手作、繩結、戶外活動與服務學習；每年另有露營、團慶等全團活動。',
+  '五個分團，同一團',
+  '稚齡童軍（5～8 歲）、幼童軍（8～12 歲）、童軍（11～15 歲）、行義童軍（14～18 歲）、羅浮童軍（17～26 歲）。小的看著大的學，大的牽著小的走，孩子身邊永遠有一個大一點的榜樣。',
+  '',
+  '我們的特色',
+  '探索自然：登山、露營、戶外冒險，培養勇氣與毅力。',
+  '學習技能：童軍工程、生活技能，在實作中學習解決問題。',
+  '團隊合作：在小隊裡和夥伴互助合作，學習溝通與責任。',
+  '國際視野：透過國際交流，拓展多元文化體驗。',
+  '品格與領導：在服務與挑戰中，培養自信、關懷與領導能力。',
+  '',
+  '一年裡會做什麼？',
+  '元旦全團爬七星山、冬令營與夏令營、元宵、三五童軍節、童軍工程營、五月團慶與社區童軍大會、游泳、端午、中秋才藝團集會、歲末活動；童軍以上另有飛鷹訓練營。大活動之間是固定的團集會，多半在樹屋舉行。活動內容與日期以本團正式公告為準。',
   '',
   '怎麼加入？',
-  '歡迎先來體驗：參加幾次一般團集會後就可以正式入團。想帶孩子來體驗，請聯絡：【請填寫聯絡方式】。'
+  '歡迎先帶孩子來體驗團集會，再決定要不要入團。各分團的招生年齡與名額請先向本團確認：可以到官網「加入我們」線上申請，或私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。'
 ].join('\n');
 
 function loadSite_() {
@@ -391,12 +404,24 @@ function loadSite_() {
 }
 function siteValues_() {
   var s = loadSite_();
-  return { about: s.about ? s.about.value : DEFAULT_ABOUT, activity: s.activity ? s.activity.value : '', fb: s.fb ? s.fb.value : '' };
+  // 試算表裡還是當初的範本（有「【這是範本」）時，用上面整理好的內容（附錄第 110 點）
+  var about = s.about && !/【這是範本/.test(s.about.value) ? s.about.value : DEFAULT_ABOUT;
+  return { about: about, activity: s.activity ? s.activity.value : '', fb: s.fb ? s.fb.value : '' };
 }
 /** 官網的功能開關與文字（附錄第 103 點）；沒設定或壞掉時用預設（全部開） */
 function officialOf_() { var s = loadSite_(); return Logic.normalizeOfficial(s.official ? s.official.value : '', false); }
 /** 公開用的官網設定：拿掉行事曆試算表的檔案ID（試算表裡有活動內容與人名，不能讓人拿到檔案ID，附錄第 109 點） */
-function publicOfficial_() { var o = officialOf_(); delete o.calendarFile; return o; }
+function publicOfficial_() { var o = officialOf_(); delete o.calendarFile; delete o.downloads; return o; }
+
+// ───────────── 下載專區：只給團員與家長（附錄第 110 點） ─────────────
+var DOWNLOAD_NOT_ELIGIBLE = '下載專區只開放 22 團的團員、家長、團長與服務員。如果你是 22 團的家長，請等團長審核通過後再來看。';
+/** 下載專區的檔案：要登入，而且是團長、服務員，或綁定在團／體驗中的團員（和活動報名同一個條件） */
+function apiDownloadList_(req, who) {
+  var ok = accountSections_(who).length > 0;
+  var items = ok ? (officialOf_().downloads || []).map(function (x) { return { title: x.title, note: x.note, url: x.url }; }) : [];
+  return { eligible: ok, notice: ok ? '' : DOWNLOAD_NOT_ELIGIBLE, items: items };
+}
+AUTHED_ACTIONS.downloadList = apiDownloadList_;
 
 /**
  * 讀行事曆試算表（附錄第 109 點）：Google 試算表或 .xlsx 都可以；找第一張有「日期」「活動地點」表頭的工作表。

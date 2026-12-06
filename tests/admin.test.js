@@ -1398,7 +1398,11 @@ test('後台首頁提醒：個資說明與「了解幼童軍」還有【請填�
   const { call, L, A } = world();
   let al = call(L, 'adminHome').alerts;
   // 個資告知的範本由測試環境先填好（模擬團長已填；沒填時不能同意，見 tests/brief.test.js）
-  assert.deepEqual(al.placeholders, ['認識 22 團'], '預設文字還沒改');
+  // 「認識 22 團」的預設內容已經是整理好的 22 團介紹（附錄第 110 點），不算範本
+  assert.deepEqual(al.placeholders, [], '預設的團介紹不提醒');
+  call(L, 'siteContentSave', { about: '歡迎來體驗，聯絡：【請填寫聯絡方式】', activity: '', fb: '' });
+  al = call(L, 'adminHome').alerts;
+  assert.deepEqual(al.placeholders, ['認識 22 團'], '自己存的文字還有【請填寫】');
   assert.deepEqual(call(A, 'adminHome').alerts.placeholders, [], '服務員不顯示（改不了）');
   call(L, 'consentSave', { content: '親愛的家長您好：資料保存到離團後 180 天，備份 8 週後刪除。聯絡團長：LINE 官方帳號。' });
   call(L, 'consentSave', { audience: '羅浮本人', content: '您好：資料保存到離團後 180 天，備份 8 週後刪除。聯絡群長：LINE 官方帳號。' });
