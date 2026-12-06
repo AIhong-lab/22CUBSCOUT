@@ -110,6 +110,8 @@
 
 - **22 團官網（SPEC 附錄第 103 點，2026-12-06，後端 `2026-12-06a`，模擬測試通過、未在真實環境驗證）**：官網原始檔在 `site/`，**每頁的 `index.html` 由 `tools/site-build.js` 產生，不要直接改**（改頁面內容改產生程式，`npm run build` 重新產生，`npm test` 檢查一致）；共用 `site/assets/site.css`（三種外觀 `html[data-theme=A|B|C]`）與 `site.js`（**`GAS_URL` 要和 `web/index.html` 一樣**；只讀公開資料；`[data-p]` 頁面、`[data-block]` 首頁區塊、`[data-unit]` 分團依設定藏起來）。發佈時 `site/` 放在網站根目錄、`web/` 照舊（`pages.yml`）。設定存在「網站內容」分頁的 `official` 鍵：`Logic.normalizeOfficial`／`defaultOfficial`／`OFFICIAL_PAGES`／`OFFICIAL_BLOCKS`／`OFFICIAL_THEMES`、`officialOf_()`、API `officialGet`／`officialSave`（`SHARED_ACTIONS` 的「網站內容」），`siteInfo.official`。後台 `ADMIN_PAGES.website`（「團務設定」組，`GLOBAL_PAGES`，`pageOk` 用 `tab_site`）。**官網每頁有自己的 CSP，不能用內嵌 `style=""` 或 `<script>`；要載入外部資源時兩邊的 CSP 都要改**。測試 `tests/official.test.js`、`tests/web/official.js`。
 
+- **搬家給總團（SPEC 附錄第 104 點，2026-12-06）**：repo 預定移到團用的 GitHub 組織（名稱待團長決定），網址才不會跟著人走。**換網站網址、後端網址、repo 位置一律用 `node tools/move-site.js`**（先看清單再加 `--write`）；新增會寫網站網址的檔案要加進它的 `FILES`（`tests/move.test.js` 檢查）；測試裡不要寫死網址，用 `env.ctx.DEFAULT_WEB_URL`。搬家步驟、檢查清單與演練在交接手冊第四之二節。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。
