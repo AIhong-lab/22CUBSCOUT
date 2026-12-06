@@ -159,3 +159,37 @@ html[data-theme="C"] .join h2 { border: 0; }
 
 footer { background: var(--foot-bg); color: var(--foot-ink); padding: 24px 0; font-size: 17px; text-align: center; }
 footer p { margin: 4px 0; }
+
+/* 各分團的進程與章（附錄第 108 點） */
+.chips a { font-size: 16px; padding: 6px 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--btn-radius); text-decoration: none; }
+.chips a[aria-current="page"], .chips a[aria-current="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+.unitnav { margin: 12px 0 0; }
+.cattabs a { font-size: 18px; padding: 8px 20px; font-weight: 600; }
+.search { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; }
+.search span { font-weight: 600; white-space: nowrap; }
+.search input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #222; }
+.note { padding: 10px 14px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, #fff); color: #222; }
+details.lv { border-top: 1px solid var(--line); padding: 4px 0; }
+details.lv > summary { cursor: pointer; padding: 10px 0; display: flex; gap: 12px; align-items: baseline; font-size: 21px; }
+details.lv > summary b { color: var(--brand); }
+details.lv > summary small, .bgrp small { font-size: 16px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+details.lv[open] > summary { border-bottom: 1px dashed var(--line); margin-bottom: 8px; }
+.bgrp { margin-top: 20px; }
+.rule { padding: 8px 12px; background: var(--bg); border-radius: 8px; }
+.grp { font-size: 19px; margin: 14px 0 4px; color: var(--brand); }
+ol.items { padding-left: 1.8em; margin: 4px 0 8px; }
+ol.items li, ul.hits li { margin-bottom: 8px; }
+ul.hits { list-style: none; padding: 0; }
+ul.hits li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+details.sub { margin-top: 4px; font-size: 17px; }
+details.sub summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+details.sub ul { margin: 4px 0; padding-left: 1.4em; }
+details.sub .g { font-weight: 600; margin: 6px 0 0; }
+details.sub .std { color: var(--muted); margin: 2px 0; }
+mark { background: #ffe58a; color: #222; padding: 0 2px; }
+details.lv > summary { list-style: none; }
+details.lv > summary::-webkit-details-marker { display: none; }
+details.lv > summary::before { content: "＋"; color: var(--brand); font-weight: 700; width: 1.2em; }
+details.lv[open] > summary::before { content: "－"; }
+.stack > * { min-width: 0; }
+.search input { width: 100%; }

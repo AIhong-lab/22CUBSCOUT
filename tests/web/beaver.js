@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { loadGas } = require('../gas-mock.js');
+const { siteRoute } = require('./site-route.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GAS = 'https://script.google.com/macros/s/TEST/exec';
@@ -33,7 +34,7 @@ const PAGE = 'https://pages.test/web/';
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.route('https://pages.test/**', (rt) => rt.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+  await page.route('https://pages.test/**', siteRoute(html, GAS)); // 官網在根目錄（公開的進程與章轉到官網，附錄第 108 點）
   await page.route(GAS, (rt) => {
     const body = env.ctx.doPost({ parameter: {}, postData: { contents: rt.request().postData() } }).t;
     rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
@@ -52,20 +53,22 @@ const PAGE = 'https://pages.test/web/';
   await page.getByText('22 團稚齡童軍　進程與技能章').waitFor();
   assert.match(await text(), /地球級[\s\S]*星星級[\s\S]*月亮級[\s\S]*太陽級/);
   await page.locator('button[data-go=progress]').click();
-  await page.getByText('稚齡童軍進程').first().waitFor();
-  assert.equal(await page.locator('.map .stage').count(), 4);
-  assert.match(await page.locator('#lvPanel').innerText(), /地球級項目（6 項）[\s\S]*能背誦稚齡童軍諾言及規律/);
-  assert.match(page.url(), /#beaver\/progress$/);
+  // 進程與章在官網（附錄第 108 點）
+  await page.waitForURL(/pages\.test\/progress\/beaver\/$/);
+  await page.locator('#catBody details.lv').first().waitFor();
+  assert.equal(await page.locator('#catBody details.lv').count(), 4);
+  assert.match(await page.locator('#catBody details.lv').first().innerText(), /地球級[\s\S]*6 項[\s\S]*能背誦稚齡童軍諾言及規律/);
   await shot('catalog');
-  await page.locator('#other').click();
-  await page.getByText('稚齡童軍技能章').first().waitFor();
-  assert.match(await text(), /共 15 個技能章/);
-  assert.match(await text(), /運動類\s*5 個/);
-  // 舊網址 #progress 仍是小狼
+  await page.locator('#catTabs a[data-v=badges]').click();
+  await page.locator('#catBody details.badge').first().waitFor();
+  assert.match(await page.locator('#catBody').innerText(), /共 15 個技能章/);
+  assert.match(await page.locator('#catBody').innerText(), /運動類\s*5 個/);
+  // 舊網址 #progress 仍是小狼（轉到官網的幼童軍頁）
   await page.goto('about:blank');
   await page.goto(PAGE + '#progress');
-  await page.getByText('幼童軍進程').first().waitFor();
-  assert.ok((await text()).includes('剛入團'));
+  await page.waitForURL(/progress\/cub\/$/);
+  await page.locator('#catBody details.lv').first().waitFor();
+  assert.ok((await page.locator('#catBody').innerText()).includes('剛入團'));
 
   // ═════ 稚齡家長：闖關地圖是地球、星星；不顯示完成期限 ═════
   await page.goto(PAGE);

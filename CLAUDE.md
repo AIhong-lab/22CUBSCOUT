@@ -116,6 +116,8 @@
 
 - **實測修正第二批（SPEC 附錄第 106 點，2026-12-07，後端 `2026-12-07a`）**：手機返回鍵 `navWrap`（**新增「畫面」函式要用 `navWrap` 包起來**；要登入才看得到的加進 `NAV_AUTH`、登入前的加進 `NAV_GUEST`）；`infoChrome(cur)`（公開資訊頁在家長登入時沿用家長導覽）；`renderAdmin` 開頭 `pageOk` 檢查（**新增後台頁面要在 `pageOk` 加 case**）；`adminCandidates` 由 `candidateFilter_(who)` 依分團過濾；`honorApply` 擋出席 0 次；活動第 18 欄「繳費方式」（`payInfo`，只給登入後，`#payHow`）；官網 `SITE_URL`、og 標籤、`site/favicon.ico`（建置產生）。**用詞規則**：平實畫面「進程／章」，稚齡、幼童軍家長「闖關／徽章」（`K()`），分頁與切換列一致；公開頁「進程查詢／章查詢」。測試 `tests/fieldfix2.test.js`、`tests/web/fieldfix2.js`、`tests/web/fieldfix3.js`（附錄第 107 點：返回鍵進階路徑等補充測試；`popstate` 選停留時往回補一筆、往前改回目前這筆）。
 
+- **進程與章搬到官網（SPEC 附錄第 108 點，2026-12-07，後端不變）**：官網 `progress/<代號>/`（`tools/site-build.js` 的 `UNITS[].prog`；`site.js` 的 `startCatalog`／`drawCatalog` 讀公開 `catalog`，存 `site:cat:分團`）。系統 GitHub 版的 `renderCatalog` 只是轉到官網（`officialProgressUrl`；hash 進來用 `replace`），不經過 `navWrap`；公開導覽列合成一個「進程與章」；GAS 版照舊。**家長看孩子進度的畫面（viewMap 等）不受影響**。測試走到官網時用 `tests/web/site-route.js`。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。
