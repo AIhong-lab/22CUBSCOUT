@@ -12,7 +12,8 @@ function loadEvents_() {
       id: Logic.clean(r[0]), title: Logic.clean(r[1]), desc: String(r[2] === undefined || r[2] === null ? '' : r[2]),
       date: dateStr_(r[3]), endDate: dateStr_(r[4]), regStart: Logic.clean(r[5]), regEnd: Logic.clean(r[6]),
       fee: Number(r[7]) || 0, questions: parseJson_(r[8], []), enabled: Logic.clean(r[9]) !== '關閉', sheetId: Logic.clean(r[12]), archived: !!Logic.clean(r[13]), targets: Logic.parseTargets(r[14]),
-      capacity: Math.max(0, Math.floor(Number(r[15]) || 0)), identityFees: parseJson_(r[16], {}), _row: r._row, _raw: r
+      capacity: Math.max(0, Math.floor(Number(r[15]) || 0)), identityFees: parseJson_(r[16], {}),
+      payInfo: String(r[17] === undefined || r[17] === null ? '' : r[17]), _row: r._row, _raw: r
     };
   });
 }
@@ -94,6 +95,7 @@ function apiEventList_(req, who) {
     events: events.map(function (e) {
       var v = eventView_(e, now, taken);
       if (eligible) v.questions = e.questions;
+      v.payInfo = e.payInfo; // 繳費方式只給登入後的人（可能有帳號；附錄第 106 點），公開資料不帶
       v.mine = mine.filter(function (r) { return r.eventId === e.id; }).map(function (r) { return { regId: r.id, name: r.name, identity: r.identity, answers: r.answers, amount: r.amount, paid: r.paid, wait: r.wait, reported: r.reported, reportNote: r.reportNote }; });
       return v;
     })
@@ -246,7 +248,7 @@ registerAdmin_('eventAdminList', 'manageEvents', function (req, who) {
     events: loadEvents_().filter(function (e) { return allScope ? e.targets.indexOf(Logic.ALL) >= 0 : Logic.targetsInclude(e.targets, curSec_()); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (e) {
       var all = regs.filter(function (r) { return r.eventId === e.id; }), mine = all.filter(function (r) { return !r.wait; });
       var v = eventView_(e, now, taken);
-      v.questions = e.questions; v.enabled = e.enabled; v.archived = e.archived; v.canEdit = canManageEvent_(who, e);
+      v.questions = e.questions; v.enabled = e.enabled; v.archived = e.archived; v.canEdit = canManageEvent_(who, e); v.payInfo = e.payInfo;
       v.count = mine.length; v.waitCount = all.length - mine.length; v.paidCount = mine.filter(function (r) { return r.paid; }).length;
       return v;
     })
@@ -267,13 +269,13 @@ registerAdmin_('eventSave', 'manageEvents', function (req, who) {
       while (row.length < HEADERS[SHEET.EVENTS].length) row.push('');
       cells.forEach(function (c, i) { row[i + 1] = c; });
       if (req.targets !== undefined) row[14] = eventTargets_(who, req.targets);
-      row[15] = e.capacity || ''; row[16] = JSON.stringify(e.identityFees);
+      row[15] = e.capacity || ''; row[16] = JSON.stringify(e.identityFees); row[17] = e.payInfo;
       updateRows_(SHEET.EVENTS, [{ row: cur._row, values: row }]);
       logOp_(who.account.accountId, '修改活動', cur.id, cur.title, e.title + (req.enabled === false ? '（關閉）' : ''));
       return { id: cur.id, _ev: cur.id };
     }
     var id = newId_('E', list.map(function (x) { return x.id; }));
-    appendRows_(SHEET.EVENTS, [[id].concat(cells, [who.account.accountId, new Date(), '', '', eventTargets_(who, req.targets), e.capacity || '', JSON.stringify(e.identityFees)])]);
+    appendRows_(SHEET.EVENTS, [[id].concat(cells, [who.account.accountId, new Date(), '', '', eventTargets_(who, req.targets), e.capacity || '', JSON.stringify(e.identityFees), e.payInfo])]);
     logOp_(who.account.accountId, '新增活動', id, '', e.title);
     return { id: id, _ev: id };
   }));
@@ -283,7 +285,7 @@ registerAdmin_('eventRegs', 'manageEvents', function (req, who) {
   var ev = findManagedEvent_(who, req.eventId);
   var acc = accountsById_();
   var v = eventView_(ev, nowStamp_(), takenSeats_());
-  v.questions = ev.questions; v.enabled = ev.enabled; v.archived = ev.archived;
+  v.questions = ev.questions; v.enabled = ev.enabled; v.archived = ev.archived; v.payInfo = ev.payInfo;
   return {
     event: v, sheetUrl: ev.sheetId ? EVENT_SHEET_URL + ev.sheetId : '',
     regs: loadRegs_().filter(function (r) { return r.eventId === ev.id && r.active; }).sort(function (a, b) { return a.at - b.at; }).map(function (r) {
@@ -410,7 +412,7 @@ function syncEventSheet_(eventId, inLock) {
     ['人數上限', ev.capacity || '不限'], ['狀態', ev.enabled ? '開放' : '關閉'],
     ['報名人數（正取）', act.length], ['候補人數', regs.filter(function (r) { return r.active && r.wait; }).length], ['已繳人數', act.filter(function (r) { return r.paid; }).length],
     ['應收金額', act.reduce(function (a, r) { return a + r.amount; }, 0)], ['已收金額', act.filter(function (r) { return r.paid; }).reduce(function (a, r) { return a + r.amount; }, 0)],
-    ['說明', ev.desc], ['最後同步', fmt(now.getTime())], ['注意', '這份是自動產生的存檔，請不要直接在這裡修改；要改請到網站後台，這裡會自動更新。']]);
+    ['說明', ev.desc], ['繳費方式', ev.payInfo || ''], ['最後同步', fmt(now.getTime())], ['注意', '這份是自動產生的存檔，請不要直接在這裡修改；要改請到網站後台，這裡會自動更新。']]);
   return EVENT_SHEET_URL + book.getId();
 }
 

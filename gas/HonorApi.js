@@ -120,6 +120,8 @@ function apiHonorApply_(req, who) {
       var cur = Logic.honorPeriod(today), prev = Logic.honorPrevPeriod(cur);
       var p = Logic.clean(req.period) === prev.key ? prev : cur;
       if (mine.some(function (x) { return x.type === '成績' && x.period === p.key; })) throw new ApiError(ERR.BAD_INPUT, '這一期已經有一筆成績紅章在等審核，請先等團部處理，或取消後重新申請。');
+      // 成績紅章不會超過那一期的出席次數：出席 0 次的期別不能申請（附錄第 106 點）
+      if (!(honorGradeState_(cub.cubId, p, rows).attended > 0)) throw new ApiError(ERR.BAD_INPUT, p.label + '還沒有出席紀錄，成績紅章不會超過出席次數，所以這一期還不能申請。');
       h.asked = n; h.date = today; h.period = p.key; h.note = Logic.clean(req.note).slice(0, 60);
     } else {
       var title = Logic.clean(req.title).slice(0, 80), date = Logic.clean(req.date) || today;

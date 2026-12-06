@@ -7,7 +7,7 @@
     "test": "node tools/build.js && node --test tests/*.test.js",
     "build": "node tools/build.js && node tools/site-build.js",
     "test:cache": "node tools/build.js && SHEET_CACHE_ALL=1 node --test tests/*.test.js",
-    "test:web": "node tools/build.js && node tests/web/e2e.js && E2E_GAS=1 node tests/web/e2e.js && node tests/web/gas-mode.js && node tests/web/pwa.js && node tests/web/slow.js && node tests/web/sections.js && node tests/web/beaver.js && node tests/web/all.js && node tests/web/eventform.js && node tests/web/report.js && node tests/web/io.js && node tests/web/polish.js && node tests/web/review2.js && node tests/web/brief.js && node tests/web/honor.js && node tests/web/fieldfix.js && node tests/web/official.js && node tests/web/fast.js"
+    "test:web": "node tools/build.js && node tests/web/e2e.js && E2E_GAS=1 node tests/web/e2e.js && node tests/web/gas-mode.js && node tests/web/pwa.js && node tests/web/slow.js && node tests/web/sections.js && node tests/web/beaver.js && node tests/web/all.js && node tests/web/eventform.js && node tests/web/report.js && node tests/web/io.js && node tests/web/polish.js && node tests/web/review2.js && node tests/web/brief.js && node tests/web/honor.js && node tests/web/fieldfix.js && node tests/web/fieldfix2.js && node tests/web/official.js && node tests/web/fast.js"
   },
   "engines": {
     "node": ">=18"

@@ -816,16 +816,38 @@ registerAdmin_('adminList', 'manageAdmins', function () {
  * 指定管理員時找帳號（附錄第 73 點）：帳號管理改由管理員指定誰能用之後，各分團團長仍要能找人加為服務員。
  * 只回帳號名稱與稱呼（不含孩子、狀態等），最多 20 筆；不列目前分團已經是管理員的人。
  */
-registerAdmin_('adminCandidates', 'manageAdmins', function (req) {
+registerAdmin_('adminCandidates', 'manageAdmins', function (req, who) {
   var q = Logic.clean(req.q).slice(0, 30).toLowerCase();
   var have = {};
   loadAdmins_().forEach(function (a) { have[a.accountId] = true; });
+  var ok = candidateFilter_(who);
   return {
     accounts: loadAccounts_().filter(function (a) {
-      return a.status === '啟用' && !have[a.accountId] && (!q || a.username.toLowerCase().indexOf(q) >= 0 || a.nickname.toLowerCase().indexOf(q) >= 0);
+      return a.status === '啟用' && !have[a.accountId] && ok(a.accountId) && (!q || a.username.toLowerCase().indexOf(q) >= 0 || a.nickname.toLowerCase().indexOf(q) >= 0);
     }).slice(0, 20).map(function (a) { return { accountId: a.accountId, username: a.username, nickname: a.nickname }; })
   };
 });
+
+/**
+ * 「從已註冊的帳號指定」能列出哪些帳號（附錄第 106 點，採最保守的範圍，團長可再決定要不要放寬）：
+ * - 一律不列：未成年的童軍本人帳號（稱呼常是孩子全名，也不該當幹部）。
+ * - 最高管理員、總團：其餘全部。
+ * - 各分團團長：只列和目前分團有關、而且已經通過審核的人——綁定了這個分團團員的家長（含成年羅浮本人），
+ *   或在其他分團已經是管理員的人。只在審核中、或只和其他分團有關的帳號不列。
+ */
+function candidateFilter_(who) {
+  var cubs = loadCubs_(), secOf = {};
+  cubs.forEach(function (c) { secOf[c.cubId] = c.section; });
+  var minor = {}, mine = {}, sec = curSec_();
+  loadBindings_().forEach(function (b) {
+    var s = secOf[b.cubId];
+    if (isMinorSelf_(b, s)) { minor[b.accountId] = true; return; }
+    if (s === sec) mine[b.accountId] = true;
+  });
+  var top = !!(who.isOwner || who.isCentral);
+  if (!top) loadAdminRows_().forEach(function (r) { mine[r.accountId] = true; });
+  return function (id) { return !minor[id] && (top || !!mine[id]); };
+}
 
 /** 方式一：從已註冊的帳號指定為管理員 */
 registerAdmin_('adminAdd', 'manageAdmins', function (req, who) {

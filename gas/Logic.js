@@ -786,7 +786,7 @@ var Logic = (function () {
     if (err) return { ok: false, error: err };
     var ids = {};
     out.forEach(function (q, i) { if (ids[q.id]) q.id = 'q' + (i + 1) + 'x'; ids[q.id] = true; });
-    return { ok: true, event: { title: title, desc: multiline(req.desc, 2000), date: date, endDate: endDate, regStart: regStart, regEnd: regEnd, fee: fee, questions: out, capacity: capacity || 0, identityFees: identityFees } };
+    return { ok: true, event: { title: title, desc: multiline(req.desc, 2000), date: date, endDate: endDate, regStart: regStart, regEnd: regEnd, fee: fee, questions: out, capacity: capacity || 0, identityFees: identityFees, payInfo: multiline(req.payInfo, 500) } };
   }
 
   /** 複選題的答案：陣列或「、」分隔的字串 → 依選項順序、用「、」串起來 */

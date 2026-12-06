@@ -64,14 +64,16 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   const sys = (hash) => ROOT() + 'web/' + (hash ? '#' + hash : '');
 
   /** 功能開關：關掉的頁面、首頁區塊、分團都藏起來；整頁關掉時顯示「沒有開放」 */
-  function applyConfig(o) {
+  function applyConfig(o, d) {
     if (!o) return;
+    // 「認識 22 團」還沒填（還是範本）：選單與首頁按鈕先不放（直接打網址仍會看到「準備中」；附錄第 106 點）
+    const aboutDraft = !!d && isDraft(d.about);
     if (/^[ABC]$/.test(o.theme)) { document.documentElement.dataset.theme = o.theme; ls.set('site:theme', o.theme); }
     const pages = o.pages || {}, home = o.home || {}, units = o.units || {};
     $$('[data-p],[data-block],[data-unit]').forEach((el) => {
       if (el === document.body) return;
       const ds = el.dataset;
-      el.hidden = (ds.p && pages[ds.p] === false) || (ds.block && home[ds.block] === false) || (ds.unit && units[ds.unit] === false) || false;
+      el.hidden = (ds.p && pages[ds.p] === false) || (ds.p === 'about' && aboutDraft && el.tagName === 'A') || (ds.block && home[ds.block] === false) || (ds.unit && units[ds.unit] === false) || false;
     });
     const off = page() !== 'home' && (pages[page()] === false || (document.body.dataset.unit && units[document.body.dataset.unit] === false));
     $('#closed').hidden = !off;
@@ -79,7 +81,10 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const t = o.text || {};
     if ($('#tagline') && t.tagline) $('#tagline').textContent = t.tagline;
     if ($('#subtitle') && t.subtitle) $('#subtitle').textContent = t.subtitle;
-    if (t.footer) $('#footerText').textContent = t.footer;
+    // 頁尾：有自己的文字就用；沒有時，「加入我們」真的有聯絡方式才寫「請見加入我們」，否則不寫（附錄第 106 點）
+    const ft = $('#footerText');
+    if (t.footer) { ft.textContent = t.footer; ft.hidden = false; }
+    else ft.hidden = isDraft(t.contact) || pages.join === false;
   }
 
   const empty = (t) => `<p class="muted">${esc(t)}</p>`;
@@ -120,7 +125,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
 
   function draw(d) {
     const o = d.official;
-    applyConfig(o);
+    applyConfig(o, d);
     const today = d.today || new Date().toISOString().slice(0, 10);
     const meetings = d.meetings.filter((m) => m.date >= today && shownUnit(o, m.target));
     const notices = d.notices.filter((n) => shownUnit(o, n.target));
@@ -154,7 +159,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     set('#contactText', (isDraft(t.contact) ? empty('聯絡方式團長還在準備中。') : para(t.contact)) + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : ''));
     // 花絮、下載
     const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-    set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || empty('還沒有花絮。'));
+    set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('還沒有整理好的花絮。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));
     set('#downloadList', ((o && o.downloads) || []).map((x) => `<div class="event"><div><b>${esc(x.title)}</b>${x.note ? `<p class="muted">${esc(x.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(x.url))}">開啟檔案</a></div>`).join('') || empty('目前沒有檔案。'));
   }
 
