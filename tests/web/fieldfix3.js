@@ -80,10 +80,15 @@ const PAGE = BASE + 'web/';
   const count = (s, re) => (s.match(re) || []).length;
 
   // ═══ 官網：「認識 22 團」還是範本、頁尾與聯絡方式都沒填、花絮沒有資料（第 9、17 項） ═══
+  // 預設已經有整理好的團介紹與官網文字（附錄第 110 點）；這裡先存成「還沒填」的樣子來測準備中的畫面
+  assert.equal(call(O, 'siteContentSave', { about: '【請填寫：團的介紹】', activity: '', fb: '' }).ok, true);
+  { const o0 = call(O, 'officialGet').official; Object.keys(o0.text).forEach((k) => { o0.text[k] = ''; }); assert.equal(call(O, 'officialSave', { official: o0 }).ok, true); }
   await page.goto(BASE);
   await page.locator('#homeCal').waitFor();
   await page.waitForFunction(() => document.querySelector('#footerText') && document.querySelector('#footerText').hidden === true);
   assert.equal(await page.locator('a[data-p=about]:visible').count(), 0, '「關於」還是範本時，選單與首頁按鈕都不放');
+  await page.goto(BASE + 'units/');
+  await page.locator('#aboutText').getByText('這一頁的內容團長還在準備中').waitFor(); // 「關於我們」的團介紹也是準備中
   await page.goto(BASE + 'about/');
   await page.getByText('這一頁的內容團長還在準備中').waitFor(); // 直接打網址仍是「準備中」
   await page.goto(BASE + 'gallery/');
@@ -97,7 +102,8 @@ const PAGE = BASE + 'web/';
   await page.locator('#galleryList a', { hasText: 'FB 粉絲專頁' }).waitFor();
   await page.goto(BASE);
   await page.waitForFunction(() => document.querySelector('#footerText') && !document.querySelector('#footerText').hidden);
-  assert.ok(await page.locator('a[data-p=about]:visible').count() > 0, '填好之後「認識 22 團」的入口回來');
+  await page.goto(BASE + 'units/');
+  await page.locator('#aboutText').getByText('我們是一群喜歡戶外的童軍。').waitFor(); // 填好之後「關於我們」顯示團介紹
 
   // ═══ 審核中帳號三種組合（第 4 項）＋ 公開資訊頁不會破版（infoChrome） ═══
   await page.goto(PAGE);

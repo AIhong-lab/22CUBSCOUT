@@ -849,6 +849,7 @@ function candidateFilter_(who) {
   return function (id) { return !minor[id] && (top || !!mine[id]); };
 }
 
+var ADMIN_ADD_OUT_OF_SCOPE = '這個帳號不能在這個分團指定為管理員：只能指定本分團在團孩子的家長，或已經是其他分團團長、服務員的人。還在審核中的帳號，請先到「帳號申請」核准；童軍本人帳號不能指定。';
 /** 方式一：從已註冊的帳號指定為管理員 */
 registerAdmin_('adminAdd', 'manageAdmins', function (req, who) {
   var role = Logic.clean(req.role), name = Logic.clean(req.name).slice(0, 30);
@@ -856,6 +857,8 @@ registerAdmin_('adminAdd', 'manageAdmins', function (req, who) {
   return withLock_(function () {
     var target = accountsById_()[Logic.clean(req.accountId)];
     if (!target || target.status !== '啟用') throw new ApiError(ERR.NOT_FOUND, '找不到這個帳號。');
+    // 和「從已註冊的帳號指定」的清單同一套篩選（adminCandidates）：直接帶帳號ID 也不能略過（附錄第 111 點）
+    if (!candidateFilter_(who)(target.accountId)) throw new ApiError(ERR.FORBIDDEN, ADMIN_ADD_OUT_OF_SCOPE);
     var v = Logic.validateAdminChange(loadAdmins_(), who.account.accountId, { type: 'add', targetId: target.accountId, role: role }, ownerIds_());
     if (!v.ok) throw new ApiError(ERR.BAD_INPUT, v.error);
     appendRows_(SHEET.ADMINS, [[target.accountId, name, role, new Date(), who.account.accountId, '', '', curSec_(), Logic.clean(req.title).slice(0, 20)]]);

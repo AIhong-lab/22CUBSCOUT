@@ -95,7 +95,8 @@ function apiEventList_(req, who) {
     events: events.map(function (e) {
       var v = eventView_(e, now, taken);
       if (eligible) v.questions = e.questions;
-      v.payInfo = e.payInfo; // 繳費方式只給登入後的人（可能有帳號；附錄第 106 點），公開資料不帶
+      // 繳費方式只給已通過審核、可以報名的人（附錄第 106、111 點）；訪客（公開資料）與審核中的帳號都不帶
+      if (eligible) v.payInfo = e.payInfo;
       v.mine = mine.filter(function (r) { return r.eventId === e.id; }).map(function (r) { return { regId: r.id, name: r.name, identity: r.identity, answers: r.answers, amount: r.amount, paid: r.paid, wait: r.wait, reported: r.reported, reportNote: r.reportNote }; });
       return v;
     })

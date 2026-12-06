@@ -949,7 +949,8 @@ function seed(env) {
   assert.ok(await page.locator('#homeLinks [data-info=events]').count() === 1);
   await shot('50-home-calendar'); await noHScroll('首頁月曆');
   await page.locator('#homeLinks [data-info=about]').click();
-  await page.getByText('這一頁的內容團長還在準備中').waitFor(); // 範本還沒填：訪客看不到「【請填寫】」的字樣（附錄第 102 點）
+  await page.getByText('民國 53 年').first().waitFor(); // 預設是整理好的 22 團介紹（附錄第 110 點）
+  assert.ok(!/【(請填寫|這是範本)/.test(await text()), '訪客看不到範本字樣（附錄第 102 點）');
   assert.equal(new URL(page.url()).hash, '#about');
   // 沒登入按「我要報名」→ 先登入 → 直接開報名表
   await page.goto('about:blank'); await page.goto(PAGE + '#events'); await page.locator('[data-reg]').first().waitFor();

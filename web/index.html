@@ -3047,6 +3047,17 @@ function viewStamps(d) {
 }
 
 // ───── 我的資料 ─────
+/**
+ * 「如何要求刪除資料」的第一行：只有畫面上真的有「解除綁定」按鈕（綁了非本人的孩子）時才提它（附錄第 111 點）。
+ * 審核中的服務員、還沒有孩子的家長看不到那個按鈕，改說明怎麼撤回申請。
+ */
+function unbindHint(me, staffApplicant) {
+  if (me.isScoutSelf) return '・要修改或刪除資料：請告訴家長或團長。<br>';
+  if (staffApplicant) return '・你的服務員申請還在審核中；要撤回申請，請聯絡團長。<br>';
+  if (me.cubs.some((c) => c.relation !== '本人')) return '・不想再查看：按上方「解除綁定」，孩子的紀錄不受影響。<br>';
+  if (!me.cubs.length) return (me.requests || []).some((r) => r.status === '待審核') ? '・你的申請還在審核中；要撤回申請，請聯絡團長。<br>' : '';
+  return '';
+}
 async function renderMine() {
   const me = state.me;
   loading();
@@ -3128,8 +3139,8 @@ async function renderMine() {
       <details><summary class="fold">看完整內容（第 ${esc(own ? own.version : '')} 版）</summary>
         <div class="consent">${esc(own ? own.content : '')}</div></details>
       <h3>如何要求刪除資料？</h3>
-      <p class="small">${me.isScoutSelf ? '・要修改或刪除資料：請告訴家長或團長。<br>' : me.cubs.some((c) => c.relation !== '本人') || !me.cubs.length ? '・不想再查看：按上方「解除綁定」，孩子的紀錄不受影響。<br>' : ''}
-        ・要刪除你的帳號，或刪除${me.isScoutSelf || me.consentAudience ? '你' : '孩子'}的全部資料：請聯絡團長，團長會在後台處理並告訴你結果。<br>
+      <p class="small" id="delHow">${unbindHint(me, staffApplicant)}
+        ・要刪除你的帳號，或刪除${me.isScoutSelf || me.consentAudience || staffApplicant ? '你' : '孩子'}的全部資料：請聯絡團長，團長會在後台處理並告訴你結果。<br>
         ・資料有錯誤需要更正：也請聯絡團長。</p>
     </section>
     <section class="card"><div class="row-flex"><button class="btn ghost small" id="toProgress">進程查詢</button>${mineBadgeSec ? `<button class="btn ghost small" id="toBadges">${esc(BL(mineBadgeSec))}查詢</button>` : ''}<button class="btn ghost small" id="toHome">查詢首頁</button></div>

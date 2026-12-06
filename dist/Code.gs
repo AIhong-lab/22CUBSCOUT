@@ -4873,6 +4873,7 @@ function candidateFilter_(who) {
   return function (id) { return !minor[id] && (top || !!mine[id]); };
 }
 
+var ADMIN_ADD_OUT_OF_SCOPE = '這個帳號不能在這個分團指定為管理員：只能指定本分團在團孩子的家長，或已經是其他分團團長、服務員的人。還在審核中的帳號，請先到「帳號申請」核准；童軍本人帳號不能指定。';
 /** 方式一：從已註冊的帳號指定為管理員 */
 registerAdmin_('adminAdd', 'manageAdmins', function (req, who) {
   var role = Logic.clean(req.role), name = Logic.clean(req.name).slice(0, 30);
@@ -4880,6 +4881,8 @@ registerAdmin_('adminAdd', 'manageAdmins', function (req, who) {
   return withLock_(function () {
     var target = accountsById_()[Logic.clean(req.accountId)];
     if (!target || target.status !== '啟用') throw new ApiError(ERR.NOT_FOUND, '找不到這個帳號。');
+    // 和「從已註冊的帳號指定」的清單同一套篩選（adminCandidates）：直接帶帳號ID 也不能略過（附錄第 111 點）
+    if (!candidateFilter_(who)(target.accountId)) throw new ApiError(ERR.FORBIDDEN, ADMIN_ADD_OUT_OF_SCOPE);
     var v = Logic.validateAdminChange(loadAdmins_(), who.account.accountId, { type: 'add', targetId: target.accountId, role: role }, ownerIds_());
     if (!v.ok) throw new ApiError(ERR.BAD_INPUT, v.error);
     appendRows_(SHEET.ADMINS, [[target.accountId, name, role, new Date(), who.account.accountId, '', '', curSec_(), Logic.clean(req.title).slice(0, 20)]]);
@@ -6569,7 +6572,8 @@ function apiEventList_(req, who) {
     events: events.map(function (e) {
       var v = eventView_(e, now, taken);
       if (eligible) v.questions = e.questions;
-      v.payInfo = e.payInfo; // 繳費方式只給登入後的人（可能有帳號；附錄第 106 點），公開資料不帶
+      // 繳費方式只給已通過審核、可以報名的人（附錄第 106、111 點）；訪客（公開資料）與審核中的帳號都不帶
+      if (eligible) v.payInfo = e.payInfo;
       v.mine = mine.filter(function (r) { return r.eventId === e.id; }).map(function (r) { return { regId: r.id, name: r.name, identity: r.identity, answers: r.answers, amount: r.amount, paid: r.paid, wait: r.wait, reported: r.reported, reportNote: r.reportNote }; });
       return v;
     })

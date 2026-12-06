@@ -109,7 +109,9 @@ const SHOT = process.env.SHOT_DIR;
   await page.goto(BASE + 'progress/rover/');
   await page.locator('#catBody details.lv').first().waitFor();
   assert.equal(await page.locator('#catTabs a').count(), 1);
-  // 「關於」還是範本：顯示準備中
+  // 「關於」還是範本：顯示準備中（預設已有團介紹，先存成範本，附錄第 110 點）
+  assert.equal(call(O, 'siteContentSave', { about: '【請填寫：團的介紹】', activity: '', fb: '' }).ok, true);
+  await page.evaluate(() => { try { Object.keys(localStorage).filter((k) => /^site:/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) {} });
   await page.goto(BASE + 'about/');
   await page.getByText('這一頁的內容團長還在準備中').waitFor();
   // 公佈欄篩選
@@ -187,6 +189,8 @@ const SHOT = process.env.SHOT_DIR;
   await page.locator('#dlLogin a[href$="web/#downloads"]').waitFor();
   assert.ok(!/入團報名表/.test(await page.locator('main').innerText()), '官網不列下載檔案');
   // 「關於我們」：團介紹＋五個分團
+  // 試算表裡是舊範本（「【這是範本」）時，用整理好的 22 團介紹
+  assert.equal(call(O, 'siteContentSave', { about: '【這是範本，請改成實際內容】', activity: '', fb: '' }).ok, true);
   await page.goto(BASE + 'units/');
   await page.locator('#aboutText').getByText('民國 53 年').first().waitFor();
   assert.equal(await page.locator('#nav a', { hasText: '關於我們' }).count(), 1);

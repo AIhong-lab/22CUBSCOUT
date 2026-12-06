@@ -1218,3 +1218,9 @@ docs/TESTING.md（手動）至少涵蓋：
     - **關於我們**：官網導覽列只剩一個「關於我們」（`units/`，原「分團介紹」）：最上面是團介紹（`#aboutText`），下面是五個分團；首頁「認識 22 團」按鈕改成「關於我們」。`about/` 頁保留（舊連結）。官網設定的頁面名稱「關於我們（分團介紹）」。
     - **下載專區要登入**：公開資料 `siteInfo.official` 不再帶 `downloads`（`publicOfficial_`）；新的登入後 API `downloadList`（`apiDownloadList_`，條件和活動報名一樣：`accountSections_(who)` 有分團＝團長、服務員或綁定在團／體驗孩子的帳號；審核中的人回 `eligible: false`）。官網下載專區頁只有「登入後查看」（`web/#downloads`）。系統 `renderDownloads()`（`#downloads`，沒登入先請他登入、`pendingDl` 登入後直接打開；我的頁 `#dlEntry`／`#dlGo`）。雲端硬碟連結本身是「知道連結的人可檢視」，系統只是不公開列出。
     - 測試：`tests/about22.test.js`、`tests/web/downloads.js`。
+111. **外部審查的三項修正（2026-12-07；團長轉來的審查意見）**：後端版本仍是 **2026-12-07c**（和第 110 點一起部署，不用跑 setup）。
+    - **`adminAdd` 套用候選篩選**：和 `adminCandidates` 用同一個 `candidateFilter_(who)`；不符合（其他分團的家長、審核中的帳號、童軍本人帳號）回 `FORBIDDEN`＋`ADMIN_ADD_OUT_OF_SCOPE` 說明，不寫入。最高管理員、總團照舊看得到、加得到全部（和清單一致）。
+    - **繳費方式只給可以報名的帳號**：`eventList` 的 `payInfo` 只在 `eligible`（`canRegisterEvents_`：團長、服務員或綁定在團／體驗孩子的帳號）時回傳；審核中的帳號、訪客（`siteInfo.events`）都不帶。
+    - **審核中服務員的說明文字**：我的頁「如何要求刪除資料」第一行改用 `unbindHint(me, staffApplicant)`：只有畫面上真的有「解除綁定」按鈕（綁了非本人的孩子）時才提；審核中的服務員、還沒有孩子的家長改說明「要撤回申請請聯絡團長」；審核中的服務員下一行說「刪除你的全部資料」。
+    - 確認：`pageOk('line')` 一律 true 是刻意的（每個管理員都可以連結自己的 LINE 收通知；後端 `lineStart`／`lineUnlink` 另外檢查 `linkLine` 權限）。
+    - 測試：`tests/review3.test.js`；`tests/sections.test.js` 改成分團團長不能直接加審核中的帳號、最高管理員可以。

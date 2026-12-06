@@ -122,6 +122,8 @@
 
 - **22 團介紹、關於我們、下載專區要登入（SPEC 附錄第 110 點，後端 `2026-12-07c`）**：`DEFAULT_ABOUT` 是整理好的團介紹（待總團審核），`siteValues_` 遇到舊範本（「【這是範本」）用預設；`Logic.OFFICIAL_DEFAULT_TEXT`、`normalizeOfficial` 沒給的文字沿用預設。官網 `units/` 頁叫「關於我們」（含 `#aboutText`），導覽列沒有 `about/`。**下載專區的檔案不在公開資料**：`publicOfficial_()` 拿掉 `downloads`，登入後 `downloadList`（`accountSections_`）；前端 `renderDownloads`（`#downloads`、`pendingDl`、我的頁 `#dlGo`）。**網站內容不可以放個人姓名**。
 
+- **外部審查修正（SPEC 附錄第 111 點）**：`adminAdd` 先過 `candidateFilter_(who)`（和 `adminCandidates` 一致，**任何「指定帳號」的動作都要在後端套同一套篩選**）；`eventList` 的 `payInfo` 只給 `eligible`；前端 `unbindHint(me, staffApplicant)`。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。
