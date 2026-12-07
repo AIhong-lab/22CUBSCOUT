@@ -25,6 +25,19 @@ test('行事曆解析：只回日期、團群、地點；連假不列；記號�
   assert.equal(Logic.parseCalendar([['a', 'b']]).error.length > 0, true, '沒有表頭時有說明');
 });
 
+test('行事曆團群：▲優先於團群欄文字；分團欄空格＝沒參加（附錄第 112 點）', () => {
+  const H = ROWS.slice(0, 3);
+  const r = Logic.parseCalendar(H.concat([
+    ['', '3/13～3/14', '', '羅浮以上', '', '', '', '▲', '▲', '某營地', '', '', ''],
+    ['', '4/10', '六', '童軍以上', '', '', '▲', '▲', '▲', '某公園', '', '', ''],
+    ['', '5/8', '六', '', '', '', '▲', '', '', '某山', '', '', ''],
+  ]), {});
+  const [a, b, c] = r.items;
+  assert.deepEqual([a.group, a.groups], ['行義童軍、羅浮童軍', ['行義', '羅浮']], '文字和▲對不上時用▲寫團群');
+  assert.deepEqual([b.group, b.groups], ['童軍以上', ['童軍', '行義', '羅浮']], '對得上時沿用原文字');
+  assert.deepEqual(c.groups, ['童軍'], '空格的分團不算參加');
+});
+
 test('xlsx 讀取與雲端硬碟網址', () => {
   const en = xlsxEntries(ROWS);
   const list = Logic.xlsxSheetList(en['xl/workbook.xml'], en['xl/_rels/workbook.xml.rels']);

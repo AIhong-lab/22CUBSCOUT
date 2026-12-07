@@ -2145,7 +2145,10 @@ var Logic = (function () {
       var place = clean(r[h.place]).replace(/\s+/g, ' ');
       if (!marked.length && !gtext && !place) continue; // 連假、節日
       var groups = marked.length ? SECTIONS.filter(function (s) { return marked.indexOf(s) >= 0; }) : calGroupsFromText_(gtext);
-      var group = gtext || (groups.length === SECTIONS.length ? '全團' : groups.map(function (s) { return SECTION_FULL[s] || s; }).join('、'));
+      // 分團欄的▲才算數（空格＝沒參加，附錄第 112 點）；團群欄的文字和▲對不上時（例如寫「羅浮以上」但行義也打了▲），改用▲寫出團群
+      var textGroups = calGroupsFromText_(gtext);
+      var agree = !marked.length || (textGroups.length === groups.length && textGroups.every(function (s) { return groups.indexOf(s) >= 0; }));
+      var group = gtext && agree ? gtext : (groups.length === SECTIONS.length ? '全團' : groups.length ? groups.map(function (s) { return SECTION_FULL[s] || s; }).join('、') : gtext);
       if (CAL_UNIT_HEAD[group]) group = SECTION_FULL[CAL_UNIT_HEAD[group]] || group;
       var d = parseCalDate_(dtext, year);
       var wk = d.date ? weekOf_(d.date) + (d.end ? '～' + weekOf_(d.end) : '') : (week >= 0 ? clean(r[week]).replace(/\\/g, '') : '');
@@ -2327,7 +2330,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-07c';
+var APP_VERSION = '2026-12-07d';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
