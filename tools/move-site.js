@@ -21,7 +21,7 @@ function sitePages() {
 }
 /** 會被換掉的檔案（相對 repo 根目錄）。新增會寫網址的檔案時要加進來 */
 const FILES = {
-  web: ['gas/Menu.js', 'README.md', 'docs/HANDOVER.md', 'docs/MANUAL.md', 'docs/MANUAL-parent.md', 'docs/MANUAL-staff.md', 'docs/SETUP.md',
+  web: ['gas/Menu.js', 'README.md', 'docs/HANDOVER.md', 'docs/MANUAL.md', 'docs/MANUAL-parent.md', 'docs/MANUAL-staff.md', 'docs/SETUP.md', 'docs/LAUNCH-CHECKLIST.md', 'docs/announce/1220-line.md', 'docs/announce/1227-reminder.md',
     'tests/admin.test.js', 'tests/parentline.test.js', 'tools/site-build.js'].concat(sitePages()),
   gas: ['web/index.html', 'site/assets/site.js'],
   repo: ['README.md', 'docs/HANDOVER.md', 'docs/SETUP.md'],
@@ -99,6 +99,7 @@ if (require.main === module) {
     files.forEach(([f, n]) => console.log((write ? '已改 ' : '會改 ') + f + '（' + n + ' 處）'));
     if (!write && files.length) console.log('確認無誤後加上 --write 再執行一次。');
     if (write && r.changes['gas/Menu.js']) console.log('提醒：gas/Menu.js 改了，要把 gas/Config.js 與 web/index.html 的 APP_VERSION 一起加一版，再 npm run build、部署後端。');
+    if (write && arg('--web-url')) console.log('網站網址換了：註冊教學 A4 上的 QR Code 要重新產生：npm i --no-save qrcode && node tools/qr-web.js（不重新產生 npm test 會失敗）。');
     if (write && files.length) console.log('接著：npm test、npm run test:web，再到 Apps Script 的指令碼屬性改 WEB_URL（有設的話）、重新安裝 LINE 圖文選單。');
   } catch (e) { console.error('錯誤：' + e.message); process.exit(1); }
 }

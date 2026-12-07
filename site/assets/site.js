@@ -288,6 +288,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     // 手機選單
     const mb = $('.menu'), nav = $('#nav');
     if (mb && nav) mb.onclick = () => { const open = mb.getAttribute('aria-expanded') !== 'true'; mb.setAttribute('aria-expanded', String(open)); document.body.classList.toggle('nav-open', open); };
+    // 家長註冊教學的列印版（附錄第 113 點）
+    $$('[data-print]').forEach((b) => { b.onclick = () => window.print(); });
     startCatalog();
     const c = cached();
     if (c) draw(c);

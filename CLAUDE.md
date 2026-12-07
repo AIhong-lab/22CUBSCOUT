@@ -123,6 +123,7 @@
 - **22 團介紹、關於我們、下載專區要登入（SPEC 附錄第 110 點，後端 `2026-12-07c`）**：`DEFAULT_ABOUT` 是整理好的團介紹（待總團審核），`siteValues_` 遇到舊範本（「【這是範本」）用預設；`Logic.OFFICIAL_DEFAULT_TEXT`、`normalizeOfficial` 沒給的文字沿用預設。官網 `units/` 頁叫「關於我們」（含 `#aboutText`），導覽列沒有 `about/`。**下載專區的檔案不在公開資料**：`publicOfficial_()` 拿掉 `downloads`，登入後 `downloadList`（`accountSections_`）；前端 `renderDownloads`（`#downloads`、`pendingDl`、我的頁 `#dlGo`）。**網站內容不可以放個人姓名**。
 
 - **外部審查修正（SPEC 附錄第 111 點）**：`adminAdd` 先過 `candidateFilter_(who)`（和 `adminCandidates` 一致，**任何「指定帳號」的動作都要在後端套同一套篩選**）；`eventList` 的 `payInfo` 只給 `eligible`；前端 `unbindHint(me, staffApplicant)`。
+- **上線準備（SPEC 附錄第 113 點，只改網頁）**：官網 `join/register/`、`join/register/print/`（id `register`，不受頁面開關影響；`REG_STEPS`）；截圖 `tools/register-shots.js`（模擬後端＋虛構資料，**畫面改了要重跑**）；QR `tools/qr-web.js` → `site/assets/qr-web.svg`（`<desc>` 網址由 `site-build.js` 的 `qrProblem()` 檢查，**換網址後要重新產生**）；`web/#signup`、登入頁 `#regHelp`。後台：官網設定 `#otSuggest`（`OFFICIAL_SUGGEST`＝`defaultOfficial().text`，npm test 檢查）、行事曆 `#nameFix`／`meetingNameFix(m)`（只給建議，團長按儲存才改）、團員名單 `#nobind`（`bindCount`）。文件 `docs/LAUNCH-CHECKLIST.md`、`docs/announce/`（在 move-site 的 `FILES`）。
 - **官網行事曆團群以 ▲ 為準（SPEC 附錄第 112 點，後端 `2026-12-07d`）**：`parseCalendar` 的團群欄文字（`calGroupsFromText_`）和分團欄記號對不上時，用記號寫團群；分團欄空格＝沒參加。
 
 ## 架構
