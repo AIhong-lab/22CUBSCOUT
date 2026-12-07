@@ -117,7 +117,7 @@ const PAGE = 'https://pages.test/web/';
   // ⑥ 羅浮本人：等群長審核；「我的」沒有新增孩子
   await fresh();
   await login('rover01', 'rover01pass1');
-  await page.getByText('等待群長審核').first().waitFor();
+  await page.getByText('審核中').first().waitFor();
   assert.ok(!/孩子/.test(await text()), '羅浮本人的畫面不出現「孩子」');
   await page.locator('nav.tabs button[data-v=mine]').click();
   await page.getByText('只看自己的紀錄').waitFor();
@@ -129,7 +129,7 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('#homeQuick').waitFor();
   assert.match(await page.locator('nav.tabs button[data-v=login]').innerText(), /我的頁面/);
   await page.locator('nav.tabs button[data-v=login]').click();
-  await page.getByText('等待群長審核').first().waitFor();
+  await page.getByText('審核中').first().waitFor();
 
   assert.deepEqual(errors, []);
   await browser.close();

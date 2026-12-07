@@ -118,7 +118,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // 成績：達標 5 科、出席 1 次 → 發 1 枚
   assert.match(await page.locator('.hreq').innerText(), /出席 1 次、已發 0 枚 → 這次最多可發 1 枚/);
   await page.locator('.hreq [data-hok]').click();
-  await page.getByText('目前沒有等待審核的申請').waitFor();
+  await page.getByText('榮譽章申請都審完了，辛苦了！').waitFor();
   assert.deepEqual(env.rows('榮譽章紀錄').map((x) => [x[2], x[4], x[8]]).sort(), [['成績', 1, '已核發'], ['特殊表現', 2, '已核發']]);
   // 點名頁：出席紅章
   await page.evaluate((id) => goAdmin('roll', { meetingId: id }), mids[1]);

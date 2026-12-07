@@ -249,11 +249,11 @@ const SHOT = process.env.SHOT_DIR;
     assert.match(await page.locator('#homeCal').innerText(), /七星山/);
     await page.locator('#homeEvents .event').first().waitFor();
     assert.equal(await page.locator('#homeEvents a').count(), 0, '首頁的活動只能看');
-    assert.match(await page.locator('#homeEvents').innerText(), /冬季露營[\s\S]*報名要先登入/);
-    // 活動報名頁：按鈕是「登入後報名」，進到系統
+    assert.match(await page.locator('#homeEvents').innerText(), /冬季露營[\s\S]*報名前請先登入/);
+    // 活動報名頁：按鈕是「登入來報名」，進到系統
     await page.goto(BASE + 'events/');
     await page.locator('#eventList .event a').first().waitFor();
-    assert.equal((await page.locator('#eventList .event a').first().innerText()).trim(), '登入後報名');
+    assert.equal((await page.locator('#eventList .event a').first().innerText()).trim(), '登入來報名');
     // 分團頁：只有那個分團的
     await page.goto(BASE + 'units/scout/');
     await page.locator('#unitCal .row').first().waitFor();

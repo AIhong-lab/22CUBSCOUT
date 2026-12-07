@@ -121,7 +121,7 @@ const PAGE = 'https://pages.test/web/';
   await login(made.username, made.password);
   // 登入就在全團總覽（附錄第 91 點）；手機標題列只有一顆切換鈕
   await page.locator('#allGrid').waitFor();
-  assert.equal(await page.locator('#title').innerText(), '22團');
+  assert.equal(await page.locator('#title').innerText(), '22 團');
   assert.match(await page.locator('#secBtn').innerText(), /全團/);
   assert.equal(await page.locator('#toPublic').count(), 0, '手機上「公開網站」收在「更多」');
   const navAll = await page.locator('nav.tabs button').evaluateAll((bs) => bs.map((b) => b.dataset.v));

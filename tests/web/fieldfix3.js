@@ -90,7 +90,7 @@ const PAGE = BASE + 'web/';
   await page.goto(BASE + 'about/');
   await page.locator('#aboutText').getByText('這一頁的內容團長還在準備中').waitFor(); // 「關於我們」（about/，附錄第 117 點）直接打網址仍是「準備中」
   await page.goto(BASE + 'gallery/');
-  await page.getByText('還沒有整理好的花絮').waitFor();
+  await page.getByText('花絮整理中，下次活動後會放上來。').waitFor();
   // 有 FB 網址時，花絮空狀態放 FB 按鈕；填好「關於」、聯絡方式後，入口與頁尾才出現
   assert.equal(call(O, 'siteContentSave', { about: '我們是一群喜歡戶外的童軍。', activity: '', fb: 'https://www.facebook.com/test22scout' }).ok, true);
   const off = call(O, 'officialGet').official;
@@ -108,7 +108,7 @@ const PAGE = BASE + 'web/';
   await page.locator('nav.tabs button[data-v=login]').waitFor();
   await login('onlystaff', 'onlystaffpass12');
   await page.getByText('團長核准後，上方會出現「後台」按鈕').waitFor();
-  assert.ok(!/孩子的紀錄/.test(await text()));
+  assert.ok(!/孩子/.test(await page.locator('#app .welcome').innerText()), '只申請服務員的人不會看到「孩子」的說法（附錄第 118 點）');
   await page.locator('nav.tabs button[data-v=mine]').click();
   await page.getByText('服務員（審核中）').waitFor();
   const mine = await text();
@@ -118,7 +118,7 @@ const PAGE = BASE + 'web/';
   // 審核中帳號點公佈欄、活動：標題列不會出現 undefined，仍是家長分頁
   await page.evaluate(() => renderInfo('notices'));
   await page.locator('#infoBack').waitFor();
-  assert.equal(await page.locator('#title').innerText(), '22團');
+  assert.equal(await page.locator('#title').innerText(), '22 團');
   assert.ok((await tabsOf()).includes('mine'));
   await page.evaluate(() => renderInfo('events'));
   await page.getByText('冬季露營').first().waitFor();
@@ -126,7 +126,7 @@ const PAGE = BASE + 'web/';
 
   await fresh();
   await login('onlykid', 'onlykidpass12');
-  await page.getByText('團長核准後').first().waitFor();
+  await page.getByText('核准後用剛設定的帳號密碼登入，就會看到孩子').first().waitFor();
   assert.ok(!/後台/.test(await text()), '只申請孩子的家長不會看到「後台」的說明');
   await fresh();
   await login('bothreq', 'bothreqpass12');

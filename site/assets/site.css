@@ -261,3 +261,28 @@ details.lv > summary { align-items: center; }
 #units .lead { margin: 0 0 12px; font-size: 18px; }
 #units .more { margin: 12px 0 0; }
 .pickunit { margin: 12px 0; }
+
+/* ═════ 親切版（SPEC 附錄第 118 點） ═════ */
+.hero h1 { text-wrap: balance; }
+@media (max-width: 699px) { .hero h1 { font-size: 32px; } }
+#heroSub { margin: 0 auto 4px; max-width: 30em; text-wrap: balance; }
+/* 歡迎新家長：三張小卡（費用與時間沒勾顯示時只有兩張） */
+#welcome .three { display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 800px) { #welcome .three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+.wcard h3 { margin: 0 0 8px; font-size: 20px; color: var(--brand); }
+.wcard p { margin: 0 0 6px; }
+.wcard dl.faq { margin: 0; }
+/* 長文字裡的小標：真正的 h2 */
+.text h2 { font-size: 22px; margin: 22px 0 8px; }
+.text h2:first-child { margin-top: 0; }
+/* 照片版位：沒有圖時不會產生這一塊；載入失敗時 site.js 會藏起來 */
+figure.photo { margin: 0 auto; max-width: 1200px; padding: 0 16px; }
+figure.photo img { display: block; width: 100%; height: auto; border-radius: var(--radius); }
+figure.photo[data-photo="home-hero"] { max-width: none; padding: 0; }
+figure.photo[data-photo="home-hero"] img { border-radius: 0; max-height: 60vh; object-fit: cover; }
+.stack > figure.photo { padding: 0; }
+/* 可點的東西至少 44px 高、文字對比至少 4.5:1（附錄第 118 點） */
+.menu { min-height: 44px; }
+.chips button, .chips a { min-height: 44px; display: inline-flex; align-items: center; }
+nav#nav a { min-height: 44px; display: flex; align-items: center; }
+:root { --u-beaver: #b45309; }

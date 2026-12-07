@@ -80,7 +80,7 @@ const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page
   env.api({ action: 'register', code, childName: '', username: 'scout01', password: 'scoutpass1', nickname: '王' });
   await login('scout01', 'scoutpass1');
   await page.locator('#adminQuick').waitFor();
-  assert.match(await page.locator('#title').innerText(), /22團 童軍後台/);
+  assert.match(await page.locator('#title').innerText(), /22 團 童軍後台/);
   assert.equal(await page.locator('nav.tabs button[data-v=sign]').count(), 1, '童軍也有簽核（附錄第 80 點）');
   assert.ok(await page.locator('#secBtn.static').count() === 1, '只有一個分團時只顯示分團名稱、不能切換');
   await page.locator('#hdrLogout').click();
@@ -153,7 +153,7 @@ const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page
   await page.click('button[type=submit]');
   await page.locator('input[name=agree]').check();
   await page.click('button[type=submit]');
-  await page.getByText('等待團長審核').first().waitFor();
+  await page.getByText('審核中').first().waitFor();
   assert.equal(env.rows('註冊申請').find((r) => r[3] === '測試童軍乙')[11], '童軍');
 
   assert.deepEqual(errors, [], '網頁沒有錯誤');

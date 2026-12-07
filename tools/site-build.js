@@ -35,8 +35,8 @@ const UNITS = [
 
 /** 家長註冊教學的步驟（網頁版與 A4 列印版共用；附錄第 113 點）：t 標題、s 列印版一句話、p 網頁版說明、img 截圖 */
 const REG_STEPS = [
-  { t: '打開團部系統', s: '掃上方 QR Code 或打開網址，按「登入」→「註冊新帳號」',
-    p: '<p>用手機打開團部系統（官網右上角「登入」也會到這裡），按「<b>註冊新帳號</b>」。如果團長給了你「綁定碼」，改按「我有綁定碼」，就不用等審核。</p>', img: [['1-login', '登入畫面的「註冊新帳號」']] },
+  { t: '打開團部系統', s: '掃上方 QR Code 或打開網址，按「登入」→「第一次來？註冊新帳號」',
+    p: '<p>用手機打開團部系統（官網右上角「登入」也會到這裡），在「登入」按鈕的正下方按「<b>第一次來？註冊新帳號</b>」。如果團長給了你「綁定碼」，改按下面的「我有綁定碼」，就不用等審核。</p>', img: [['1-login', '登入畫面的「第一次來？註冊新帳號」']] },
   { t: '選「家長」', s: '身分選「家長」（同時是服務員的選「服務員」）',
     p: '<p>身分選「<b>家長</b>」。同時是家長和服務員的，選「服務員」，下一步可以一起填孩子。</p>', img: [['2-identity', '選身分']] },
   { t: '填孩子與帳號', s: '填孩子全名、選分團，再設定你的稱呼、帳號（英文或數字）與密碼（至少 8 個字）',
@@ -44,9 +44,9 @@ const REG_STEPS = [
   { t: '看個資說明並送出', s: '閱讀個資說明，勾選同意，按「同意並送出申請」',
     p: '<p>閱讀個資說明，勾「我已閱讀並同意」，按「<b>同意並送出申請</b>」。按「不同意」不會建立帳號，也不會留下任何資料。</p>', img: [['4-consent', '個資說明']] },
   { t: '等待團長審核', s: '團長會在一週內審核，核准後登入就會看到孩子',
-    p: '<p>送出後會看到「<b>申請已送出，等待團長審核</b>」。<b>團長會在一週內審核，核准後登入就會看到孩子</b>（系統會把你的帳號連到孩子，叫做「綁定」），不用再做別的事。超過一週還沒通過，請直接問團長。</p>', img: [['5-pending', '等待審核']] },
-  { t: '看孩子的進度、請假', s: '首頁看這一級的進度；請假按首頁「請假／出席 ›」；全部技能章的合格標準在官網「進程與技能章」',
-    p: '<p>核准後登入，首頁會看到孩子這一級的進度、待完成項目、出席次數。<b>要請假，按首頁「下次集會」旁的「請假／出席 ›」</b>。下方的「進程」（稚齡、幼童軍叫「闖關」）可以看每一級要做什麼；「章」（徽章）列出孩子已經開始做的章。<b>還沒開始的章，按「看全部技能章與合格標準 ›」到官網看</b>，官網的「進程與技能章」也看得到。</p>', img: [['6-home', '家長首頁'], ['7-progress', '孩子的章與「看全部技能章與合格標準」']] },
+    p: '<p>送出後會看到「<b>申請已送出，謝謝您</b>」，下面的申請狀態是「審核中」。<b>團長會在一週內審核，核准後登入就會看到孩子</b>（系統會把你的帳號連到孩子，叫做「綁定」），不用再申請一次。想知道好了沒，按「看看審核好了沒」。超過一週還沒通過，請直接問團長。</p>', img: [['5-pending', '等待審核']] },
+  { t: '看孩子的進度、請假', s: '首頁看這一級的進度；請假按首頁「下次集會」的「我要請假」；全部技能章的合格標準在官網「進程與技能章」',
+    p: '<p>核准後登入，首頁最上面是孩子的卡片，正下方是「<b>下次集會</b>」。<b>不能來的話，按「我要請假」</b>，點名時服務員就會看到；計畫改變，在同一個地方按「取消請假」。更後面的集會要請假、或想看每一場的出席，按「看出席紀錄 ›」。下方分頁「<b>孩子的進度</b>」可以看每一級要做什麼；「章」（徽章）列出孩子已經開始做的章。<b>還沒開始的章，按「看全部技能章與合格標準 ›」到官網看</b>，官網的「進程與技能章」也看得到。</p>', img: [['6-home', '家長首頁'], ['7-progress', '孩子的章與「看全部技能章與合格標準」']] },
   { t: '報名活動', s: '首頁「活動報名」按「報名」，點孩子名字快速帶入後送出',
     p: '<p>首頁的「活動報名」列出可以報名的活動，按「<b>報名</b>」，上方「快速帶入」點孩子的名字就會填好姓名和身分別，一次可以幫全家報名。網站不收款，請照活動頁的「繳費方式」繳費。</p>', img: [['8-event', '活動報名表']] },
   { t: '我的', s: '「我的」可以新增孩子、改密碼、連結 LINE、登出',
@@ -91,14 +91,49 @@ const GLOSSARY = [
   ['羅浮童軍', '17 到 26 歲的分團，以服務為核心，參與團務與社區服務。成年的羅浮可以用自己的帳號登入團部系統。'],
 ];
 
+/**
+ * 照片版位（附錄第 118 點）：圖檔放在 site/assets/photos/，檔名固定（副檔名 .webp、.jpg 或 .jpeg），放好後執行 npm run build。
+ * 沒有這個檔案時整塊不產生；瀏覽器載入失敗時由 site.js 把整塊藏起來。每張最多 300KB（登入頁小橫幅 80KB）。
+ * 提醒：照片裡看得到孩子正臉的，要先有家長同意；不要放有姓名牌的照片。
+ */
+const PHOTO_DIR = path.join(__dirname, '..', 'site', 'assets', 'photos');
+const PHOTO_SLOTS = {
+  'home-hero': { w: 1600, h: 900, alt: '22 團的孩子在戶外活動', max: 300 },
+  ...Object.fromEntries(UNITS.map((u) => ['unit-' + u.slug, { w: 1200, h: 800, alt: u.name + '的活動照片', max: 300 }])),
+  join: { w: 1200, h: 800, alt: '來體驗團集會的孩子與家長', max: 300 },
+  'login-banner': { w: 800, h: 300, alt: '22 團的孩子在戶外活動', max: 80 }, // 系統登入頁用（web/index.html 的 LOGIN_PHOTO）
+};
+/** 這個版位實際放了哪個檔案（沒有就回 ''） */
+function photoFile(key) { return ['.webp', '.jpg', '.jpeg'].map((e) => key + e).find((f) => fs.existsSync(path.join(PHOTO_DIR, f))) || ''; }
+function photo(r, key) {
+  const f = photoFile(key), s = PHOTO_SLOTS[key];
+  return f ? `<figure class="photo" data-photo="${key}"><img src="${r}assets/photos/${f}" width="${s.w}" height="${s.h}" alt="${s.alt}" loading="${key === 'home-hero' ? 'eager' : 'lazy'}"></figure>` : '';
+}
+/** 照片太大時回錯誤訊息 */
+function photoProblem() {
+  return Object.keys(PHOTO_SLOTS).map((k) => { const f = photoFile(k); return f && fs.statSync(path.join(PHOTO_DIR, f)).size > PHOTO_SLOTS[k].max * 1024 ? `site/assets/photos/${f} 超過 ${PHOTO_SLOTS[k].max}KB，請縮小後再放` : ''; }).filter(Boolean).join('；');
+}
+
+/** 「歡迎新家長」小卡（附錄第 118 點；草稿，待 Rick 確認。網頁上只寫「待團長確認」，官網不放個人姓名） */
+const WELCOME_CARDS = [
+  ['孩子會做什麼', '每次團集會大約兩小時：唱歌、玩團康遊戲，學繩結、生火這類生活技能，也會到戶外健行、露營。孩子分成小隊，學著自己動手、互相幫忙。'],
+  ['第一次來要準備什麼', '穿方便活動的衣服和運動鞋，帶水壺就可以。制服等決定入團後再準備。家長可以留下來一起看。'],
+];
+
 /** 每一頁：id（和後端 OFFICIAL_PAGES 一致，home 一定開）、路徑、標題、描述、內容 */
 function pages() {
   const unitCards = (root) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.short}</p></a>`).join('')}</div>`;
   const list = [
     { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，在戶外與小隊生活中陪孩子成長。行事曆、公告、活動報名與加入方式。',
       body: (r) => `<section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1>
+<p id="heroSub">孩子可以先來玩幾次，喜歡再決定入團。</p>
 <div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="about" href="${r}about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
+${photo(r, 'home-hero')}
 <div class="wrap stack">
+<section id="welcome"><h2>歡迎新家長</h2><div class="three">
+${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p><p class="draft">草稿，待團長確認。</p></div>`).join('\n')}
+<div class="card wcard" id="wFee" hidden><h3>費用與時間</h3><dl class="faq" id="wFeeList"></dl></div>
+</div></section>
 <div class="two">
 <section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆</h2><div id="homeCal" class="dyn">載入中…</div><a class="more" href="${r}calendar/">完整行事曆</a></section>
 <section class="card" data-block="news" data-p="news"><h2>最新公告</h2><div id="homeNews" class="dyn">載入中…</div><a class="more" href="${r}news/">所有公告</a></section>
@@ -117,6 +152,7 @@ function pages() {
     { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：各分團招收對象、體驗流程、線上申請與聯絡方式。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>加入我們</h1>
 <p>${TEAM_NAME}依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p></section>
+${photo(r, 'join')}
 <section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">從 5 歲到 26 歲，五個分團陪孩子一路成長。</p>${unitCards(r)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
 <section class="card" id="ageGuide"><h2>孩子幾歲，該去哪個分團？</h2>
 <table class="tbl"><thead><tr><th>年齡</th><th>大約年級</th><th>分團</th></tr></thead><tbody>${AGE_GUIDE.map(([a, g, secs]) => `<tr><td>${a}</td><td>${g}</td><td>${secs.map((x) => UNITS.find((u) => u.sec === x)).map((u) => `<a href="${r}units/${u.slug}/">${u.name}</a>`).join(secs.length > 1 ? '或' : '')}</td></tr>`).join('')}</tbody></table>
@@ -124,11 +160,11 @@ function pages() {
 <ul class="note"><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul>
 <p class="draft">草稿，待團長確認。</p></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
-<li><b>聯絡我們</b>：告訴我們孩子的年級，約好來體驗的時間。</li>
-<li><b>來體驗</b>：參加幾次一般團集會，認識夥伴與服務員。</li>
+<li><b>先聊聊</b>：留個訊息告訴我們孩子幾歲，我們會幫您找適合的分團。</li>
+<li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。</li>
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
-<li><b>正式入團</b>：審核通過後，就可以在網站上看進度、請假與報名活動。</li></ol>
-<p class="cta"><a class="btn p" href="${r}web/#login">線上申請／登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a><a class="btn s" href="${r}join/glossary/">白話小詞典</a></p></section>
+<li><b>正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。</li></ol>
+<p class="cta"><a class="btn p" id="joinSignup" href="${r}web/#signup">註冊新帳號</a><a class="btn s" id="joinLogin" href="${r}web/#login">登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a><a class="btn s" href="${r}join/glossary/">白話小詞典</a></p></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
 <section class="card" id="infoCard" hidden><h2>聯絡與集會資訊</h2><dl class="faq" id="infoList"></dl><div id="infoFb"></div></section></div>` },
     // 家長註冊教學（附錄第 113 點）：截圖由 tools/register-shots.js 用虛構資料產生；id 不在官網設定的頁面開關裡，所以一定看得到
@@ -175,6 +211,7 @@ ${unitCards(r)}${backJoin(r)}</div>` },
     ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}`,
       body: (r) => `<div class="wrap stack">${crumb(r, [['units/', '五個分團']])}<section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
 <p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" id="unitProg" data-p="progress" href="${r}progress/${u.slug}/${u.prog.badge ? '#badges' : ''}">看這個分團的${u.prog.badge || '進程'} ›</a></p></section>
+${photo(r, 'unit-' + u.slug)}
 <div class="two"><section class="card" data-p="calendar"><h2>近期集會與活動</h2><div id="unitCal" class="dyn">載入中…</div><a class="more" href="${r}calendar/">完整行事曆</a></section>
 <section class="card" data-p="news"><h2>公告</h2><div id="unitNews" class="dyn">載入中…</div><a class="more" href="${r}news/">所有公告</a></section></div>${backJoin(r)}</div>` })),
     { id: 'calendar', dir: 'calendar', title: '行事曆', desc: TEAM_NAME + '的集會與活動行事曆。',
@@ -182,7 +219,7 @@ ${unitCards(r)}${backJoin(r)}</div>` },
     { id: 'news', dir: 'news', title: '公佈欄', desc: TEAM_NAME + '的公告。',
       body: () => `<div class="wrap stack"><section class="card"><h1>公佈欄</h1><div class="chips" id="newsFilter"></div><div id="newsList" class="dyn">載入中…</div></section></div>` },
     { id: 'events', dir: 'events', title: '活動報名', desc: TEAM_NAME + '開放報名的活動。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>活動報名</h1><p class="muted">報名要先登入團部系統；按「登入後報名」會進到登入畫面，登入後直接打開報名表。</p><div id="eventList" class="dyn">載入中…</div></section></div>` },
+      body: () => `<div class="wrap stack"><section class="card"><h1>活動報名</h1><p class="muted">報名前請先登入團部系統；按「登入來報名」會進到登入畫面，登入後直接打開報名表。第一次來？先註冊一個帳號，大約 3 分鐘。</p><div id="eventList" class="dyn">載入中…</div></section></div>` },
     { id: 'progress', dir: 'progress', title: '進程與技能章', desc: TEAM_NAME + '各分團的進程與技能章（專科章）：每一級的項目與每個章的合格標準。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>進程與技能章</h1><p>先選分團，再看「進程」或「技能章」。內容依據中華民國童軍總會公布的標準。</p>
 <div class="units pickunit">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${r}progress/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.prog.ready ? '進程' + (u.prog.badge ? '、' + u.prog.badge : '') : '整理中'}</p></a>`).join('')}</div>
@@ -284,7 +321,7 @@ function qrProblem() {
 }
 
 function build(check) {
-  const qp = qrProblem();
+  const qp = qrProblem() || photoProblem();
   if (qp) { console.error(qp); process.exit(1); }
   const want = pages().map((p) => [path.join(OUT, p.dir, 'index.html'), render(p)]);
   want.push([path.join(OUT, 'favicon.ico'), faviconIco()]);
@@ -300,4 +337,4 @@ function build(check) {
 }
 
 if (require.main === module) build(process.argv.includes('--check'));
-module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY };
+module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY, PHOTO_SLOTS, photoFile, photoProblem, WELCOME_CARDS };

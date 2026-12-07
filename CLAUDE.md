@@ -131,6 +131,8 @@
 
 - **進程與技能章只放官網、分團只在「加入我們」（SPEC 附錄第 117 點，後端 `2026-12-07h`）**：官網 `NAV` 有「進程與技能章」、關於我們＝`about/`（真的頁面）；`NAV_OF`（units／register／glossary 亮「加入我們」）、`crumb`、`backJoin`；加入我們 `#units`（`#subtitle` 在這裡）；分團頁 `#unitProg`；`progress/` 的 `.pickunit`；`UNITS[].prog.ready`（稚齡、小狼），其他分團 `data-wip="1"`＋`#catWip`，`catalog.verified === true` 才顯示。site.js：`triBadge`／`iconHtml`（`unitImages`，鍵同系統）、`#catGroups` 分類篩選、`data-pg`（行義→童軍）。`Logic.OFFICIAL_BLOCKS` 沒有 units。系統：`renderCatalog`／`renderSectionPage` 只轉址（`goOfficial(path, title, opt)`、`officialUrl`、`officialProgressPath`；GAS 版顯示「請到官網查看」），**系統裡不要再做公開的進程、章、分團頁**；首頁 `#homeQuick.big2` 兩個大按鈕（`data-go=join`、骨架 `data-boot=join` 直接到官網）；家長 `viewBadges` 只列開始做的章＋`allBadgesLinkHtml`（`#allBadgesGo`），GAS 版照舊。測試 `tests/sitejoin.test.js`、`tests/web/sitejoin.js`（驗收截圖）。
 
+- **親切版改版（SPEC 附錄第 118 點，2026-12-08，後端 `2026-12-07i`，取代附錄第 98～100 點的外觀與第 101 點的童趣配色）**：全站一套樣式，CSS「2026-12 親切版」區塊（**調整外觀改這一區，不要再疊覆寫**；舊的三層與 `body.kid` 樣式已刪，`body.kid` 只剩 `K()` 用語）。森林綠 `--pri`（`--blue` 是歷史名稱、值相同）、米色 `--bg`、黃 `--accent`；卡片圓角 16px 無邊框、按鈕膠囊形（`.btn` 高 52px、`.btn.small` 44px、危險操作 `.btn.danger` 紅框）、輸入框圓角 12px；`.card h2` 前面有黃色圓點（h2 是 flex 不換行，不要靠它排版）。**任何文字不小於 16px、可點的東西至少 44×44px、對比至少 4.5:1；分團顏色只用在 `.ctx-chip`、`.secmark`**。標題列：`header.top h1::before` 的「22」圓章、`helloHtml()`（`#hello` 稱呼／`#toSite` 回官網，`setHeader` 自動加）；標題文字是「22 團」（有空格）。登入頁 `#loginCard`（`#signup` 在登入正下方）、`rememberHtml()`、`LOGIN_PHOTO`。訪客首頁 `#homeHello`、`details.calfold#calFold`（`mountCalendarAndFb(secs, fold)`）。家長首頁 `hiHtml()`（`#hi`）、`nextMeetHtml`／`wireNextMeet`（`#nextMeet`、`#nmLeave`、`#toAtt`）、`#homeAnchor`（活動放它前面、公佈欄放它後面）、`mdw()`。家長分頁「孩子的進度」（`selfOnlyAccount()` 時「我的進度」）。等待審核 `#waitSteps`、`NO_NOTICE`／`NO_EVENT`。官網：`#heroSub`、`#welcome`（`WELCOME_CARDS`、`#wFee`）、`rich()`（長文字小標變 h2）、照片版位 `PHOTO_SLOTS`／`photo()`／`photoFile()`／`photoProblem()`（`site/assets/photos/`，沒有檔案就不產生；放圖後 `npm run build`；孩子正臉要家長同意）。測試 `tests/friendly.test.js`。**畫面改了要重跑 `node tools/register-shots.js`**。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。
@@ -254,6 +256,7 @@
 ## 前端（web/index.html）
 - 單一檔案、原生 JS，**唯一設定值是最上方的 `GAS_URL`**（repo 公開，不可放其他任何設定或金鑰）；下一行的 `APP_VERSION` 是版本號，不是設定（附錄第 72 點）。
 - 版面（SPEC 附錄第 44 點）：`#tabs` 在 `header.top` 內，<760px 用 CSS 固定在螢幕下方；`setTabs()` 清單可含分組標題 `['#','',標題]`（只在電腦版後台側欄顯示）；寬螢幕（`isWide()`，≥1000px）後台用 `adminSideTabs()` 左側分組選單，手機用 `ADMIN_TABS`＋分組的「更多」。家長 `PARENT_TABS` 四個分頁（首頁、公佈欄、進度、我的；公開 `PUBLIC_TABS` 也有公佈欄，附錄第 55 點），「進度」內用 `state.seg`（map/badges/attendance）切換。簽核是 `st.step` 1～3 的精靈。小狼頁 `params.tab`（prog/badges/bind）。樣式集中在 CSS 的「2026-11 改版」區塊。未登入預設 `renderHome()`。e2e 另有一段 1280px 寬螢幕檢查。
+- 外觀：親切版（附錄第 118 點），樣式集中在 CSS 的「2026-12 親切版」區塊。
 - 結構：工具函式 → 登入／註冊 → 家長畫面（`viewHome` 首頁、`viewMap` 闖關、`viewBadges` 徽章、`viewStamps` 出席、`renderMine`）→ `printSheets` → 後台（`ADMIN_PAGES` 物件，每個鍵是一頁；`goAdmin(頁名, 參數)` 切換）。
 - 後台需要確認的操作（頒章、修改頒章）用 `withConfirm()`：後端回 `needConfirm` 時跳確認視窗再帶 `confirm:true` 重送。
 - 登入憑證：勾「記住我」存 localStorage，否則存 sessionStorage（關閉瀏覽器即登出）。

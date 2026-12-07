@@ -97,7 +97,7 @@ function seed(env) {
   assert.equal(new URL(page.url()).hash, '#home', '沒登入時打開網站是首頁（團部入口）');
   assert.equal(await page.locator('[data-sec]').count(), 0, '首頁不放五個分團卡片（附錄第 117 點，太佔空間；分團介紹在官網）');
   await page.locator('#noticeCard').waitFor();
-  assert.match(await page.locator('#noticeCard').innerText(), /公佈欄[\s\S]*目前沒有公告/, '沒有公告時公佈欄也要看得到');
+  assert.match(await page.locator('#noticeCard').innerText(), /公佈欄[\s\S]*目前沒有新公告/, '沒有公告時公佈欄也要看得到');
   assert.equal(await page.locator('nav.tabs button').first().getAttribute('data-v'), 'home', '導覽列第一個是首頁');
   assert.match(await page.locator('nav.tabs button').first().innerText(), /首頁/);
   // 資安（附錄第 59 點）：網頁不能連到 Google 後端以外的網站、不能載入外部圖片
@@ -356,7 +356,7 @@ function seed(env) {
   assert.match(await page.locator('#fr .msg.err').innerText(), /請先勾選同意/);
   await page.check('#fr input[name=agree]');
   await page.locator('#fr button[type=submit]').click();
-  await page.getByText('等待團長審核').first().waitFor();
+  await page.getByText('審核中').first().waitFor();
   assert.ok(env.rows('註冊申請').some((r) => r[3] === '測試小狼己' && r[5] === '待審核'));
   await tab('mine');
   await page.getByText('綁定的孩子').waitFor();
@@ -529,7 +529,7 @@ function seed(env) {
   await page.getByText('前往頒章').click();
   await page.fill('input[name=occasion]', '11 月團集會');
   await page.click('form#f button[type=submit]');
-  await page.getByText('目前沒有待頒章的團員', { exact: false }).waitFor();
+  await page.getByText('現在沒有等頒章的團員', { exact: false }).waitFor();
   assert.ok(env.rows('頒章紀錄').some((r) => r[1] === '環保' && r[3] === '11 月團集會'));
 
   // 進程總覽
@@ -711,8 +711,8 @@ function seed(env) {
   await page.getByText('註冊 3／3').waitFor();
   await page.check('input[name=agree]');
   await page.click('form#f button[type=submit]');
-  await page.getByText('申請已送出，等待團長審核').waitFor();
-  assert.match(await text(), /測試小狼戊[\s\S]*等待團長審核/);
+  await page.getByText('申請已送出，謝謝您').waitFor();
+  assert.match(await text(), /測試小狼戊[\s\S]*審核中/);
   await shot('32-signup-waiting');
   assert.equal(env.rows('註冊申請').filter((r) => r[5] === '待審核' && r[1] === env.rows('帳號').find((x) => x[1] === 'mom_new')[0]).length, 1, '空白的第二格不送出');
 

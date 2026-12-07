@@ -80,7 +80,7 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('.consent').waitFor();
   await page.locator('input[name=agree]').check();
   await page.click('button[type=submit]');
-  await page.getByText('等待團長審核').first().waitFor();
+  await page.getByText('審核中').first().waitFor();
   env.api({ action: 'register', identity: '家長', childNames: ['測試小狼丁'], childSections: ['小狼'], username: 'newmom4', password: 'newmom4pass1', nickname: '小丁媽媽', consentVersion: v, agree: true });
   await logout();
 
@@ -105,7 +105,7 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('#batchOk').click();
   await page.locator('.sheet #bNew').waitFor(); // 先看清單再確認（附錄第 114 點）
   await page.locator('.sheet #bGo').click();
-  await page.getByText('目前沒有待審核的申請').waitFor();
+  await page.getByText('目前沒有新的申請，辛苦了！').waitFor();
   assert.deepEqual(env.rows('小狼名單').filter((x) => /丙|丁/.test(x[1])).map((x) => [x[1], x[7]]), [['測試小狼丙', '在團'], ['測試小狼丁', '在團']]);
   await page.evaluate(() => goAdmin('reports'));
   await page.locator('#repOk').waitFor();

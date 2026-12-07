@@ -30,6 +30,24 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   const unitName = (t) => (t === '全團' ? '全團' : FULL[t] || t || '');
   /** 段落文字：跳脫後換行 */
   const para = (t) => String(t || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  /**
+   * 長文字（關於我們、集會時間、加入說明；附錄第 118 點）：一段的第一行很短、後面還有內容時，第一行當小標（真正的 h2）；
+   * 太長的段落在句號切開，每段大約不超過四行，手機上比較好讀。內容照樣先跳脫。
+   */
+  const isHead = (line, more) => more && line.length <= 16 && !/[。，；：:,.]$/.test(line);
+  const chunks = (t) => {
+    if (t.length <= 72) return [t];
+    const out = []; let cur = '';
+    t.split(/(?<=[。！？])/).forEach((x) => { if (cur && (cur + x).length > 72) { out.push(cur); cur = x; } else cur += x; });
+    if (cur) out.push(cur);
+    return out;
+  };
+  const rich = (t) => String(t || '').split(/\n{2,}/).map((p) => {
+    const lines = p.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) return '';
+    const head = isHead(lines[0], lines.length > 1) ? lines.shift() : '';
+    return (head ? `<h2>${esc(head)}</h2>` : '') + lines.map((l) => chunks(l).map((c) => `<p>${esc(c)}</p>`).join('')).join('');
+  }).join('');
   /** 還是範本、或還有【請填寫】的文字：訪客看到「準備中」 */
   const isDraft = (t) => !String(t || '').trim() || /【(這是範本|請填寫)/.test(String(t));
   /** 官網資訊四欄（附錄第 115 點）：只拿有勾「在官網顯示」、有內容、不是範本的；沒有就不顯示（不寫「準備中」） */
@@ -98,6 +116,13 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   }
 
   const empty = (t) => `<p class="muted">${esc(t)}</p>`;
+  /** 空白時的說明（附錄第 118 點；和系統同一句） */
+  const NO_NOTICE = '目前沒有新公告。有消息，團長會第一時間貼在這裡。';
+  const NO_EVENT = '最近沒有要報名的活動，下次集會見！';
+  // 照片版位（附錄第 118 點）：圖載入失敗時整塊藏起來
+  const hidePhoto = (img) => { const f = img && img.closest && img.closest('figure.photo'); if (f) f.hidden = true; };
+  document.addEventListener('error', (e) => hidePhoto(e.target), true);
+  $$('figure.photo img').forEach((img) => { if (img.complete && !img.naturalWidth) hidePhoto(img); });
   const tag = (t) => `<span class="tag">${esc(unitName(t))}</span>`;
   /** 某個分團看得到的：全團＋該分團（活動可以複選） */
   const forUnit = (targets, u) => !u || [].concat(targets || []).some((t) => t === '全團' || t === u);
@@ -118,7 +143,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       const open = e.state === '報名中';
       return `<div class="event"><div><b>${esc(e.title)}</b><p>${when}・${esc(e.state)}${open && e.regEnd ? `，報名到 ${md(e.regEnd)}` : ''}${e.capacity && typeof e.left === 'number' ? `・剩 ${e.left} 位` : ''}</p>
         <p class="muted">對象：${(e.targets || []).map(unitName).map(esc).join('、') || '全團'}</p></div>
-        ${view ? '' : `<a class="btn ${open ? 'p' : 's'}" href="${esc(sys('event=' + encodeURIComponent(e.id)))}">${open ? '登入後報名' : '看活動'}</a>`}</div>`;
+        ${view ? '' : `<a class="btn ${open ? 'p' : 's'}" href="${esc(sys('event=' + encodeURIComponent(e.id)))}">${open ? '登入來報名' : '看活動'}</a>`}</div>`;
     }).join('');
   }
   // ═════ 團長的行事曆試算表（附錄第 109 點）：日期、團群、地點 ═════
@@ -182,26 +207,29 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       const mine = pick && pick !== 'all' ? cal.filter((x) => x.groups.indexOf(pick) >= 0) : cal;
       set('#homeCal', (sheetRows(mine.slice(0, 5)) || empty('近期沒有排定的活動。')) + (pick && pick !== 'all' ? `<p class="muted">只列出${esc(FULL[pick] || pick)}的活動，到完整行事曆可以換團群。</p>` : ''));
     } else set('#homeCal', calRows(meetings.slice(0, 5)) || empty('近期沒有排定的集會。'));
-    set('#homeNews', newsRows(notices.slice(0, 5)) || empty('目前沒有公告。'));
-    set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty('目前沒有開放報名的活動。')) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名要先登入團部系統。</p>' : ''));
+    set('#homeNews', newsRows(notices.slice(0, 5)) || empty(NO_NOTICE));
+    set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty(NO_EVENT)) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名前請先登入團部系統。第一次來？先註冊一個帳號，大約 3 分鐘。</p>' : ''));
     // 分團頁
     const u = document.body.dataset.unit;
     if (u) {
       set('#unitCal', (cal ? sheetRows(cal.filter((x) => x.groups.indexOf(u) >= 0).slice(0, 6)) : calRows(meetings.filter((m) => forUnit(m.target, u)).slice(0, 6))) || empty('近期沒有排定的集會。'));
-      set('#unitNews', newsRows(notices.filter((n) => forUnit(n.target, u)).slice(0, 6), true) || empty('目前沒有公告。'));
+      set('#unitNews', newsRows(notices.filter((n) => forUnit(n.target, u)).slice(0, 6), true) || empty(NO_NOTICE));
     }
     // 行事曆、公佈欄
     const calDraw = (v) => set('#calList', calRows(meetings.filter((m) => !v || m.target === v)) || empty('沒有排定的集會。'));
     if ($('#calList') && cal) drawSheetCal(cal, o);
     else if ($('#calList')) { chips($('#calFilter'), o, calDraw); calDraw(''); }
-    const newsDraw = (v) => set('#newsList', newsRows(notices.filter((n) => !v || n.target === v), true) || empty('目前沒有公告。'));
+    const newsDraw = (v) => set('#newsList', newsRows(notices.filter((n) => !v || n.target === v), true) || empty(NO_NOTICE));
     if ($('#newsList')) { chips($('#newsFilter'), o, newsDraw); newsDraw(''); }
-    set('#eventList', eventRows(events) || empty('目前沒有活動。'));
+    set('#eventList', eventRows(events) || empty(NO_EVENT));
     // 關於、加入
-    set('#aboutText', isDraft(d.about) ? empty('這一頁的內容團長還在準備中。') : para(d.about));
-    if ($('#activityCard') && d.activity) { $('#activityCard').hidden = false; set('#activityText', para(d.activity)); }
+    set('#aboutText', isDraft(d.about) ? empty('這一頁的內容團長還在準備中。') : rich(d.about));
+    if ($('#activityCard') && d.activity) { $('#activityCard').hidden = false; set('#activityText', rich(d.activity)); }
     const t = (o && o.text) || {};
-    if ($('#joinMore') && !isDraft(t.join)) { $('#joinMore').hidden = false; set('#joinText', para(t.join)); }
+    if ($('#joinMore') && !isDraft(t.join)) { $('#joinMore').hidden = false; set('#joinText', rich(t.join)); }
+    // 首頁「歡迎新家長」的「費用與時間」（附錄第 118 點）：照官網設定有勾顯示的收費、集會時間；都沒勾就整張不出現
+    const wf = $('#wFee'), feeInfo = shownInfo(o, ['fee', 'time']);
+    if (wf) { set('#wFeeList', feeInfo.map(([k, label, text]) => `<dt>${esc(label)}</dt><dd data-info="${k}">${esc(text)}</dd>`).join('')); wf.hidden = !feeInfo.length; }
     // 聯絡與集會資訊（附錄第 115 點）：只放有勾顯示的；一項都沒有、也沒有 FB 網址時整張卡不出現
     const info = shownInfo(o);
     if ($('#infoCard')) {
@@ -214,7 +242,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     if (rc) { rc.innerHTML = contact ? `<p><b>聯絡方式</b></p>${para(contact[2])}` : ''; rc.hidden = !contact; }
     // 花絮、下載
     const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-    set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('還沒有整理好的花絮。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));
+    set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('花絮整理中，下次活動後會放上來。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));
   }
 
   // ═════ 各分團的進程與章（附錄第 108 點）：讀公開 API catalog，畫出每一級、每一項與每一個章；可以搜尋 ═════

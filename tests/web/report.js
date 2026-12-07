@@ -119,7 +119,7 @@ const PAGE = 'https://pages.test/web/';
   await noHScroll('家長回報');
   await page.locator('#repAll').check();
   await page.locator('#repOk').click();
-  await page.getByText('目前沒有等待確認的回報').waitFor();
+  await page.getByText('家長回報都確認完了，辛苦了！').waitFor();
   assert.equal(env.rows('完成紀錄')[0][6], '已確認');
   await page.evaluate((id) => goAdmin('events', { regs: id }), evId);
   await page.getByText('家長說已繳：11/15 轉帳').waitFor();

@@ -21,6 +21,7 @@ const KID = '林小安', NICK = '林小安媽媽', USER = 'xiaoan_mom', PASS = '
   const call = (token, action, data = {}) => env.api({ action, token, ...data });
   const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '小狼團長' }).token;
   call(L, 'squadSave', { type: 'add', name: '一小隊' });
+  call(L, 'meetingSave', { lines: '2026-12-13 團集會' }); // 家長首頁「下次集會／我要請假」要有一場之後的集會
   // 開放報名的活動（模擬時間 2026-11-14）
   call(L, 'eventSave', { title: '冬季親子健行', desc: '一日健行，請穿運動鞋、帶水壺。', date: '2026-12-12', endDate: '', regStart: '2026-11-10T08:00', regEnd: '2026-11-30T23:59', fee: 200,
     targets: '全團', questions: [{ label: '午餐', type: 'choice', options: ['葷', '素'], required: true }] });
