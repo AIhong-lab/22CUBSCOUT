@@ -1228,3 +1228,9 @@ docs/TESTING.md（手動）至少涵蓋：
     - 分團欄**空格＝那個分團沒參加**（維持第 109 點的做法）：只有打記號（▲、□、*）的分團算參加；選了某團群時，沒打記號的活動不列。團群欄、分團欄都空白的列（例如只有服務員、家長的活動）只在「全部」看得到。
     - 團群欄的文字和 ▲ 對不上時（實際檔案 3/13～3/14 團群寫「羅浮以上」，但行義、羅浮都打了 ▲），顯示的團群改用 ▲ 寫出（「行義童軍、羅浮童軍」；五個都打＝「全團」）；對得上時沿用團群欄原文字（例如「童軍以上」「幼童軍」）。`Logic.parseCalendar` 用 `calGroupsFromText_` 比對。
     - 測試：`tests/calendar.test.js`「▲優先於團群欄文字」。
+113. **上線準備（2026-12-07；團長：12/20 歲末聚餐宣布上線、12/31 前家長完成註冊）**：網站與後端都是 **2026-12-07d**，這次**沒有改後端**（不用部署、不用 setup）；網頁改完 GitHub 自動發佈。
+    - **家長註冊教學**：官網 `join/register/`（手機版，八個步驟：打開系統、選家長、填孩子與帳號、個資說明、等待審核、看進度、報名活動、我的；附常見問題）與 `join/register/print/`（A4 一張，QR Code＝系統網址 `web/`，下方留「有問題請找」「審核完成的時間」手寫欄）。兩頁由 `tools/site-build.js` 產生（`REG_STEPS` 網頁與列印共用），頁面 id 是 `register`，**不在官網頁面開關裡，一定看得到**。截圖 `site/join/register/img/*.jpg` 由 `tools/register-shots.js` 用模擬後端與**虛構資料**（林小安、xiaoan_mom）產生；畫面改了再跑一次。QR Code `site/assets/qr-web.svg` 由 `tools/qr-web.js` 產生（要先 `npm i --no-save qrcode`），`<desc>` 記編進去的網址，`site-build.js` 會檢查和 `SITE_URL` 一致（換網址後 npm test 會提醒重新產生）。官網「加入我們」與系統登入頁（`#regHelp`）連到教學；教學的「開始註冊」是 `web/#signup`（直接打開註冊第 1 步）。
+    - **公告草稿**：`docs/announce/1220-speech.md`（現場 1 分鐘）、`1220-line.md`（會後 LINE）、`1227-reminder.md`（提醒）；Rick 看過才發。
+    - **上線檢查清單**：`docs/LAUNCH-CHECKLIST.md`（27 項，每項寫在哪裡、怎麼做、怎麼確認）。最重要的是個資說明的【請填寫】要先填完，否則家長不能註冊。
+    - **方便上線的小改善（只改網頁，不新增欄位、不自己改資料）**：①官網設定「空白的欄位填入建議文字」（`#otSuggest`；只填畫面上空白的欄位，按儲存才寫入；建議文字 `OFFICIAL_SUGGEST` 和 `Logic.defaultOfficial().text` 一樣，npm test 檢查）。②行事曆「名稱需要整理」卡（`#nameFix`，`meetingNameFix(m)`）：名稱開頭多出「-」或「-迄日」的集會（舊版一次貼上「起日-迄日 名稱」留下的），按「整理」打開修改畫面並先填好建議（迄日放進備註），團長按儲存才改。③團員名單「只看還沒有家長註冊的」（`#nobind`，用 `cubList` 原本就有、只給團長的 `bindCount`；列表標「家長還沒註冊」），追蹤 12/31 前誰還沒註冊。
+    - 測試：`tests/launch.test.js`、`tests/web/launch.js`。

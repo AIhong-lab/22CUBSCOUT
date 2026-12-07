@@ -1129,6 +1129,19 @@ const historyHtml = (h) => (!h || (!(h.awards || []).length && !(h.promotions ||
 const STATUS_ORDER = { '已完成待頒發': 0, '進行中': 1, '已頒發': 2, '未開始': 3 };
 /** 某個活動報名表的網址（附錄第 92 點）：可以貼到 LINE 群組，點開直接到那個活動 */
 const eventUrl = (id) => (IN_GAS ? (gasBase ? gasBase + '#event=' + encodeURIComponent(id) : '') : location.origin + location.pathname.replace(/web\/?[^/]*$/, '') + 'web/#event=' + encodeURIComponent(id));
+/** 官網文字的建議內容（和 gas/Logic.js 的 OFFICIAL_DEFAULT_TEXT（defaultOfficial().text） 一樣，npm test 檢查；附錄第 113 點）：只在後台「填入建議文字」用 */
+const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","subtitle":"民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","contact":"請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」，或在本頁線上申請。\n設立單位：財團法人崇善童軍文教基金會","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立"};
+/**
+ * 集會名稱開頭多出「-」或「-迄日」（舊版一次貼上「起日-迄日 名稱」留下的，附錄第 113 點）：回傳建議的名稱與備註；沒問題回 null。
+ * 例如「-2026/12/06 樹屋親子露營」→ 名稱「樹屋親子露營」、備註「至 2026-12-06」。只給建議，不會自己改資料。
+ */
+function meetingNameFix(m) {
+  const mm = /^\s*[-~～－]+\s*(?:(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2}))?\s*(.*)$/.exec(String((m && m.name) || ''));
+  if (!mm) return null;
+  const end = mm[1] ? mm[1] + '-' + ('0' + mm[2]).slice(-2) + '-' + ('0' + mm[3]).slice(-2) : '';
+  const note = [end ? '至 ' + end : '', (m.note || '').trim()].filter(Boolean).join('；');
+  return { name: (mm[4] || '').trim() || '團集會', note };
+}
 const webRoot = () => (IN_GAS ? (gasBase || '（請向團長索取網址）') : location.origin + location.pathname.replace(/web\/?[^/]*$/, ''));
 
 // 瀏覽器儲存：無痕模式等可能失敗，失敗時不讓頁面壞掉
@@ -1966,6 +1979,7 @@ function renderLogin(opt = {}) {
       <p class="muted small">家長、服務員都在這裡註冊。送出後由團長審核，通過後就能使用。</p>
       <button class="btn alt" id="signup" style="max-width:none">註冊新帳號</button>
       <div class="center"><button class="linkbtn" id="reg" style="font-size:17px">我有綁定碼</button></div>
+      ${IN_GAS ? '' : `<p class="center small" style="margin:8px 0 0"><a id="regHelp" href="${esc(webRoot())}join/register/">看圖解註冊教學</a></p>`}
     </section>`;
   $('#forgot').onclick = renderForgot;
   $('#signup').onclick = () => renderSignup1();
@@ -2387,6 +2401,7 @@ async function start() {
     else if (id) return renderInfo('events', { only: id });
   }
   if (h === '#login') { setHash(''); if (!store.get('token')) return renderLogin(); }
+  if (h === '#signup') { setHash(''); if (!store.get('token')) return renderSignup1(); } // 註冊教學的「開始註冊」（附錄第 113 點）
   if (h === '#downloads') { // 下載專區要登入（附錄第 110 點）
     if (!store.get('token')) return renderDownloads();
     pendingDl.set(); setHash('');
@@ -4335,7 +4350,8 @@ const ADMIN_PAGES = {
       <section class="card"><h2>首頁要顯示的區塊</h2><div class="chips">${d.blocks.map(([k, t]) => box('home', k, t, o.home[k])).join('')}</div></section>
       <section class="card"><h2>要顯示的分團</h2><p class="muted small">還沒開始招生的分團可以先關掉；關掉後官網看不到那個分團的介紹、行事曆與公告（系統裡照常）。</p>
         <div class="chips">${d.sections.map((s) => box('units', s, secFull(s), o.units[s])).join('')}</div></section>
-      <section class="card"><h2>文字</h2><p class="muted small">沒填的會用預設文字或不顯示。「關於 22 團」的內容在「一般設定 → 網站內容」。</p>
+      <section class="card"><h2>文字</h2><p class="muted small">標題和頁尾沒填時用官網原本的文字；「聯絡方式」沒填時，官網會顯示「團長還在準備中」。「關於 22 團」的內容在「一般設定 → 網站內容」。</p>
+        <p><button type="button" class="btn alt" id="otSuggest">空白的欄位填入建議文字</button></p><p class="muted small" style="margin-top:-6px">只會填目前空白的欄位，已經寫好的不會動；填完請看過、修改後再按最下面的「儲存」。建議文字待總團審核。</p>
         ${TEXT.map(([k, t, max, rows]) => `<label for="ot-${k}">${esc(t)}</label>${rows > 1 ? `<textarea id="ot-${k}" data-text="${k}" maxlength="${max}" style="min-height:${rows * 28}px">${esc(o.text[k])}</textarea>` : `<input id="ot-${k}" data-text="${k}" maxlength="${max}" value="${esc(o.text[k])}">`}`).join('')}</section>
       <section class="card"><h2>行事曆試算表</h2>
         <p class="muted small">官網的行事曆改讀團長在雲端硬碟維護的行事曆試算表（Google 試算表或 Excel 檔都可以）。官網只顯示<b>日期、團群、活動地點</b>，活動內容、值日生等其他欄位不會出現在官網上。試算表要有一列表頭寫著「日期」「活動地點」，分團欄打記號（例如 ▲）；表頭上方寫「116年」這樣的年份。改了試算表後，官網最多 30 分鐘內更新。不填的話，官網照舊顯示系統裡的集會行事曆。</p>
@@ -4356,6 +4372,12 @@ const ADMIN_PAGES = {
     };
     const start = JSON.stringify(collect());
     leaveGuard = Object.assign(() => JSON.stringify(collect()) === start || confirm('官網設定還沒儲存，確定要離開嗎？'), { dirty: () => JSON.stringify(collect()) !== start });
+    // 空白的文字欄填入建議文字（附錄第 113 點）：只改畫面上的欄位，按「儲存」才會存
+    $('#otSuggest').onclick = () => {
+      let n = 0;
+      $$('[data-text]').forEach((el) => { const v = OFFICIAL_SUGGEST[el.dataset.text]; if (!el.value.trim() && v) { el.value = v; n++; } });
+      toast(n ? `已填入 ${n} 個欄位，請看過後按「儲存官網設定」` : '沒有空白的欄位');
+    };
     $('#oedit').addEventListener('click', (ev) => {
       const add = ev.target.closest('[data-add]');
       if (add) { $('#ol-' + add.dataset.add).insertAdjacentHTML('beforeend', rowHtml(add.dataset.add, {})); return; }
@@ -4654,7 +4676,10 @@ const ADMIN_PAGES = {
   // ───── 團員名單 ─────
   async cubs(params) {
     const [d, sq] = await Promise.all([api('cubList'), isLeader() ? api('squadList') : Promise.resolve({ squads: [] })]);
-    const st = { squad: params.squad || '全團', status: params.status || '在團', sort: params.sort || 'squad', edit: !!params.edit };
+    const st = { squad: params.squad || '全團', status: params.status || '在團', sort: params.sort || 'squad', edit: !!params.edit, nobind: !!params.nobind };
+    // 還沒有家長註冊（綁定）的團員（附錄第 113 點，上線期間追蹤用；bindCount 只有團長拿得到）
+    const noParent = (c) => c.bindCount === 0 && (c.status === '在團' || c.status === '體驗');
+    const nobindN = d.cubs.filter(noParent).length;
     const squadNames = sq.squads.map((x) => x.name);
     const edits = {}; // 直接編輯：cubId → {name, squad, joinDate}（只放有改的欄位）
     const dirtyN = () => Object.keys(edits).filter((id) => Object.keys(edits[id]).length).length;
@@ -4666,11 +4691,12 @@ const ADMIN_PAGES = {
         ${st.edit ? '<p class="muted small">直接在表格裡改姓名、小隊、入團日，改完按下方「儲存」。有改的格子會標黃色。</p>' : ''}
         ${squadChips(d.squads, st.squad)}
         <div class="chips" id="sts">${['在團', '體驗', '升團', '離團', '已匿名', '全部'].map((s) => `<button class="chip ${s === st.status ? 'on' : ''}" data-st="${s}">${s}</button>`).join('')}</div>
+        ${d.cubs.some((c) => c.bindCount !== undefined) && !st.edit ? `<label class="check"><input type="checkbox" id="nobind" ${st.nobind ? 'checked' : ''}> 只看還沒有家長註冊的（在團與體驗共 ${nobindN} 位）</label>` : ''}
         <div class="row-flex"><span class="muted small">排序：</span><select id="sort"><option value="squad">小隊</option><option value="join">入團日</option><option value="name">姓名</option></select></div>
         <div id="list"></div>
         ${st.edit ? '<div class="savebar"><div class="muted small" id="esum">沒有變更</div><button class="btn green" id="esave">儲存</button></div>' : ''}</section>`;
     const draw = () => {
-      const list = d.cubs.filter((c) => (st.squad === '全團' || c.squad === st.squad) && (st.status === '全部' || c.status === st.status));
+      const list = d.cubs.filter((c) => (st.squad === '全團' || c.squad === st.squad) && (st.status === '全部' || c.status === st.status) && (!st.nobind || noParent(c)));
       list.sort((a, b) => st.sort === 'join' ? (a.joinDate < b.joinDate ? -1 : 1) : st.sort === 'name' ? a.name.localeCompare(b.name, 'zh-Hant') : (a.squad || '').localeCompare(b.squad || '', 'zh-Hant') || a.name.localeCompare(b.name, 'zh-Hant'));
       if (st.edit) {
         const val = (c, k) => (edits[c.cubId] && edits[c.cubId][k] !== undefined ? edits[c.cubId][k] : c[k] || '');
@@ -4693,11 +4719,12 @@ const ADMIN_PAGES = {
         return;
       }
       $('#list').innerHTML = list.length ? list.map((c) => `<div class="list-row tap" data-id="${esc(c.cubId)}"><span class="rowic">${c.status === '體驗' ? '體驗' : c.level ? lvIcon(c.level) : '新'}</span>
-        <span class="grow"><span class="t">${esc(c.name)}</span>${c.role ? ` <span class="pill st-已頒發">${esc(c.role)}</span>` : ''} <span class="s">${esc(c.squad || '')}</span><br><span class="s">${c.status === '體驗' ? '體驗者' : '入團 ' + fmtDate(c.joinDate)}${c.level ? '・' + esc(lvName(c.level)) : ''}${c.status !== '在團' ? '・' + esc(c.status) : ''}</span></span><span>›</span></div>`).join('') : '<p class="muted">沒有符合條件的團員。</p>';
+        <span class="grow"><span class="t">${esc(c.name)}</span>${c.role ? ` <span class="pill st-已頒發">${esc(c.role)}</span>` : ''}${noParent(c) ? ' <span class="pill" data-nobind>家長還沒註冊</span>' : ''} <span class="s">${esc(c.squad || '')}</span><br><span class="s">${c.status === '體驗' ? '體驗者' : '入團 ' + fmtDate(c.joinDate)}${c.level ? '・' + esc(lvName(c.level)) : ''}${c.status !== '在團' ? '・' + esc(c.status) : ''}</span></span><span>›</span></div>`).join('') : '<p class="muted">沒有符合條件的團員。</p>';
       $$('#list .list-row').forEach((r) => { r.onclick = () => goAdmin('cub', { cubId: r.dataset.id }); });
     };
     $('#sort').value = st.sort;
     $('#sort').onchange = () => { st.sort = $('#sort').value; draw(); };
+    if ($('#nobind')) $('#nobind').onchange = () => { st.nobind = $('#nobind').checked; draw(); };
     onSquad((s) => { st.squad = s; draw(); });
     $$('#sts .chip').forEach((b) => { b.onclick = () => { st.status = b.dataset.st; $$('#sts .chip').forEach((x) => x.classList.toggle('on', x === b)); draw(); }; });
     draw();
@@ -5267,6 +5294,7 @@ const ADMIN_PAGES = {
         <p class="muted small">每行一場，名稱可以不寫（預設「團集會」）。<br>名稱有「大活動」會自動標成大活動（體驗者不用參加）。<br>「不計入進程」＝這場的出席不算晉級次數，出席率照算。<br>${d.canManageAll ? '「全團」集會所有分團都會看到，各分團點自己的團員。' : '全團集會由管理員或總團設定，會自動出現在這裡。'}</p>
         ${targetSel(null, d.canManageAll)}
         <button class="btn" type="submit">新增</button><div class="out"></div></form></section>
+      ${(() => { const bad = d.meetings.filter((m) => m.canEdit !== false && meetingNameFix(m)); return bad.length ? `<section class="card" id="nameFix"><h2>名稱需要整理</h2><p class="muted small">這幾場的名稱開頭多了「-」或日期（舊版一次貼上「起日-迄日 名稱」時留下的）。按「整理」會打開修改畫面並先填好建議，確認後按儲存才會改。</p>${bad.map((m) => `<div class="list-row"><span class="grow"><span class="t">${fmtDate(m.date)}</span> ${esc(m.name)}</span><button class="btn alt small" data-fix="${esc(m.meetingId)}">整理</button></div>`).join('')}</section>` : ''; })()}
       <section class="card"><h2>全部集會</h2>${d.meetings.slice().reverse().map((m) => `<div class="list-row mrow"><span class="grow"><span class="t">${fmtDate(m.date)}</span> ${esc(m.name)}${m.target === '全團' ? ' ' + targetPill('全團') : ''}${m.type === '大活動' ? ' <span class="pill st-已頒發">大活動</span>' : ''}${m.counts === false ? ' <span class="pill st-未開始">不計入進程</span>' : ''}<br><span class="s">${m.enabled ? '出席 ' + m.attended + ' 人' : '已取消'}</span></span>
         ${m.canEdit === false ? `<span class="s">由管理員／總團設定</span>${secHasProgress() && m.enabled ? `<button class="btn ghost small" data-plan="${esc(m.meetingId)}">這次要做的項目${(m.plan || []).length ? '（' + m.plan.length + '）' : ''}</button>` : ''}` : `<button class="btn ghost small" data-ed="${esc(m.meetingId)}">修改</button>${secHasProgress() && m.enabled ? `<button class="btn ghost small" data-plan="${esc(m.meetingId)}">這次要做的項目${(m.plan || []).length ? '（' + m.plan.length + '）' : ''}</button>` : ''}<details class="rowmore"><summary class="btn ghost small">⋯ 其他</summary><div class="row-flex">
           <button class="btn ghost small" data-ct="${esc(m.meetingId)}" data-to="${m.counts === false ? 1 : 0}">${m.counts === false ? '改為計入' : '不計入進程'}</button>
@@ -5284,14 +5312,15 @@ const ADMIN_PAGES = {
     // 預排這次集會要做的項目（附錄第 83 點）：簽核時自動帶出，家長在「接下來的集會」看得到
     $$('[data-plan]').forEach((b) => { b.onclick = () => act(b, () => openPlanSheet(d.meetings.find((x) => x.meetingId === b.dataset.plan), () => { toast('已儲存'); goAdmin('calendar'); })); });
     $$('[data-tg]').forEach((b) => { b.onclick = () => { if (b.dataset.en === '1' || confirm('取消這場集會？（不會刪除，已點名的紀錄保留，但不再列入出席統計）')) act(b, async () => { await api('meetingSave', { meetingId: b.dataset.tg, enabled: b.dataset.en === '1' }); goAdmin('calendar'); }); }; });
-    $$('[data-ed]').forEach((b) => {
-      b.onclick = () => {
-        const m = d.meetings.find((x) => x.meetingId === b.dataset.ed);
-        openSheet(`<h2>修改集會</h2><form id="me"><label>日期</label><input type="date" name="date" value="${esc(m.date)}" required><label>名稱</label><input type="text" name="name" value="${esc(m.name)}"><label>備註</label><input type="text" name="note" value="${esc(m.note || '')}"><button class="btn" type="submit">儲存</button><div class="out"></div></form>`, (sh, close) => {
-          bindForm($('#me', sh), async (fd) => { await api('meetingSave', { meetingId: m.meetingId, date: fd.get('date'), name: fd.get('name'), note: fd.get('note') }); close(); goAdmin('calendar'); });
-        });
-      };
-    });
+    const openEdit = (m, pre = {}) => {
+      const name = pre.name !== undefined ? pre.name : m.name, note = pre.note !== undefined ? pre.note : (m.note || '');
+      openSheet(`<h2>修改集會</h2><form id="me"><label>日期</label><input type="date" name="date" value="${esc(m.date)}" required><label>名稱</label><input type="text" name="name" value="${esc(name)}"><label>備註</label><input type="text" name="note" value="${esc(note)}"><button class="btn" type="submit">儲存</button><div class="out"></div></form>`, (sh, close) => {
+        bindForm($('#me', sh), async (fd) => { await api('meetingSave', { meetingId: m.meetingId, date: fd.get('date'), name: fd.get('name'), note: fd.get('note') }); close(); goAdmin('calendar'); });
+      });
+    };
+    $$('[data-ed]').forEach((b) => { b.onclick = () => openEdit(d.meetings.find((x) => x.meetingId === b.dataset.ed)); });
+    // 名稱開頭多出「-」的集會（附錄第 113 點）：先填好建議，團長確認後才儲存
+    $$('[data-fix]').forEach((b) => { b.onclick = () => { const m = d.meetings.find((x) => x.meetingId === b.dataset.fix); openEdit(m, meetingNameFix(m)); }; });
   },
 
   async periods() {

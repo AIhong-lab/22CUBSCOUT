@@ -33,6 +33,26 @@ const UNITS = [
     long: '羅浮童軍以「服務」為核心，參與團務與社區服務，也持續自我探索與成長，是 22 團各項活動的重要支柱。' },
 ];
 
+/** 家長註冊教學的步驟（網頁版與 A4 列印版共用；附錄第 113 點）：t 標題、s 列印版一句話、p 網頁版說明、img 截圖 */
+const REG_STEPS = [
+  { t: '打開團部系統', s: '掃上方 QR Code 或打開網址，按「登入」→「註冊新帳號」',
+    p: '<p>用手機打開團部系統（官網右上角「登入」也會到這裡），按「<b>註冊新帳號</b>」。如果團長給了你「綁定碼」，改按「我有綁定碼」，就不用等審核。</p>', img: [['1-login', '登入畫面的「註冊新帳號」']] },
+  { t: '選「家長」', s: '身分選「家長」（同時是服務員的選「服務員」）',
+    p: '<p>身分選「<b>家長</b>」。同時是家長和服務員的，選「服務員」，下一步可以一起填孩子。</p>', img: [['2-identity', '選身分']] },
+  { t: '填孩子與帳號', s: '填孩子全名、選分團，再設定你的稱呼、帳號（英文或數字）與密碼（至少 8 個字）',
+    p: '<ul><li>孩子的<b>全名</b>，旁邊選孩子的分團；不清楚就選「不確定（由團長指定）」。兩個以上的孩子按「＋ 再加一位孩子」。</li><li>你的稱呼：孩子姓名＋稱呼，例如「王小明媽媽」。</li><li>帳號：4～20 個英文字母、數字或底線，例如 <b>xiaoming_mom</b>。</li><li>密碼：至少 8 個字，太常見的（例如 12345678）會被擋。</li><li>「記住我」只在自己的手機勾。</li></ul>', img: [['3-form', '填寫資料']] },
+  { t: '看個資說明並送出', s: '閱讀個資說明，勾選同意，按「同意並送出申請」',
+    p: '<p>閱讀個資說明，勾「我已閱讀並同意」，按「<b>同意並送出申請</b>」。按「不同意」不會建立帳號，也不會留下任何資料。</p>', img: [['4-consent', '個資說明']] },
+  { t: '等待團長審核', s: '畫面顯示「等待團長審核」；核准後按「重新整理」',
+    p: '<p>送出後會看到「<b>申請已送出，等待團長審核</b>」。團長核對孩子姓名後核准，系統就會把你的帳號連到孩子（綁定），不用再做別的事。過一段時間再登入，或按「重新整理」。很久都沒通過，請直接問團長。</p>', img: [['5-pending', '等待審核']] },
+  { t: '看孩子的進度', s: '首頁看這一級的進度與待完成項目；「進程」看每一級、章與出席',
+    p: '<p>核准後登入，首頁會看到孩子這一級的進度、待完成項目、出席次數。下方的「進程」（稚齡、幼童軍叫「闖關」）可以看每一級要做什麼、拿到的章、每次集會的出席，也可以線上請假。</p>', img: [['6-home', '家長首頁'], ['7-progress', '進程（闖關）']] },
+  { t: '報名活動', s: '首頁「活動報名」按「報名」，點孩子名字快速帶入後送出',
+    p: '<p>首頁的「活動報名」列出可以報名的活動，按「<b>報名</b>」，上方「快速帶入」點孩子的名字就會填好姓名和身分別，一次可以幫全家報名。網站不收款，請照活動頁的「繳費方式」繳費。</p>', img: [['8-event', '活動報名表']] },
+  { t: '我的', s: '「我的」可以新增孩子、改密碼、連結 LINE、登出',
+    p: '<p>「<b>我的</b>」可以新增孩子、修改稱呼與密碼、連結 22 團 LINE 官方帳號（之後在 LINE 傳「進度」「請假」就能查）、看個資說明、登出。</p>', img: [['9-mine', '我的']] },
+];
+
 /** 每一頁：id（和後端 OFFICIAL_PAGES 一致，home 一定開）、路徑、標題、描述、內容 */
 function pages() {
   const unitCards = (root) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.short}</p></a>`).join('')}</div>`;
@@ -64,9 +84,32 @@ function pages() {
 <li><b>來體驗</b>：參加幾次一般團集會，認識夥伴與服務員。</li>
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就可以在網站上看進度、請假與報名活動。</li></ol>
-<p><a class="btn p" href="${r}web/#login">線上申請／登入</a></p></section>
+<p class="cta"><a class="btn p" href="${r}web/#login">線上申請／登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a></p></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
 <section class="card"><h2>聯絡方式</h2><div id="contactText" class="text dyn">載入中…</div></section></div>` },
+    // 家長註冊教學（附錄第 113 點）：截圖由 tools/register-shots.js 用虛構資料產生；id 不在官網設定的頁面開關裡，所以一定看得到
+    { id: 'register', dir: 'join/register', title: '家長註冊教學', desc: TEAM_NAME + '團部系統的家長註冊教學：註冊、等待審核、綁定孩子、看進度、報名活動。',
+      body: (r) => `<div class="wrap stack"><section class="card"><h1>家長註冊教學</h1>
+<p>孩子已經在 22 團（或正在體驗）的家長，請用手機註冊團部系統。註冊後可以看孩子的進度與出席、線上請假、報名活動。全程約 3 分鐘，不用下載 App。</p>
+<p class="note">請準備：孩子的<b>全名</b>（要和團裡登記的一樣）、孩子在哪個分團，以及一組你記得住的帳號和密碼。</p>
+<p class="cta"><a class="btn p" href="${r}web/#signup">開始註冊</a><a class="btn s" href="${r}join/register/print/">列印版（A4，有 QR Code）</a></p></section>
+${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}</h2>${st.p}${(st.img || []).map(([f, alt]) => `<figure class="shot"><img src="img/${f}.jpg" width="390" height="${f === '3-form' ? 1080 : 760}" alt="${alt}" loading="lazy"><figcaption>${alt}（畫面中的姓名、帳號都是範例）</figcaption></figure>`).join('')}</section>`).join('\n')}
+<section class="card"><h2>常見問題</h2><dl class="faq">
+<dt>忘記密碼怎麼辦？</dt><dd>請聯絡團長。團長會給你一組「臨時碼」，到登入畫面按「忘記密碼？」輸入帳號、臨時碼和新密碼。</dd>
+<dt>爸爸、媽媽都要註冊嗎？</dt><dd>可以各自註冊同一個孩子，團長審核時會把你們連到同一位孩子。也可以只有一位註冊。</dd>
+<dt>有兩個孩子在不同分團？</dt><dd>註冊時按「＋ 再加一位孩子」，每位孩子各選分團，一次申請就好。已經註冊的，到「我的 → 新增孩子」。</dd>
+<dt>從 LINE 點開網站，登入後又被登出？</dt><dd>LINE 裡的瀏覽器有時不會記住登入。按右上角「⋯」→「用預設瀏覽器開啟」，用 Safari 或 Chrome 登入並勾「記住我」（只在自己的手機勾）。</dd>
+<dt>想變成手機桌面上的圖示？</dt><dd>iPhone 用 Safari 打開系統，按下方「分享」→「加入主畫面」；Android 用 Chrome 打開，右上角「⋮」→「安裝應用程式」或「加到主畫面」。</dd>
+<dt>網站會收集哪些資料？</dt><dd>只有帳號、你的稱呼和孩子的姓名與進度紀錄；不收電話、地址、生日、身分證字號。註冊時會先請你看「個資說明」。</dd>
+</dl><p><a class="btn s" href="${r}join/">回加入我們</a></p></section></div>` },
+    { id: 'register', dir: 'join/register/print', title: '家長註冊教學（列印版）', desc: TEAM_NAME + '團部系統家長註冊教學的 A4 列印版。',
+      body: (r) => `<div class="wrap printsheet"><p class="noprint cta"><button class="btn p" type="button" data-print>列印這一頁</button><a class="btn s" href="${r}join/register/">回圖解教學</a></p>
+<article class="a4"><header><p class="team">${TEAM_NAME}</p><h1>家長註冊教學</h1><p>用手機註冊團部系統，就可以看孩子的進度與出席、線上請假、報名活動。</p></header>
+<div class="a4grid"><figure class="qr"><img src="${r}assets/qr-web.svg" width="240" height="240" alt="團部系統網址的 QR Code"><figcaption>用手機相機掃描</figcaption></figure>
+<div><p class="url">${SITE_URL}web/</p><p>請準備：孩子的<b>全名</b>、孩子的分團、一組帳號和密碼。</p><p>不用下載 App；建議用 Safari（iPhone）或 Chrome（Android）打開。</p></div></div>
+<ol class="a4steps">${REG_STEPS.map((st) => `<li><b>${st.t}</b>：${st.s}</li>`).join('')}</ol>
+<div class="ask"><p>有問題請找：</p><p>審核完成的時間：</p></div>
+<p class="small">忘記密碼請聯絡團長拿「臨時碼」。圖解版：${SITE_URL}join/register/</p></article></div>` },
     // 「關於我們」（原「分團介紹」，附錄第 110 點）：團的介紹＋五個分團
     { id: 'units', dir: 'units', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色與稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。',
       body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card" data-p="about"><div id="aboutText" class="text dyn">載入中…</div></section>
@@ -166,7 +209,17 @@ function faviconIco() {
   return Buffer.concat([head, png]);
 }
 
+/** 註冊教學 A4 上的 QR Code 要是目前的系統網址（換網址後要執行 node tools/qr-web.js 重新產生；附錄第 113 點） */
+function qrProblem() {
+  const f = path.join(OUT, 'assets', 'qr-web.svg');
+  if (!fs.existsSync(f)) return '找不到 site/assets/qr-web.svg';
+  const m = /<desc>([^<]*)<\/desc>/.exec(fs.readFileSync(f, 'utf8'));
+  return m && m[1] === SITE_URL + 'web/' ? '' : 'QR Code 的網址和 SITE_URL 不一致，請執行 npm i --no-save qrcode && node tools/qr-web.js';
+}
+
 function build(check) {
+  const qp = qrProblem();
+  if (qp) { console.error(qp); process.exit(1); }
   const want = pages().map((p) => [path.join(OUT, p.dir, 'index.html'), render(p)]);
   want.push([path.join(OUT, 'favicon.ico'), faviconIco()]);
   const same = (f, h) => fs.existsSync(f) && (Buffer.isBuffer(h) ? fs.readFileSync(f).equals(h) : fs.readFileSync(f, 'utf8') === h);
@@ -181,4 +234,4 @@ function build(check) {
 }
 
 if (require.main === module) build(process.argv.includes('--check'));
-module.exports = { UNITS, pages, render };
+module.exports = { UNITS, pages, render, SITE_URL, qrProblem };

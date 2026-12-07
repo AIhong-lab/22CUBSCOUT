@@ -202,3 +202,36 @@ details.lv[open] > summary::before { content: "－"; }
 .tbl.cal td:first-child { white-space: nowrap; }
 @media (max-width: 500px) { .tbl.cal td:first-child { white-space: normal; } .tbl.cal th, .tbl.cal td { padding: 8px 4px; } }
 .tbl.cal th, .tbl.cal td:nth-child(2) { white-space: nowrap; }
+
+/* 家長註冊教學（附錄第 113 點）：網頁版截圖、常見問題、A4 列印版 */
+.regstep ul { padding-left: 1.3em; margin: 0 0 10px; }
+.shot { margin: 12px auto; max-width: 300px; text-align: center; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.shot figcaption { font-size: 16px; color: var(--muted); margin-top: 6px; }
+.faq dt { font-weight: 700; margin-top: 12px; }
+.faq dd { margin: 4px 0 0; }
+.a4 { background: #fff; color: #111; padding: 24px; border: 1px solid var(--line); }
+.a4 header .team { font-size: 18px; color: #333; margin: 0; }
+.a4 h1 { color: #111; font-size: 34px; margin: 4px 0 8px; }
+.a4grid { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.a4 .qr { margin: 0; text-align: center; }
+.a4 .qr img { width: 200px; height: 200px; display: block; }
+.a4 .qr figcaption { font-size: 16px; }
+.a4 .url { font-size: 20px; font-weight: 700; word-break: break-all; }
+.a4steps { padding-left: 1.4em; margin: 8px 0 12px; }
+.a4steps li { margin-bottom: 6px; }
+.a4 .small { font-size: 16px; color: #333; }
+.a4 .ask { border: 1px solid var(--line); padding: 10px 14px; margin: 12px 0; text-align: left; }
+.a4 .ask p { margin: 0 0 16px; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff; font-size: 20px; }
+  .a4 h1 { font-size: 40px; }
+  .a4 .url { font-size: 22px; }
+  .a4steps li { margin-bottom: 10px; }
+  header.top, footer, .skip, .noprint { display: none !important; }
+  .wrap { max-width: none; padding: 0; }
+  .a4 { border: 0; padding: 0; }
+  .a4 .qr img { width: 70mm; height: 70mm; }
+  .a4 .ask { border-color: #999; }
+}
