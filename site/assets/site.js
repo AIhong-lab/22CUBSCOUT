@@ -196,7 +196,6 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     // 花絮、下載
     const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('還沒有整理好的花絮。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));
-    set('#downloadList', ((o && o.downloads) || []).map((x) => `<div class="event"><div><b>${esc(x.title)}</b>${x.note ? `<p class="muted">${esc(x.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(x.url))}">開啟檔案</a></div>`).join('') || empty('目前沒有檔案。'));
   }
 
   // ═════ 各分團的進程與章（附錄第 108 點）：讀公開 API catalog，畫出每一級、每一項與每一個章；可以搜尋 ═════

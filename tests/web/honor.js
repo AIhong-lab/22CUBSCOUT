@@ -100,6 +100,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await s.login('leader01', 'leaderpass1');
   await page.locator('#adminQuick').waitFor();
   assert.equal(await page.evaluate(() => document.body.classList.contains('kid')), false, '後台不是童趣模式');
+  // 系統提示沒有紅色項目時是收起來的，先打開
+  await page.evaluate(() => { const d = document.querySelector('#sysTips'); if (d && !d.parentElement.open) d.parentElement.open = true; });
   await page.getByText('有 2 筆紅章申請等團部審核').waitFor();
   await page.evaluate(() => goAdmin('honor'));
   await page.locator('.hreq').first().waitFor();

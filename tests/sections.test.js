@@ -140,10 +140,11 @@ test('管理員（admin）與總團在每個分團都是團長，可以切換分
   assert.equal(call(O, 'me', { _sec: '羅浮' }).section, '羅浮');
   assert.equal(call(O, 'cubSave', { _sec: '羅浮', name: '測試羅浮甲', joinDate: '2025-01-01' }).ok, true);
   assert.equal(env.rows('小狼名單').find((r) => r[1] === '測試羅浮甲')[11], '羅浮');
-  // 童軍團長把一個家長帳號加為童軍服務員
+  // 還在審核中的帳號：分團團長不能用帳號ID 直接加（附錄第 111 點），最高管理員在童軍可以加
   const p = env.api({ action: 'register', identity: '服務員', username: 'helper09', password: 'applypass1', nickname: '測試幫手' });
   const id = call(O, 'accountList').accounts.find((a) => a.username === 'helper09').accountId;
-  assert.equal(call(S, 'adminAdd', { accountId: id, role: '服務員', name: '測試幫手', title: '小隊輔' }).ok, true);
+  assert.equal(call(S, 'adminAdd', { accountId: id, role: '服務員', name: '測試幫手', title: '小隊輔' }).code, 'FORBIDDEN');
+  assert.equal(call(O, 'adminAdd', { _sec: '童軍', accountId: id, role: '服務員', name: '測試幫手', title: '小隊輔' }).ok, true);
   const row = env.rows('管理員').find((r) => r[0] === id);
   assert.deepEqual([row[2], row[7], row[8]], ['服務員', '童軍', '小隊輔']);
   assert.equal(call(p.token, 'me').section, '童軍');

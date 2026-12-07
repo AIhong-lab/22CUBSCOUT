@@ -1901,7 +1901,7 @@ var Logic = (function () {
   // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
   /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
   var OFFICIAL_PAGES = [
-    ['about', '關於 22 團'], ['join', '加入我們'], ['units', '分團介紹'], ['calendar', '行事曆'], ['news', '公佈欄'],
+    ['about', '關於 22 團'], ['join', '加入我們'], ['units', '關於我們（分團介紹）'], ['calendar', '行事曆'], ['news', '公佈欄'],
     ['events', '活動報名'], ['progress', '進程與章查詢'], ['gallery', '活動花絮'], ['downloads', '下載專區']
   ];
   /** 首頁的區塊（可以個別關掉） */
@@ -1912,8 +1912,17 @@ var Logic = (function () {
   var OFFICIAL_THEMES = [['A', '溫暖戶外風'], ['B', '清爽學校風'], ['C', '簡潔正式風']];
   var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200 };
   var OFFICIAL_LIST_MAX = 50;
+  /** 官網文字的預設內容（附錄第 110 點）：依公開報導與本團招生簡報整理，請總團審核後到後台「官網設定」修改 */
+  var OFFICIAL_DEFAULT_TEXT = {
+    tagline: '在自然中探索，在團隊中成長',
+    subtitle: '民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。',
+    join: '各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。',
+    contact: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」，或在本頁線上申請。\n設立單位：財團法人崇善童軍文教基金會',
+    footer: '民國 53 年成立｜財團法人崇善童軍文教基金會設立'
+  };
   function defaultOfficial() {
-    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: { tagline: '', subtitle: '', join: '', contact: '', footer: '' }, gallery: [], downloads: [], calendarFile: '' };
+    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [], calendarFile: '' };
+    Object.keys(OFFICIAL_DEFAULT_TEXT).forEach(function (k) { o.text[k] = OFFICIAL_DEFAULT_TEXT[k]; });
     OFFICIAL_PAGES.forEach(function (p) { o.pages[p[0]] = true; });
     OFFICIAL_BLOCKS.forEach(function (b) { o.home[b[0]] = true; });
     SECTIONS.forEach(function (s) { o.units[s] = true; });
@@ -1943,6 +1952,7 @@ var Logic = (function () {
     if (!SECTIONS.some(function (s) { return o.units[s]; })) { errors.push('至少要顯示一個分團。'); SECTIONS.forEach(function (s) { o.units[s] = true; }); }
     var t = src.text && typeof src.text === 'object' ? src.text : {};
     Object.keys(OFFICIAL_TEXT).forEach(function (k) {
+      if (t[k] === undefined) return; // 沒給的沿用預設內容；給空字串才是清空
       var v = officialText_(t[k]);
       if (v.length > OFFICIAL_TEXT[k]) { errors.push('文字太長（最多 ' + OFFICIAL_TEXT[k] + ' 字）。'); v = v.slice(0, OFFICIAL_TEXT[k]); }
       o.text[k] = v;
@@ -2128,7 +2138,10 @@ var Logic = (function () {
       var place = clean(r[h.place]).replace(/\s+/g, ' ');
       if (!marked.length && !gtext && !place) continue; // 連假、節日
       var groups = marked.length ? SECTIONS.filter(function (s) { return marked.indexOf(s) >= 0; }) : calGroupsFromText_(gtext);
-      var group = gtext || (groups.length === SECTIONS.length ? '全團' : groups.map(function (s) { return SECTION_FULL[s] || s; }).join('、'));
+      // 分團欄的▲才算數（空格＝沒參加，附錄第 112 點）；團群欄的文字和▲對不上時（例如寫「羅浮以上」但行義也打了▲），改用▲寫出團群
+      var textGroups = calGroupsFromText_(gtext);
+      var agree = !marked.length || (textGroups.length === groups.length && textGroups.every(function (s) { return groups.indexOf(s) >= 0; }));
+      var group = gtext && agree ? gtext : (groups.length === SECTIONS.length ? '全團' : groups.length ? groups.map(function (s) { return SECTION_FULL[s] || s; }).join('、') : gtext);
       if (CAL_UNIT_HEAD[group]) group = SECTION_FULL[CAL_UNIT_HEAD[group]] || group;
       var d = parseCalDate_(dtext, year);
       var wk = d.date ? weekOf_(d.date) + (d.end ? '～' + weekOf_(d.end) : '') : (week >= 0 ? clean(r[week]).replace(/\\/g, '') : '');

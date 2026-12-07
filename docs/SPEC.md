@@ -1213,3 +1213,18 @@ docs/TESTING.md（手動）至少涵蓋：
     - **官網行事曆**：團長在「官網設定 → 行事曆試算表」貼雲端硬碟檔案網址（只存檔案ID：`official.calendarFile`，`Logic.driveFileId`）。後端 `readOfficialCalendar_`（Google 試算表用 `getDisplayValues`；.xlsx 用 `Utilities.unzip`＋`Logic.xlsxSheetList`／`xlsxSharedStrings`／`xlsxRows`）找第一張有「日期」「活動地點」表頭的工作表，`Logic.parseCalendar` 只取**日期、團群、地點**（試算表裡的活動內容、值日生有人名，一律不讀）；分團欄的 ▲ 等記號決定 `groups`，沒有記號時看團群欄（全團、○○以上）；連假節日（沒記號、沒團群、沒地點）不列；年份取表頭上方的「116年」或檔名；星期依日期重算。公開 `siteInfo.calendar`（`officialCalendar_`，快取 `PUB_CAL` 30 分鐘，只在官網設定存檔時清）；`siteInfo.official` 用 `publicOfficial_()` 拿掉檔案ID。`officialSave` 回傳 `calendar: { count, year, error }`。官網行事曆頁第一次先問「你要看哪個團群」（`#calAsk`，記在 `site:calSec`），之後表格（日期｜團群｜活動地點）與上方切換鈕；首頁近期行事曆依選的團群、分團頁只列該分團。沒設定或讀不到時照舊用系統的集會。
     - **活動報名要登入，首頁只能看**：官網首頁的活動區塊沒有按鈕、加註「報名要先登入團部系統」；活動報名頁按鈕改「登入後報名」；系統公開首頁沒登入時按鈕也是「登入後報名」。
     - 測試：`tests/calendar.test.js`（解析、xlsx、Google 試算表、公開資料不帶檔案ID）、`tests/calendar-fixture.js`（虛構行事曆）、`tests/web/official.js` ⑤；mock 新增 `drive.calFiles`、`Utilities.unzip`。
+110. **22 團的介紹先放進網站、「分團介紹」改「關於我們」、下載專區要登入（2026-12-07；團長：「先就找到的資訊把崇善童軍 22 團的資料加進去，我讓總團審核」「下載專區要登入才可以使用，我沒有要讓非團員及非團員家長使用」「分團介紹改關於我們」）**：後端版本 **2026-12-07c**（要重新部署，不用跑 setup）。
+    - **團介紹**：`DEFAULT_ABOUT`（TeamApi.js）改成整理好的 22 團介紹（團的由來：民國 53 年由萬大路玫瑰聖母堂的神父成立；民國 87 年 6 月 15 日成立財團法人崇善童軍文教基金會；民國 113 年 60 週年團慶；五個分團與年齡；五大特色；一年的活動；怎麼加入）。來源：公開報導（搜尋結果摘要）與團長雲端硬碟的兩份 2027 招生簡報。**不放任何個人姓名**（創辦神父也不寫名字）。`siteValues_()`：試算表裡的「認識 22 團」還有「【這是範本」時改用預設內容（不寫正式試算表）。官網文字的預設 `Logic.OFFICIAL_DEFAULT_TEXT`（標語、副標、加入我們、聯絡方式、頁尾）；`normalizeOfficial` 沒給的文字沿用預設、給空字串才清空。**待總團審核**，改了之後以後台存的為準。沒有寫進去的：團集會的確切地址（「樹屋」在哪裡沒有公開資料）、招生名額、電話、email。
+    - **關於我們**：官網導覽列只剩一個「關於我們」（`units/`，原「分團介紹」）：最上面是團介紹（`#aboutText`），下面是五個分團；首頁「認識 22 團」按鈕改成「關於我們」。`about/` 頁保留（舊連結）。官網設定的頁面名稱「關於我們（分團介紹）」。
+    - **下載專區要登入**：公開資料 `siteInfo.official` 不再帶 `downloads`（`publicOfficial_`）；新的登入後 API `downloadList`（`apiDownloadList_`，條件和活動報名一樣：`accountSections_(who)` 有分團＝團長、服務員或綁定在團／體驗孩子的帳號；審核中的人回 `eligible: false`）。官網下載專區頁只有「登入後查看」（`web/#downloads`）。系統 `renderDownloads()`（`#downloads`，沒登入先請他登入、`pendingDl` 登入後直接打開；我的頁 `#dlEntry`／`#dlGo`）。雲端硬碟連結本身是「知道連結的人可檢視」，系統只是不公開列出。
+    - 測試：`tests/about22.test.js`、`tests/web/downloads.js`。
+111. **外部審查的三項修正（2026-12-07；團長轉來的審查意見）**：後端版本仍是 **2026-12-07c**（和第 110 點一起部署，不用跑 setup）。
+    - **`adminAdd` 套用候選篩選**：和 `adminCandidates` 用同一個 `candidateFilter_(who)`；不符合（其他分團的家長、審核中的帳號、童軍本人帳號）回 `FORBIDDEN`＋`ADMIN_ADD_OUT_OF_SCOPE` 說明，不寫入。最高管理員、總團照舊看得到、加得到全部（和清單一致）。
+    - **繳費方式只給可以報名的帳號**：`eventList` 的 `payInfo` 只在 `eligible`（`canRegisterEvents_`：團長、服務員或綁定在團／體驗孩子的帳號）時回傳；審核中的帳號、訪客（`siteInfo.events`）都不帶。
+    - **審核中服務員的說明文字**：我的頁「如何要求刪除資料」第一行改用 `unbindHint(me, staffApplicant)`：只有畫面上真的有「解除綁定」按鈕（綁了非本人的孩子）時才提；審核中的服務員、還沒有孩子的家長改說明「要撤回申請請聯絡團長」；審核中的服務員下一行說「刪除你的全部資料」。
+    - 確認：`pageOk('line')` 一律 true 是刻意的（每個管理員都可以連結自己的 LINE 收通知；後端 `lineStart`／`lineUnlink` 另外檢查 `linkLine` 權限）。
+    - 測試：`tests/review3.test.js`；`tests/sections.test.js` 改成分團團長不能直接加審核中的帳號、最高管理員可以。
+112. **官網行事曆的團群以 ▲ 為準（2026-12-07；團長：「如果是空格（沒有三角形）代表是單團群的活動」「空格＝沒參加」「行事曆要注意一下」）**：後端版本 **2026-12-07d**（和第 110、111 點一起部署，不用跑 setup）。
+    - 分團欄**空格＝那個分團沒參加**（維持第 109 點的做法）：只有打記號（▲、□、*）的分團算參加；選了某團群時，沒打記號的活動不列。團群欄、分團欄都空白的列（例如只有服務員、家長的活動）只在「全部」看得到。
+    - 團群欄的文字和 ▲ 對不上時（實際檔案 3/13～3/14 團群寫「羅浮以上」，但行義、羅浮都打了 ▲），顯示的團群改用 ▲ 寫出（「行義童軍、羅浮童軍」；五個都打＝「全團」）；對得上時沿用團群欄原文字（例如「童軍以上」「幼童軍」）。`Logic.parseCalendar` 用 `calGroupsFromText_` 比對。
+    - 測試：`tests/calendar.test.js`「▲優先於團群欄文字」。

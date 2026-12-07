@@ -914,7 +914,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-07b';
+const APP_VERSION = '2026-12-07d';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1668,6 +1668,40 @@ async function renderInfo(kind, opt) {
   }
 }
 
+/**
+ * 下載專區（附錄第 110 點）：團的表單與文件只給團員與家長（含團長、服務員）。
+ * 沒登入時請他先登入；後端 downloadList 再確認是不是 22 團的人，檔案網址只在這裡回傳。
+ */
+async function renderDownloads() {
+  setHash('#downloads'); infoChrome(state.me && state.mode !== 'admin' ? 'mine' : 'home'); scrollTop();
+  const back = '<button class="back" id="infoBack">← 返回</button>';
+  const wireBack = () => { $('#infoBack').onclick = () => (state.me ? route() : renderHome()); };
+  if (!signedIn()) {
+    $app.innerHTML = `${back}<section class="card" id="dlCard"><h2>下載專區</h2>
+      <p>下載專區的表單與文件只給 22 團的團員與家長（含團長、服務員）使用，請先登入。</p>
+      <button class="btn cta" id="dlLogin">登入</button>
+      <p class="muted small" style="margin-bottom:0">還沒有帳號：登入畫面按「註冊新帳號」送出申請，團長審核通過後就能使用。</p></section>`;
+    wireBack();
+    $('#dlLogin').onclick = () => { pendingDl.set(); renderLogin({ notice: '請先登入，登入後會直接打開下載專區。' }); };
+    return;
+  }
+  loading();
+  let d;
+  try { d = await api('downloadList'); }
+  catch (e) {
+    if (e.code === 'SESSION_EXPIRED') return;
+    $app.innerHTML = `${back}<section class="card"><div class="msg err">${esc(errText(e))}</div><button class="btn" id="dlRetry">再試一次</button></section>`;
+    wireBack(); $('#dlRetry').onclick = () => renderDownloads(); return;
+  }
+  const safe = (u) => (/^https:\/\//.test(String(u || '')) ? u : '');
+  $app.innerHTML = `${back}<section class="card" id="dlCard"><h2>下載專區</h2>
+    ${!d.eligible ? `<div class="msg warn">${esc(d.notice)}</div>`
+      : d.items.length ? d.items.map((x) => `<div class="list-row dl-row"><span class="grow"><span class="t">${esc(x.title)}</span>${x.note ? `<br><span class="s">${esc(x.note)}</span>` : ''}</span>${safe(x.url) ? `<a class="btn alt small" style="margin-top:0" rel="noopener" target="_blank" href="${esc(safe(x.url))}">開啟檔案</a>` : ''}</div>`).join('')
+      : '<p class="muted" style="margin:0">目前沒有檔案。</p>'}</section>
+    <p class="muted small center">檔案放在團的雲端硬碟，請不要轉傳給團外的人。</p>`;
+  wireBack();
+}
+
 /** 頁面內的「填一句話」視窗（取代 prompt；LINE 等 App 內建瀏覽器可能不顯示 prompt）。按送出才呼叫 onOk(文字) */
 function askNote(title, hint, placeholder, okText, onOk) {
   openSheet(`<h2>${title}</h2><p class="muted small">${hint}</p>
@@ -2275,6 +2309,8 @@ const pendingAward = {
 };
 
 /** LINE 關鍵字「點名」回覆的直達連結 #roll=集會ID（SPEC 附錄第 63 點）：登入後直接打開那一場的點名 */
+/** 從官網「下載專區」過來（web/#downloads）、還沒登入：登入後直接打開下載專區（附錄第 110 點） */
+const pendingDl = { get() { try { return sessionStorage.getItem('pendingDl'); } catch (e) { return null; } }, set() { try { sessionStorage.setItem('pendingDl', '1'); } catch (e) {} }, clear() { try { sessionStorage.removeItem('pendingDl'); } catch (e) {} } };
 const pendingRoll = {
   get() { try { return sessionStorage.getItem('pendingRoll'); } catch (e) { return null; } },
   set(v) { try { sessionStorage.setItem('pendingRoll', v); } catch (e) {} },
@@ -2350,6 +2386,10 @@ async function start() {
     else if (id) return renderInfo('events', { only: id });
   }
   if (h === '#login') { setHash(''); if (!store.get('token')) return renderLogin(); }
+  if (h === '#downloads') { // 下載專區要登入（附錄第 110 點）
+    if (!store.get('token')) return renderDownloads();
+    pendingDl.set(); setHash('');
+  }
   if (h === '#home' || h === '#catalog') return renderHome();
   if (h === '#progress' || h === '#badges') return renderCatalog(h.slice(1), { sec: '小狼', replace: true }); // 舊網址與 LINE 選單：小狼（轉到官網）
   // 分團網址（附錄第 73 點④）：#scout、#scout/progress、#scout/badges
@@ -2398,7 +2438,8 @@ async function start() {
   state.allMode = back ? !!back.allMode : (state.mode === 'admin' && isTopAdmin());
   if (state.allMode && !back) state.admin = { tab: 'allview', page: null };
   const pe = pendingEvent.get();
-  if (pe) { pendingEvent.clear(); return renderEventForm(pe); } // 從活動頁按「我要報名」過來的，登入後直接開報名表
+  if (pe) { pendingEvent.clear(); return renderEventForm(pe); }
+  if (pendingDl.get()) { pendingDl.clear(); return renderDownloads(); } // 從活動頁按「我要報名」過來的，登入後直接開報名表
   const pa = pendingAward.get();
   if (pa) {
     pendingAward.clear();
@@ -3005,6 +3046,17 @@ function viewStamps(d) {
 }
 
 // ───── 我的資料 ─────
+/**
+ * 「如何要求刪除資料」的第一行：只有畫面上真的有「解除綁定」按鈕（綁了非本人的孩子）時才提它（附錄第 111 點）。
+ * 審核中的服務員、還沒有孩子的家長看不到那個按鈕，改說明怎麼撤回申請。
+ */
+function unbindHint(me, staffApplicant) {
+  if (me.isScoutSelf) return '・要修改或刪除資料：請告訴家長或團長。<br>';
+  if (staffApplicant) return '・你的服務員申請還在審核中；要撤回申請，請聯絡團長。<br>';
+  if (me.cubs.some((c) => c.relation !== '本人')) return '・不想再查看：按上方「解除綁定」，孩子的紀錄不受影響。<br>';
+  if (!me.cubs.length) return (me.requests || []).some((r) => r.status === '待審核') ? '・你的申請還在審核中；要撤回申請，請聯絡團長。<br>' : '';
+  return '';
+}
 async function renderMine() {
   const me = state.me;
   loading();
@@ -3035,6 +3087,7 @@ async function renderMine() {
           <label>再輸入一次新密碼</label><input name="newPassword2" type="password" autocomplete="new-password" required>
           <button class="btn" type="submit">修改密碼</button><div class="out"></div></form></details>
     </section>
+    ${me.role || me.cubs.length ? `<section class="card" id="dlEntry"><h2>下載專區</h2><p class="muted small" style="margin-top:0">團的表單與文件，只給團員與家長。</p><button class="btn alt" id="dlGo">打開下載專區</button></section>` : ''}
     <section class="card"><h2>${staffApplicant ? '我的申請' : me.isScoutSelf ? '綁定的本人資料' : me.consentAudience && !me.cubs.some((c) => c.relation !== '本人') ? '我的團員資料' : '綁定的孩子'}</h2>
       ${staffApplicant ? '' : me.cubs.length ? me.cubs.map((c) => `
         <div class="unit" style="padding:14px">
@@ -3085,8 +3138,8 @@ async function renderMine() {
       <details><summary class="fold">看完整內容（第 ${esc(own ? own.version : '')} 版）</summary>
         <div class="consent">${esc(own ? own.content : '')}</div></details>
       <h3>如何要求刪除資料？</h3>
-      <p class="small">${me.isScoutSelf ? '・要修改或刪除資料：請告訴家長或團長。<br>' : me.cubs.some((c) => c.relation !== '本人') || !me.cubs.length ? '・不想再查看：按上方「解除綁定」，孩子的紀錄不受影響。<br>' : ''}
-        ・要刪除你的帳號，或刪除${me.isScoutSelf || me.consentAudience ? '你' : '孩子'}的全部資料：請聯絡團長，團長會在後台處理並告訴你結果。<br>
+      <p class="small" id="delHow">${unbindHint(me, staffApplicant)}
+        ・要刪除你的帳號，或刪除${me.isScoutSelf || me.consentAudience || staffApplicant ? '你' : '孩子'}的全部資料：請聯絡團長，團長會在後台處理並告訴你結果。<br>
         ・資料有錯誤需要更正：也請聯絡團長。</p>
     </section>
     <section class="card"><div class="row-flex"><button class="btn ghost small" id="toProgress">進程查詢</button>${mineBadgeSec ? `<button class="btn ghost small" id="toBadges">${esc(BL(mineBadgeSec))}查詢</button>` : ''}<button class="btn ghost small" id="toHome">查詢首頁</button></div>
@@ -3113,6 +3166,7 @@ async function renderMine() {
     msg(out, `已為「${r.cubName}」建立童軍本人帳號：${r.username}，現在孩子可以用這個帳號登入查看自己的資料。`, 'ok');
     $('#fScoutSelf').reset();
   });
+  { const dg = $('#dlGo'); if (dg) dg.onclick = () => { if (canLeave()) renderDownloads(); }; }
   bindForm($('#fn'), async (fd, out) => {
     await api('updateNickname', { nickname: fd.get('nickname') });
     state.me.nickname = fd.get('nickname').trim();
@@ -5782,6 +5836,7 @@ renderInfo = navWrap('renderInfo', renderInfo);
 if (IN_GAS) renderCatalog = navWrap('renderCatalog', renderCatalog); // GitHub 版是轉到官網，不留返回紀錄（附錄第 108 點）
 renderSectionPage = navWrap('renderSectionPage', renderSectionPage);
 renderEventForm = navWrap('renderEventForm', renderEventForm);
+renderDownloads = navWrap('renderDownloads', renderDownloads);
 renderParent = navWrap('renderParent', renderParent);
 renderAdmin = navWrap('renderAdmin', renderAdmin);
 NAV_GUEST.forEach((n) => { if (n === 'renderLogin') renderLogin = navWrap(n, renderLogin); else if (n === 'renderForgot') renderForgot = navWrap(n, renderForgot);
