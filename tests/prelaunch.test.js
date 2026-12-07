@@ -78,10 +78,24 @@ test('A：分團團長可以替自己分團的家長、服務員產生臨時碼�
 test('A：已架設的系統（權限設定分頁沒有這一列）直接用預設；權限設定可以把它關掉', () => {
   const { env, call, L, O, reg } = world();
   reg('mom01', ['測試小狼甲']);
-  // 模擬舊版 setup 產生的權限設定分頁：沒有新的那一列
+  // 模擬舊版 setup 產生的權限設定分頁：真的把試算表裡 tab_tempcode 那一列拿掉（附錄第 116 點）
+  const sh = env.ss.getSheetByName('權限設定');
+  assert.ok(sh, '有權限設定分頁');
+  const before = sh.data.length;
+  sh.data = sh.data.filter((r) => !r || r[0] !== 'tab_tempcode');
+  assert.equal(sh.data.length, before - 1, '確實拿掉了一列');
+  assert.ok(!env.rows('權限設定').some((r) => r[0] === 'tab_tempcode'));
   const rules = Logic.parsePermRules(Logic.defaultPermRows().filter((r) => r[0] !== 'tab_tempcode'), {});
   assert.equal(rules.tab_tempcode.level, '團長');
-  assert.equal(call(L, 'accountList').ok, true);
+  // 分團團長預設仍能看本分團帳號、產生臨時碼
+  const list = call(L, 'accountList');
+  assert.equal(list.ok, true, JSON.stringify(list));
+  assert.equal(list.scope, 'section');
+  const mom = list.accounts.find((x) => x.username === 'mom01');
+  assert.ok(mom);
+  const t = call(L, 'accountTempCode', { accountId: mom.accountId });
+  assert.equal(t.ok, true, JSON.stringify(t));
+  assert.ok(!env.rows('權限設定').some((r) => r[0] === 'tab_tempcode'), '沒有自己補回那一列（不用跑 setup）');
   const save = call(O, 'permSettingsSave', { updates: [{ id: 'tab_tempcode', level: '停用' }] });
   assert.equal(save.ok, true, JSON.stringify(save));
   assert.equal(call(L, 'accountList').code, 'FORBIDDEN');
@@ -104,12 +118,14 @@ test('8：系統網址只有一個來源（DEFAULT_WEB_URL），臨時碼、通�
 test('B：官網資訊四欄，有勾而且有內容才公開；舊設定的聯絡方式自動搬過來、拿掉「或在本頁線上申請」', () => {
   const d = Logic.defaultOfficial();
   assert.deepEqual(Logic.OFFICIAL_INFO.map((x) => x[0]), ['contact', 'fee', 'time', 'place']);
-  assert.equal(d.info.contact.show, true);
+  assert.equal(d.info.contact.show, false, '四欄預設一律不顯示（附錄第 116 點），團長自己勾');
+  assert.notEqual(d.info.contact.text, '', '聯絡方式先放建議文字');
   assert.deepEqual([d.info.fee, d.info.time, d.info.place], [{ text: '', show: false }, { text: '', show: false }, { text: '', show: false }]);
   assert.ok(!('contact' in d.text), '聯絡方式不在 text 裡了');
   // 舊版設定
   const old = Logic.normalizeOfficial({ text: { contact: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」，或在本頁線上申請。\n設立單位：財團法人崇善童軍文教基金會' } });
-  assert.deepEqual(old.info.contact, { text: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。', show: true });
+  assert.deepEqual(old.info.contact, { text: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。', show: false }, '搬過來的也不顯示');
+  assert.equal(Logic.normalizeOfficial({ info: { contact: '純文字的舊格式' } }).info.contact.show, false);
   assert.equal(Logic.normalizeOfficial({ text: { contact: '' } }).info.contact.show, false);
   // 勾了但空白 → 不顯示；太長 → 錯誤
   assert.equal(Logic.normalizeOfficial({ info: { fee: { text: ' ', show: true } } }).info.fee.show, false);
@@ -223,4 +239,60 @@ test('12：加入我們的年齡交界怎麼選、詞典有榮譽章、升團、
   for (const f of [join, glo]) assert.doesNotMatch(f, /Rick/);
   assert.match(join, /id="infoCard" hidden/);
   assert.doesNotMatch(join, /contactText/);
+});
+
+test('M1（附錄第 116 點）：分團團長的帳號清單只看得到本分團的孩子與本分團的身分', () => {
+  const { env, call, L, O, v, login, viaInvite } = world();
+  // 同一位家長在小狼、稚齡各有一個孩子
+  assert.equal(env.api({ action: 'register', identity: '家長', childNames: ['測試小狼甲', '測試稚齡乙'], childSections: ['小狼', '稚齡'], username: 'mom01', password: 'mom01pass12', nickname: 'mom01', consentVersion: v, agree: true }).ok, true);
+  const BL = viaInvite({ section: '稚齡', role: '團長', name: '測試稚齡團長' }, 'beaver01');
+  const approveAll = (tok, sec) => {
+    const items = env.api({ action: 'requestList', token: tok, _sec: sec }).items;
+    items.forEach((r) => { const x = env.api({ action: 'requestApprove', token: tok, _sec: sec, requestId: r.requestId, mode: 'new', squad: sec === '小狼' ? '一小隊' : '', joinDate: '2026-11-01' }); assert.equal(x.ok, true, JSON.stringify(x)); });
+  };
+  approveAll(L, '小狼'); approveAll(BL, '稚齡');
+  // 同一個人也是稚齡的服務員
+  const add = env.api({ action: 'staffSave', token: O, accountId: call(O, 'accountList').accounts.find((x) => x.username === 'mom01').accountId, section: '稚齡', role: '服務員', name: '測試稚齡服務員' });
+  const all = call(O, 'accountList').accounts.find((x) => x.username === 'mom01');
+  assert.deepEqual(all.cubs.slice().sort(), ['測試小狼甲', '測試稚齡乙'], '總團看得到全部');
+  const cub = call(L, 'accountList');
+  assert.equal(cub.scope, 'section');
+  const m = cub.accounts.find((x) => x.username === 'mom01');
+  assert.deepEqual(m.cubs, ['測試小狼甲'], '小狼團長看不到稚齡的孩子');
+  assert.ok(!/稚齡/.test(m.role), '小狼團長看不到稚齡的身分：' + m.role);
+  assert.ok(!JSON.stringify(cub).includes('測試稚齡乙'));
+  const bv = env.api({ action: 'accountList', token: BL, _sec: '稚齡' });
+  const b = bv.accounts.find((x) => x.username === 'mom01');
+  assert.deepEqual(b.cubs, ['測試稚齡乙']);
+  assert.ok(!JSON.stringify(bv).includes('測試小狼甲'), '稚齡團長看不到小狼的孩子');
+  if (add.ok) assert.match(b.role, /服務員/, '本分團的身分照常顯示');
+  // 其他給分團團長的清單：待審核、批次預覽都只有本分團（或未指定）的申請
+  assert.equal(env.api({ action: 'register', identity: '家長', childNames: ['測試小狼丙', '測試稚齡丁'], childSections: ['小狼', '稚齡'], username: 'dad01', password: 'dad01pass12', nickname: 'dad01', consentVersion: v, agree: true }).ok, true);
+  const rl = call(L, 'requestList');
+  assert.ok(JSON.stringify(rl).includes('測試小狼丙'));
+  assert.ok(!JSON.stringify(rl).includes('測試稚齡丁'), '小狼的待審核清單沒有稚齡的孩子');
+  const pv = call(L, 'requestApproveBatch', { requestIds: rl.items.map((x) => x.requestId), preview: true });
+  assert.ok(!JSON.stringify(pv).includes('測試稚齡丁'));
+  void login;
+});
+
+test('批次連結預覽帶申請人稱呼：兩筆同名看得出是誰申請的', () => {
+  const { env, call, L, v } = world();
+  call(L, 'cubSave', { name: '測試小宇', squad: '一小隊', joinDate: '2025-01-01' });
+  const reg = (u, nick) => env.api({ action: 'register', identity: '家長', childNames: ['測試小宇'], childSections: ['小狼'], username: u, password: u + 'pass12', nickname: nick, consentVersion: v, agree: true });
+  assert.equal(reg('mom01', '小宇媽媽').ok, true);
+  assert.equal(reg('dad01', '小宇爸爸').ok, true);
+  const ids = call(L, 'requestList').items.map((x) => x.requestId);
+  const pv = call(L, 'requestApproveBatch', { requestIds: ids, linkSame: true, preview: true });
+  assert.deepEqual(pv.willLink.map((x) => x.nickname).sort(), ['小宇媽媽', '小宇爸爸']);
+  assert.ok(pv.willLink.every((x) => x.cubName === '測試小宇'));
+  const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
+  assert.match(html, /'的申請）' : ''\} → 團員/, '網頁顯示「（稱呼的申請）→ 團員」');
+});
+
+test('M3、窄螢幕、註冊密碼：網頁原始碼檢查', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
+  assert.match(html, /hero\.insertAdjacentHTML\('beforeend', `<p class="msg info small" id="otherKids">/, '還有 X 的提示在孩子卡裡');
+  assert.match(html, /<span class="kw-l">切換孩子<\/span><span class="kw-s">切換<\/span>/);
+  assert.match(html, /function dropDraftPw\(screen\)/);
 });

@@ -106,6 +106,45 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
   assert.match(await page.locator('#lineTip').innerText(), /用預設瀏覽器開啟/);
   await context.close();
 
+  // ═════ 附錄第 116 點：360 寬 Android 的頁首、「還有 X」在孩子卡正下方 ═════
+  ({ context, page } = await ctxOf({ width: 360, height: 780 }));
+  await login(page, 'mom01', 'mompass12');
+  await page.locator('#otherKids').waitFor();
+  assert.equal(await page.locator('.hero #otherKids').count(), 1, '提示在孩子卡裡');
+  await page.waitForTimeout(400); // 等公告、活動插進來
+  {
+    const order = await page.evaluate(() => {
+      const k = document.querySelector('#otherKids').getBoundingClientRect().top;
+      const others = [...document.querySelectorAll('#app > section.card:not(.hero), #app > .card:not(.hero)')].map((e) => e.getBoundingClientRect().top);
+      return { k, min: Math.min(...others) };
+    });
+    assert.ok(order.k < order.min, '「還有 X」在公佈欄等卡片上面 ' + JSON.stringify(order));
+  }
+  {
+    const t = await page.evaluate(() => { const h = document.getElementById('title'); const r = h.getBoundingClientRect(); return { sw: h.scrollWidth, cw: h.clientWidth, h: r.height, text: h.textContent }; });
+    assert.ok(t.sw <= t.cw + 1, '標題沒有被截斷 ' + JSON.stringify(t));
+    assert.ok(t.h < 40, '標題只有一行 ' + JSON.stringify(t));
+    assert.ok(await page.locator('#cubSelLabel .kw-s').isVisible(), '窄螢幕顯示「切換」');
+    assert.ok(await page.locator('#cubSelLabel .kw-l').isHidden());
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(sw <= 360, '沒有橫向捲動 ' + sw);
+  }
+  if (SHOT) await page.screenshot({ path: path.join(SHOT, 'pre-parent-360.png') });
+  // 註冊暫存的密碼：離開註冊流程（回首頁）就清掉，返回鍵紀錄裡的也一樣
+  {
+    const r = await page.evaluate(() => {
+      const ctx = { username: 'x', password: 'abcd1234', password2: 'abcd1234' };
+      signupDraft.password = 'abcd1234'; signupDraft.password2 = 'abcd1234'; signupDraft.username = 'x';
+      navEntries.push({ name: 'renderSignup2', args: [ctx], snap: {}, key: 'test' });
+      dropDraftPw('renderSignup3');
+      const kept = signupDraft.password;
+      renderHome();
+      return { kept, pw: signupDraft.password, pw2: signupDraft.password2, user: signupDraft.username, ctx: ctx.password };
+    });
+    assert.deepEqual(r, { kept: 'abcd1234', pw: undefined, pw2: undefined, user: 'x', ctx: undefined });
+  }
+  await context.close();
+
   // ═════ 分團團長的帳號頁：只列自己分團、只能產生臨時碼、提醒會登出所有裝置（決定 A、第 8 項） ═════
   ({ context, page } = await ctxOf({ width: 390, height: 844 }));
   await login(page, 'leader01', 'leaderpass1');
@@ -117,6 +156,8 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
   const rows = await page.locator('#list .list-row').allInnerTexts();
   assert.equal(rows.length, 1, rows.join('|'));
   assert.match(rows[0], /mom01/);
+  assert.match(rows[0], /測試小狼甲/);
+  assert.doesNotMatch(rows[0], /測試稚齡乙/, '小狼團長看不到同一位家長在稚齡的孩子（附錄第 116 點）');
   await page.locator('#list [data-m]').click();
   await page.locator('.sheet #tcWarn').waitFor();
   assert.match(await page.locator('.sheet #tcWarn').innerText(), /所有裝置登出/);

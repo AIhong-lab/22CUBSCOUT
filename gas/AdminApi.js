@@ -974,14 +974,19 @@ registerAdmin_('inviteVoid', 'manageInvites', function (req, who) {
 });
 
 registerAdmin_('accountList', 'manageAccounts', function (req, who) {
-  var scoped = who.acctScope === 'section', inSec = scoped ? sectionAccountFilter_() : null;
+  var scoped = who.acctScope === 'section', inSec = scoped ? sectionAccountFilter_() : null, sec = curSec_();
+  // 分團模式（附錄第 116 點）：只列本分團的孩子、本分團的身分，不透露同一位家長在其他分團的孩子或職務
   var cubs = {};
-  loadCubs_().forEach(function (c) { cubs[c.cubId] = c.name; });
+  loadCubs_().forEach(function (c) { if (!scoped || c.section === sec) cubs[c.cubId] = c.name; });
   var bound = {};
-  loadBindings_().forEach(function (b) { (bound[b.accountId] = bound[b.accountId] || []).push(cubs[b.cubId] || '（已刪除）'); });
-  // [修補] 彙整全分團身分（不只目前分團），避免在別的分團管理帳號時漏看角色
+  loadBindings_().forEach(function (b) {
+    if (scoped && !cubs[b.cubId]) return;
+    (bound[b.accountId] = bound[b.accountId] || []).push(cubs[b.cubId] || '（已刪除）');
+  });
+  // [修補] 彙整全分團身分（不只目前分團），避免在別的分團管理帳號時漏看角色；分團模式只列本分團
   var roleList = {};
   loadAdminRows_().forEach(function (a) {
+    if (scoped && (a.role === Logic.CENTRAL || a.section !== sec)) return;
     var label = a.role === Logic.CENTRAL ? Logic.CENTRAL : (a.section === Logic.DEFAULT_SECTION ? a.role : a.section + '・' + a.role);
     (roleList[a.accountId] = roleList[a.accountId] || []).push(label);
   });
@@ -1459,11 +1464,13 @@ registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
 function planApproveBatch_(ids, linkSame) {
   var byName = {}, seenNew = {}, plan = [];
   secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (byName[c.name] = byName[c.name] || []).push(c); });
-  var reqs = loadRequests_();
+  var reqs = loadRequests_(), accs = accountsById_(), nickOf = {};
   ids.forEach(function (id) {
     var r = reqs.filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
     if (!r) return;
     var name = r.name || '';
+    // 預覽帶申請人稱呼（附錄第 116 點）：兩筆同名時看得出是誰申請的
+    nickOf[id] = (accs[r.accountId] || {}).nickname || '';
     if (r.type === '服務員') { plan.push({ requestId: id, name: name || '（沒有姓名）', action: 'skip', reason: '服務員申請請個別核准' }); return; }
     if (!name) { plan.push({ requestId: id, name: '（沒有姓名）', action: 'skip', reason: '請個別處理' }); return; }
     if (r.type === '本人' && Logic.ADULT_SELF_SECTIONS.indexOf(curSec_()) < 0) { plan.push({ requestId: id, name: name, action: 'skip', reason: '本人申請要切到羅浮後台核准' }); return; }
@@ -1475,6 +1482,7 @@ function planApproveBatch_(ids, linkSame) {
     seenNew[name] = true;
     plan.push({ requestId: id, name: name, action: 'new' });
   });
+  plan.forEach(function (x) { x.nickname = nickOf[x.requestId] || ''; });
   return plan;
 }
 
@@ -1482,7 +1490,7 @@ registerAdmin_('requestApproveBatch', 'reviewRequests', function (req, who) {
   var ids = (Array.isArray(req.requestIds) ? req.requestIds : []).map(Logic.clean).filter(String).slice(0, 100);
   if (!ids.length) throw new ApiError(ERR.BAD_INPUT, '請先勾選要核准的申請。');
   var linkSame = req.linkSame === true;
-  var pub = function (x) { return { name: x.name, cubName: x.cubName, squad: x.squad, status: x.status, reason: x.reason }; };
+  var pub = function (x) { return { name: x.name, nickname: x.nickname, cubName: x.cubName, squad: x.squad, status: x.status, reason: x.reason }; };
   if (req.preview === true) {
     var pv = planApproveBatch_(ids, linkSame);
     return {

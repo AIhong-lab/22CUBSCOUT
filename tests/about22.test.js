@@ -37,7 +37,7 @@ test('官網文字有預設內容；沒給的沿用預設、給空字串才清�
   assert.match(d.text.tagline, /\S/);
   // 聯絡方式搬到官網資訊四欄（附錄第 115 點）
   assert.match(d.info.contact.text, /崇善童軍北市22團/);
-  assert.equal(d.info.contact.show, true);
+  assert.equal(d.info.contact.show, false, '預設不顯示，團長自己勾（附錄第 116 點）');
   Object.keys(Logic.OFFICIAL_TEXT).forEach((k) => assert.ok(d.text[k].length <= Logic.OFFICIAL_TEXT[k], k));
   assert.deepEqual(Logic.normalizeOfficial({ text: { tagline: '自己的標語' } }).info.contact, d.info.contact);
   assert.deepEqual(Logic.normalizeOfficial({ info: { contact: { text: '', show: true } } }).info.contact, { text: '', show: false }, '空白就不顯示');

@@ -903,6 +903,16 @@ try {
   /* 右上角切換孩子：看得到的標籤 */
   .kidsw { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 16px; color: inherit; font-weight: 600; white-space: nowrap; }
   .kidsw select { width: auto; max-width: 52vw; margin: 0; }
+  .kidsw .kw-s { display: none; }
+  /* 360 寬的 Android（附錄第 116 點）：「22團」標題不換行、不被截斷，切換鈕縮短成「切換」、選單變窄 */
+  @media (max-width: 379px) {
+    header.top h1 { flex-shrink: 0; overflow: visible; text-overflow: clip; }
+    .kidsw { gap: 4px; min-width: 0; }
+    .kidsw .kw-l { display: none; }
+    .kidsw .kw-s { display: inline; }
+    .kidsw select { max-width: 34vw; min-width: 0; padding-left: 6px; padding-right: 22px; text-overflow: ellipsis; }
+    #headerRight { min-width: 0; flex-shrink: 1; }
+  }
 </style>
 </head>
 <body>
@@ -933,7 +943,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-07f';
+const APP_VERSION = '2026-12-07g';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -2140,6 +2150,16 @@ function renderForgot() {
  */
 let signupDraft = {};
 const SIGNUP_DRAFT_KEYS = ['childNames', 'childSections', 'nickname', 'staffSection', 'withKids', 'username', 'password', 'password2', 'remember', 'selfName'];
+/** 離開註冊流程（回首頁、切到登入、看公開頁…）就清掉暫存的密碼（附錄第 116 點）；其他欄位留著，回來不用重打 */
+const SIGNUP_SCREENS = ['renderSignup1', 'renderSignup2', 'renderSignupRover', 'renderSignup3'];
+function dropDraftPw(screen) {
+  if (SIGNUP_SCREENS.includes(screen)) return;
+  delete signupDraft.password; delete signupDraft.password2;
+  // 返回鍵紀錄裡的註冊畫面參數也一起清（參數物件和畫面共用，裡面也有密碼）
+  navEntries.forEach((e) => {
+    if (e && SIGNUP_SCREENS.includes(e.name)) (e.args || []).forEach((a) => { if (a && typeof a === 'object') { delete a.password; delete a.password2; } });
+  });
+}
 function draftInto(ctx) { SIGNUP_DRAFT_KEYS.forEach((k) => { if (signupDraft[k] !== undefined) ctx[k] = signupDraft[k]; }); return ctx; }
 /** 把表單目前的內容記下來（孩子的空白列也記，回來時列數一樣） */
 function keepDraft(form, ctx) {
@@ -2736,7 +2756,7 @@ function renderParentHeader() {
   let html = '';
   if (me.isScoutSelf) html += `<span class="pill st-進行中" style="margin-right:6px">本人帳號</span>`;
   // 兩個以上孩子：右上角的切換選單前面加看得到的標籤「切換孩子」（附錄第 115 點）
-  else if (me.cubs.length > 1) html += `<label class="kidsw" for="cubSel" id="cubSelLabel">切換孩子<select id="cubSel">${me.cubs.map((c) => `<option value="${esc(c.cubId)}" ${c.cubId === state.cubId ? 'selected' : ''}>${esc(c.name)}${new Set(me.cubs.map((x) => x.section)).size > 1 ? '（' + esc(secFull(c.section)) + '）' : ''}</option>`).join('')}</select></label>`;
+  else if (me.cubs.length > 1) html += `<label class="kidsw" for="cubSel" id="cubSelLabel"><span class="kw-l">切換孩子</span><span class="kw-s">切換</span><select id="cubSel">${me.cubs.map((c) => `<option value="${esc(c.cubId)}" ${c.cubId === state.cubId ? 'selected' : ''}>${esc(c.name)}${new Set(me.cubs.map((x) => x.section)).size > 1 ? '（' + esc(secFull(c.section)) + '）' : ''}</option>`).join('')}</select></label>`;
   if (me.role) html += `<button class="chip-btn" id="toAdmin">後台</button>`;
   setHeader(html);
   const sel = $('#cubSel');
@@ -2745,14 +2765,15 @@ function renderParentHeader() {
   if (ta) ta.onclick = () => { state.mode = 'admin'; route(); };
 }
 
-/** 兩個以上孩子：首頁提醒還有哪幾位、在右上角切換（附錄第 114 點） */
+/** 兩個以上孩子：首頁提醒還有哪幾位、在右上角切換（附錄第 114 點；第 116 點移到孩子卡正下方） */
 function otherKidsHint() {
   const me = state.me;
   if (!me || me.isScoutSelf || (me.cubs || []).length < 2) return;
   const others = me.cubs.filter((c) => c.cubId !== state.cubId);
   const hero = $('.hero');
   if (!hero || !others.length) return;
-  hero.insertAdjacentHTML('afterend', `<p class="msg info small" id="otherKids">還有 ${others.map((c) => esc(c.name) + '（' + esc(secFull(c.section || '小狼')) + '）').join('、')}，點右上角「切換孩子」。</p>`);
+  // 放在孩子卡裡最下面（附錄第 116 點）：公告、活動、繳費提醒是之後才插在孩子卡後面，放卡外會被擠到它們下面
+  hero.insertAdjacentHTML('beforeend', `<p class="msg info small" id="otherKids">還有 ${others.map((c) => esc(c.name) + '（' + esc(secFull(c.section || '小狼')) + '）').join('、')}，點右上角「切換孩子」。</p>`);
 }
 /** keep=true 時沿用已載入的資料（切換分頁不重新呼叫後端） */
 const mySecs = () => [...new Set(((state.me && state.me.cubs) || []).map((c) => c.section || '小狼'))];
@@ -4662,9 +4683,9 @@ const ADMIN_PAGES = {
       if (!pv.preview) { goAdmin('requests'); return; } // 舊後端不認得 preview：已經直接核准了
       const li = (arr, f) => arr.map((x) => `<li>${f(x)}</li>`).join('');
       openSheet(`<h2>確認批次核准</h2>
-        ${pv.willLink.length ? `<p><b>將連結到現有團員（${pv.willLink.length} 筆）</b></p><ul id="bLink">${li(pv.willLink, (x) => `${esc(x.name)} → 團員 ${esc(x.cubName)}${x.squad ? '（' + esc(x.squad) + '）' : ''}${x.status === '體驗' ? '・體驗者' : ''}`)}</ul>` : ''}
+        ${pv.willLink.length ? `<p><b>將連結到現有團員（${pv.willLink.length} 筆）</b></p><ul id="bLink">${li(pv.willLink, (x) => `${esc(x.name)}${x.nickname ? '（' + esc(x.nickname) + '的申請）' : ''} → 團員 ${esc(x.cubName)}${x.squad ? '（' + esc(x.squad) + '）' : ''}${x.status === '體驗' ? '・體驗者' : ''}`)}</ul>` : ''}
         ${pv.willNew.length ? `<p><b>將新增為團員（${pv.willNew.length} 筆）</b></p><ul id="bNew">${li(pv.willNew, (x) => esc(x.name))}</ul>` : ''}
-        ${pv.skipped.length ? `<p><b>會跳過、請個別處理（${pv.skipped.length} 筆）</b></p><ul id="bSkip">${li(pv.skipped, (x) => `${esc(x.name)}：${esc(x.reason)}`)}</ul>` : ''}
+        ${pv.skipped.length ? `<p><b>會跳過、請個別處理（${pv.skipped.length} 筆）</b></p><ul id="bSkip">${li(pv.skipped, (x) => `${esc(x.name)}${x.nickname ? '（' + esc(x.nickname) + '的申請）' : ''}：${esc(x.reason)}`)}</ul>` : ''}
         ${pv.willLink.length + pv.willNew.length ? `<button class="btn green" id="bGo">確定核准 ${pv.willLink.length + pv.willNew.length} 筆</button>` : '<p class="muted">沒有可以批次核准的申請，請個別處理。</p>'}`, (sh, close) => {
         const go = $('#bGo', sh);
         if (go) go.onclick = () => act(go, async () => {
@@ -6100,7 +6121,7 @@ function navWrap(name, fn) {
   navFns[name] = fn;
   return function (...args) {
     navDepth++;
-    try { navRecord(name, args); return fn.apply(this, args); } finally { navDepth--; }
+    try { if (navDepth === 1) dropDraftPw(name); navRecord(name, args); return fn.apply(this, args); } finally { navDepth--; }
   };
 }
 renderHome = navWrap('renderHome', renderHome);
@@ -6119,6 +6140,7 @@ NAV_GUEST.forEach((n) => { if (n === 'renderLogin') renderLogin = navWrap(n, ren
 /** 照著紀錄重畫，不再加紀錄 */
 function navRestore(entry) {
   navRestoring = true;
+  dropDraftPw(entry.name);
   try {
     const s = entry.snap;
     if (entry.name === 'renderParent' || entry.name === 'renderAdmin') {

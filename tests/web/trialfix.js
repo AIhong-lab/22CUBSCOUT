@@ -194,7 +194,7 @@ function world(opt) {
   await page.locator('#batchLink').check();
   await page.locator('#batchOk').click();
   await page.locator('.sheet #bLink').waitFor();
-  assert.match(await page.locator('.sheet #bLink').innerText(), /測試小狼己 → 團員 測試小狼己（一小隊）/);
+  assert.match(await page.locator('.sheet #bLink').innerText(), /測試小狼己（[^）]+的申請） → 團員 測試小狼己（一小隊）/);
   assert.match(await page.locator('.sheet #bNew').innerText(), /測試小狼丙[\s\S]*測試小狼丁/);
   assert.match(await page.locator('.sheet #bSkip').innerText(), /服務員申請請個別核准/);
   assert.equal(A.env.rows('綁定紀錄').length, 0, '確認前沒有寫入');

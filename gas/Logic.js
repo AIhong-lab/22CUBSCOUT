@@ -1934,8 +1934,8 @@ var Logic = (function () {
   function defaultOfficial() {
     var o = { theme: 'A', pages: {}, home: {}, units: {}, text: {}, info: {}, gallery: [], downloads: [], calendarFile: '' };
     Object.keys(OFFICIAL_DEFAULT_TEXT).forEach(function (k) { o.text[k] = OFFICIAL_DEFAULT_TEXT[k]; });
-    // 預設只有聯絡方式（團的 FB 粉絲專頁）顯示；收費、集會時間、地點留空不顯示
-    OFFICIAL_INFO.forEach(function (f) { var v = OFFICIAL_DEFAULT_INFO[f[0]] || ''; o.info[f[0]] = { text: v, show: !!v }; });
+    // 四欄預設一律不顯示（附錄第 116 點）：聯絡方式先放建議文字，團長自己勾「在官網顯示」才公開
+    OFFICIAL_INFO.forEach(function (f) { o.info[f[0]] = { text: OFFICIAL_DEFAULT_INFO[f[0]] || '', show: false }; });
     OFFICIAL_PAGES.forEach(function (p) { o.pages[p[0]] = true; });
     OFFICIAL_BLOCKS.forEach(function (b) { o.home[b[0]] = true; });
     SECTIONS.forEach(function (s) { o.units[s] = true; });
@@ -1974,12 +1974,12 @@ var Logic = (function () {
     var inf = src.info && typeof src.info === 'object' ? src.info : {};
     if (inf.contact === undefined && t.contact !== undefined) {
       var oldC = officialText_(t.contact).replace(/，或在本頁線上申請。/, '。').replace(/\n?設立單位：財團法人崇善童軍文教基金會$/, '').trim();
-      inf = Object.assign({}, inf, { contact: { text: oldC, show: !!oldC } });
+      inf = Object.assign({}, inf, { contact: { text: oldC, show: false } }); // 搬過來的也不顯示，由團長勾選
     }
     OFFICIAL_INFO.forEach(function (f) {
       var x = inf[f[0]];
       if (x === undefined) return;
-      if (!x || typeof x !== 'object') x = { text: x, show: true };
+      if (!x || typeof x !== 'object') x = { text: x, show: false };
       var v = officialText_(x.text);
       if (v.length > f[2]) { errors.push(f[1] + '太長（最多 ' + f[2] + ' 字）。'); v = v.slice(0, f[2]); }
       o.info[f[0]] = { text: v, show: x.show === true && !!v };

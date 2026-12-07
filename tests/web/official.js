@@ -144,6 +144,7 @@ const SHOT = process.env.SHOT_DIR;
   await page.uncheck('[data-grp=units][data-key=羅浮]');
   await page.fill('#ot-tagline', '日行一善，從小隊開始');
   await page.fill('#oi-contact', '請透過 22 團 LINE 官方帳號聯絡我們。');
+  await page.check('#oi-contact-show'); // 07g 起預設不勾，要自己勾才公開（附錄第 116 點）
   await page.click('[data-add=downloads]');
   await page.locator('#ol-downloads .orow input[data-f=title]').fill('入團報名表');
   await page.locator('#ol-downloads .orow input[data-f=url]').fill('ftp://bad.example/x');
