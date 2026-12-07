@@ -117,26 +117,21 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   function sheetRows(list) {
     return list.map((x) => `<div class="row"><span class="d">${calDate(x)}</span><span class="t">${x.place ? esc(x.place) : '<span class="muted">地點未定</span>'}</span><span class="tag">${esc(x.group || '全團')}</span></div>`).join('');
   }
-  /** 行事曆頁：先問要看哪個團群（記住選擇），之後可以用上方按鈕換 */
+  /** 行事曆頁：一打開就列出全部團群（附錄第 114 點，不用先選），上方按鈕可以只看某個團群（記住選擇） */
   function drawSheetCal(cal, o) {
     const un = (o && o.units) || {};
-    const opts = UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]).concat([['all', '全部團群']]);
+    const opts = [['all', '全部團群']].concat(UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]));
     const filter = $('#calFilter'), list = $('#calList');
-    const show = (v) => {
-      ls.set('site:calSec', v);
+    const show = (v, keep) => {
+      if (keep) ls.set('site:calSec', v);
       filter.hidden = false;
       filter.innerHTML = opts.map(([k, t]) => `<button type="button" data-v="${esc(k)}" aria-pressed="${k === v}">${esc(t)}</button>`).join('');
       const rows = v === 'all' ? cal : cal.filter((x) => x.groups.indexOf(v) >= 0);
       list.innerHTML = rows.length ? `<table class="tbl cal"><thead><tr><th>日期</th><th>團群</th><th>活動地點</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${calDate(x)}</td><td>${esc(x.group || '全團')}</td><td>${x.place ? esc(x.place) : '<span class="muted">未定</span>'}</td></tr>`).join('')}</tbody></table>` : empty('這個團群近期沒有排定的活動。');
     };
-    const ask = () => {
-      filter.hidden = true;
-      list.innerHTML = `<div class="ask" id="calAsk"><p class="q">你要看哪個團群的行事曆？</p><div class="chips">${opts.map(([k, t]) => `<button type="button" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
-    };
     const cur = ls.get('site:calSec');
-    if (cur && opts.some((x) => x[0] === cur)) show(cur); else ask();
-    const onPick = (ev) => { const b = ev.target.closest('button[data-v]'); if (b) show(b.dataset.v); };
-    filter.onclick = onPick; list.onclick = onPick;
+    show(cur && opts.some((x) => x[0] === cur) ? cur : 'all');
+    filter.onclick = (ev) => { const b = ev.target.closest('button[data-v]'); if (b) show(b.dataset.v, true); };
   }
 
   /** 篩選按鈕（全部＋顯示中的分團） */

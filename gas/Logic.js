@@ -1405,7 +1405,7 @@ var Logic = (function () {
 
   function validatePassword(pw, minLength, username) {
     pw = pw === null || pw === undefined ? '' : String(pw);
-    if (pw.length < minLength) return { ok: false, error: '密碼至少 ' + minLength + ' 個字元' };
+    if (pw.length < minLength) return { ok: false, error: '密碼至少 ' + minLength + ' 個字' };
     if (pw.length > 100) return { ok: false, error: '密碼太長' };
     if (isWeakPassword(pw, username)) return { ok: false, error: '這組密碼太常見或太簡單，容易被猜到，請換一組（建議混合英文與數字，不要和帳號相同）' };
     return { ok: true };
@@ -1901,7 +1901,7 @@ var Logic = (function () {
   // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
   /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
   var OFFICIAL_PAGES = [
-    ['about', '關於 22 團'], ['join', '加入我們'], ['units', '關於我們（分團介紹）'], ['calendar', '行事曆'], ['news', '公佈欄'],
+    ['about', '關於 22 團（舊網址，已併入「關於我們」）'], ['join', '加入我們'], ['units', '關於我們（分團介紹）'], ['calendar', '行事曆'], ['news', '公佈欄'],
     ['events', '活動報名'], ['progress', '進程與章查詢'], ['gallery', '活動花絮'], ['downloads', '下載專區']
   ];
   /** 首頁的區塊（可以個別關掉） */
@@ -1910,7 +1910,8 @@ var Logic = (function () {
     ['events', '活動報名'], ['join', '加入我們'], ['links', '其他頁面捷徑']
   ];
   var OFFICIAL_THEMES = [['A', '溫暖戶外風'], ['B', '清爽學校風'], ['C', '簡潔正式風']];
-  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200 };
+  // accountHelp：帳號問題（忘記密碼、等待審核）的聯絡方式，和官網「聯絡方式」分開（附錄第 114 點），沒有建議文字
+  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200, accountHelp: 300 };
   var OFFICIAL_LIST_MAX = 50;
   /** 官網文字的預設內容（附錄第 110 點）：依公開報導與本團招生簡報整理，請總團審核後到後台「官網設定」修改 */
   var OFFICIAL_DEFAULT_TEXT = {
@@ -1918,7 +1919,8 @@ var Logic = (function () {
     subtitle: '民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。',
     join: '各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。',
     contact: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」，或在本頁線上申請。\n設立單位：財團法人崇善童軍文教基金會',
-    footer: '民國 53 年成立｜財團法人崇善童軍文教基金會設立'
+    footer: '民國 53 年成立｜財團法人崇善童軍文教基金會設立',
+    accountHelp: ''
   };
   function defaultOfficial() {
     var o = { theme: 'A', pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [], calendarFile: '' };

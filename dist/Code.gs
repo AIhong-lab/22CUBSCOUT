@@ -1412,7 +1412,7 @@ var Logic = (function () {
 
   function validatePassword(pw, minLength, username) {
     pw = pw === null || pw === undefined ? '' : String(pw);
-    if (pw.length < minLength) return { ok: false, error: '密碼至少 ' + minLength + ' 個字元' };
+    if (pw.length < minLength) return { ok: false, error: '密碼至少 ' + minLength + ' 個字' };
     if (pw.length > 100) return { ok: false, error: '密碼太長' };
     if (isWeakPassword(pw, username)) return { ok: false, error: '這組密碼太常見或太簡單，容易被猜到，請換一組（建議混合英文與數字，不要和帳號相同）' };
     return { ok: true };
@@ -1908,7 +1908,7 @@ var Logic = (function () {
   // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
   /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
   var OFFICIAL_PAGES = [
-    ['about', '關於 22 團'], ['join', '加入我們'], ['units', '關於我們（分團介紹）'], ['calendar', '行事曆'], ['news', '公佈欄'],
+    ['about', '關於 22 團（舊網址，已併入「關於我們」）'], ['join', '加入我們'], ['units', '關於我們（分團介紹）'], ['calendar', '行事曆'], ['news', '公佈欄'],
     ['events', '活動報名'], ['progress', '進程與章查詢'], ['gallery', '活動花絮'], ['downloads', '下載專區']
   ];
   /** 首頁的區塊（可以個別關掉） */
@@ -1917,7 +1917,8 @@ var Logic = (function () {
     ['events', '活動報名'], ['join', '加入我們'], ['links', '其他頁面捷徑']
   ];
   var OFFICIAL_THEMES = [['A', '溫暖戶外風'], ['B', '清爽學校風'], ['C', '簡潔正式風']];
-  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200 };
+  // accountHelp：帳號問題（忘記密碼、等待審核）的聯絡方式，和官網「聯絡方式」分開（附錄第 114 點），沒有建議文字
+  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200, accountHelp: 300 };
   var OFFICIAL_LIST_MAX = 50;
   /** 官網文字的預設內容（附錄第 110 點）：依公開報導與本團招生簡報整理，請總團審核後到後台「官網設定」修改 */
   var OFFICIAL_DEFAULT_TEXT = {
@@ -1925,7 +1926,8 @@ var Logic = (function () {
     subtitle: '民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。',
     join: '各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。',
     contact: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」，或在本頁線上申請。\n設立單位：財團法人崇善童軍文教基金會',
-    footer: '民國 53 年成立｜財團法人崇善童軍文教基金會設立'
+    footer: '民國 53 年成立｜財團法人崇善童軍文教基金會設立',
+    accountHelp: ''
   };
   function defaultOfficial() {
     var o = { theme: 'A', pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [], calendarFile: '' };
@@ -2330,7 +2332,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-07d';
+var APP_VERSION = '2026-12-07e';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -4228,7 +4230,9 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       payReports: Logic.can(who.admin.role, 'manageEvents') ? payReportCount_(who) : 0,
       // LINE 推播額度（附錄第 73 點㉑）：只給總團與最高管理員（沒有最高管理員時團長）
       lineQuota: canManageAll_(who) ? lineQuota_() : null,
-      placeholders: canShared_(who, '個資告知') || canShared_(who, '網站內容') ? placeholderPlaces_() : []
+      placeholders: canShared_(who, '個資告知') || canShared_(who, '網站內容') ? placeholderPlaces_() : [],
+      // 個資說明（家長版＋羅浮本人版）還有幾處「【請填寫】」（附錄第 114 點）：有的話家長不能註冊
+      consentTodo: canShared_(who, '個資告知') ? consentTodoCount_() : 0
     }
   };
 });
@@ -4300,6 +4304,11 @@ registerAdmin_('allOverview', 'viewOverview', function (req, who) {
     events: events
   };
 });
+
+/** 個資說明兩個版本合計還有幾處「【請填寫…】」（附錄第 114 點） */
+function consentTodoCount_() {
+  return Logic.consentPlaceholders((latestConsent_() || {}).content).length + Logic.consentPlaceholders((latestConsent_(Logic.ROVER_AUDIENCE) || {}).content).length;
+}
 
 /** 上線前要改的範本文字還留著「【請填寫】」的地方（SPEC 附錄第 65 點）：最新版個資告知、認識 22 團 */
 function placeholderPlaces_() {
@@ -4995,7 +5004,7 @@ registerAdmin_('accountTempCode', 'manageAccounts', function (req, who) {
     var url = webUrl_();
     var msgText = acc.nickname + ' 您好，這是 22 團網站的密碼重設臨時碼：\n' +
       '帳號：' + acc.username + '\n臨時碼：' + code + '\n' +
-      '請打開 ' + url + ' →「忘記密碼？」→ 輸入帳號、臨時碼與新密碼。\n' +
+      '請打開 ' + url + 'web/ →按「登入」→「忘記密碼？」→ 輸入帳號、臨時碼與新密碼。\n' +
       '臨時碼只能用一次，' + Utilities.formatDate(exp, TZ, 'MM/dd HH:mm') + ' 前有效。';
     return { code: code, expiresAt: exp.getTime(), message: msgText };
   });
@@ -5428,29 +5437,62 @@ registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
 });
 
 /**
- * 批次核准（附錄第 86 點）：{ requestIds:[…], joinDate }。孩子一律「新增團員（直接入團）」、不分小隊；服務員直接核准。
- * 和現有團員同名、或同一批裡同名的孩子（多半是爸媽各自申請）跳過，留給團長個別決定要新增還是連結。
+ * 批次核准（附錄第 86 點；附錄第 114 點修改）：{ requestIds:[…], joinDate, linkSame, preview }。
+ * - 孩子：預設「新增團員（直接入團）」、不分小隊。
+ * - 服務員：一律跳過，請個別核准（服務員會拿到後台權限，要團長一位一位確認）。
+ * - 和現有團員同名：linkSame 為 true 且這個分團只有一位同名團員（在團或體驗）時，直接連結到那位團員；
+ *   否則跳過，留給團長個別決定。同一批裡同名、又沒有現有團員可以連結的（多半是爸媽各自申請），只新增第一筆。
+ * - preview：只回傳「會怎麼處理」，不寫入（核准前讓團長確認將連結的名單）。
  */
+function planApproveBatch_(ids, linkSame) {
+  var byName = {}, seenNew = {}, plan = [];
+  secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (byName[c.name] = byName[c.name] || []).push(c); });
+  var reqs = loadRequests_();
+  ids.forEach(function (id) {
+    var r = reqs.filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
+    if (!r) return;
+    var name = r.name || '';
+    if (r.type === '服務員') { plan.push({ requestId: id, name: name || '（沒有姓名）', action: 'skip', reason: '服務員申請請個別核准' }); return; }
+    if (!name) { plan.push({ requestId: id, name: '（沒有姓名）', action: 'skip', reason: '請個別處理' }); return; }
+    if (r.type === '本人' && Logic.ADULT_SELF_SECTIONS.indexOf(curSec_()) < 0) { plan.push({ requestId: id, name: name, action: 'skip', reason: '本人申請要切到羅浮後台核准' }); return; }
+    var same = byName[name] || [];
+    if (same.length === 1 && linkSame) { plan.push({ requestId: id, name: name, action: 'link', cubId: same[0].cubId, cubName: same[0].name, squad: same[0].squad || '', status: same[0].status }); return; }
+    if (same.length > 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '有 ' + same.length + ' 位同名的團員，請個別處理' }); return; }
+    if (same.length === 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '已經有同名的團員，請個別處理（新增或連結）' }); return; }
+    if (seenNew[name]) { plan.push({ requestId: id, name: name, action: 'skip', reason: '同一批裡有同名的申請，請個別處理' }); return; }
+    seenNew[name] = true;
+    plan.push({ requestId: id, name: name, action: 'new' });
+  });
+  return plan;
+}
+
 registerAdmin_('requestApproveBatch', 'reviewRequests', function (req, who) {
   var ids = (Array.isArray(req.requestIds) ? req.requestIds : []).map(Logic.clean).filter(String).slice(0, 100);
   if (!ids.length) throw new ApiError(ERR.BAD_INPUT, '請先勾選要核准的申請。');
+  var linkSame = req.linkSame === true;
+  var pub = function (x) { return { name: x.name, cubName: x.cubName, squad: x.squad, status: x.status, reason: x.reason }; };
+  if (req.preview === true) {
+    var pv = planApproveBatch_(ids, linkSame);
+    return {
+      preview: true,
+      willNew: pv.filter(function (x) { return x.action === 'new'; }).map(pub),
+      willLink: pv.filter(function (x) { return x.action === 'link'; }).map(pub),
+      skipped: pv.filter(function (x) { return x.action === 'skip'; }).map(pub)
+    };
+  }
   var joinDate = requireDate_(Logic.clean(req.joinDate) || today_(), '入團日');
   return withLock_(function () {
-    var names = {}, approved = 0, skipped = [];
-    secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) names[c.name] = true; });
-    ids.forEach(function (id) {
-      var r = loadRequests_().filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
-      if (!r) return;
-      if (r.type !== '服務員') {
-        if (!r.name) { skipped.push({ name: '（沒有姓名）', reason: '請個別處理' }); return; }
-        if (names[r.name]) { skipped.push({ name: r.name, reason: '已經有同名的團員，請個別處理（新增或連結）' }); return; }
-        if (r.type === '本人' && Logic.ADULT_SELF_SECTIONS.indexOf(curSec_()) < 0) { skipped.push({ name: r.name, reason: '本人申請要切到羅浮後台核准' }); return; }
-        names[r.name] = true;
-      }
-      try { approveRequest_({ requestId: id, mode: 'new', squad: '', joinDate: joinDate }, who); approved++; DB_CACHE_ = {}; }
-      catch (e) { skipped.push({ name: r.name || '', reason: e && e.message ? e.message : '請個別處理' }); }
+    var approved = 0, linked = 0, skipped = [];
+    planApproveBatch_(ids, linkSame).forEach(function (x) {
+      if (x.action === 'skip') { skipped.push({ name: x.name, reason: x.reason }); return; }
+      try {
+        if (x.action === 'link') approveRequest_({ requestId: x.requestId, mode: 'link', cubId: x.cubId }, who);
+        else approveRequest_({ requestId: x.requestId, mode: 'new', squad: '', joinDate: joinDate }, who);
+        approved++; if (x.action === 'link') linked++;
+        DB_CACHE_ = {};
+      } catch (e) { skipped.push({ name: x.name, reason: e && e.message ? e.message : '請個別處理' }); }
     });
-    return { approved: approved, skipped: skipped };
+    return { approved: approved, linked: linked, skipped: skipped };
   });
 });
 

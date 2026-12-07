@@ -112,7 +112,8 @@ const SHOT = process.env.SHOT_DIR;
   // 「關於」還是範本：顯示準備中（預設已有團介紹，先存成範本，附錄第 110 點）
   assert.equal(call(O, 'siteContentSave', { about: '【請填寫：團的介紹】', activity: '', fb: '' }).ok, true);
   await page.evaluate(() => { try { Object.keys(localStorage).filter((k) => /^site:/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) {} });
-  await page.goto(BASE + 'about/');
+  await page.goto(BASE + 'about/'); // 舊網址：已合併到「關於我們」，自動轉過去（附錄第 114 點）
+  await page.waitForURL(/\/units\/$/);
   await page.getByText('這一頁的內容團長還在準備中').waitFor();
   // 公佈欄篩選
   await page.goto(BASE + 'news/');
@@ -213,16 +214,17 @@ const SHOT = process.env.SHOT_DIR;
     assert.ok(call(L, 'eventSave', { title: '冬季露營', desc: '兩天一夜', date: '2026-12-20', regStart: '2026-11-01T00:00', regEnd: '2026-12-10T23:59', fee: 500, questions: [] }).id);
     ({ context, page } = await ctxOf({ width: 390, height: 844 }));
     await page.goto(BASE + 'calendar/');
-    // 第一次打開：先問要看哪個團群
-    await page.locator('#calAsk').waitFor();
-    assert.equal(await page.locator('#calFilter').isVisible(), false);
-    const opts = await page.locator('#calAsk button').allInnerTexts();
-    assert.ok(opts.includes('幼童軍') && opts.includes('全部團群'), opts.join(','));
-    assert.ok(!opts.includes('羅浮童軍'), '官網設定關掉的分團不列');
-    if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-calendar-ask-phone.png'), fullPage: true });
-    await page.locator('#calAsk button', { hasText: '幼童軍' }).click();
+    // 第一次打開：直接列出全部團群，不用先選（附錄第 114 點）
     const tbl = page.locator('#calList table.cal');
     await tbl.waitFor();
+    assert.equal(await page.locator('#calAsk').count(), 0);
+    assert.equal(await tbl.locator('tbody tr').count(), 5);
+    assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '全部團群');
+    const opts = await page.locator('#calFilter button').allInnerTexts();
+    assert.ok(opts.includes('幼童軍') && opts[0] === '全部團群', opts.join(','));
+    assert.ok(!opts.includes('羅浮童軍'), '官網設定關掉的分團不列');
+    if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-calendar-all-phone.png'), fullPage: true });
+    await page.locator('#calFilter button', { hasText: '幼童軍' }).click();
     assert.deepEqual(await tbl.locator('th').allInnerTexts(), ['日期', '團群', '活動地點']);
     const t1 = await tbl.innerText();
     assert.match(t1, /1\/1（五）[\s\S]*全團[\s\S]*七星山/);
@@ -236,7 +238,7 @@ const SHOT = process.env.SHOT_DIR;
     // 第二次打開：記得上次選的；可以換成全部
     await page.reload();
     await tbl.waitFor();
-    assert.equal(await page.locator('#calAsk').count(), 0);
+    assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '幼童軍');
     await page.locator('#calFilter button', { hasText: '全部團群' }).click();
     assert.equal(await tbl.locator('tbody tr').count(), 5);
     // 首頁：近期行事曆是試算表的；活動報名只能看、沒有報名按鈕
