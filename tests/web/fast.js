@@ -58,10 +58,10 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
       assert.equal(await page.evaluate(() => localStorage.getItem('pubBundleOk')), null, '記住：後端還不支援一包');
     });
   }
-  // 舊後端、只開分團頁：章圖還是要出現
+  // 舊後端、只開首頁：章圖還是要讀到（家長登入後用；分團頁已搬到官網，附錄第 117 點）
   await session({ old: true }, async ({ page, calls }) => {
-    await page.goto(PAGE + '#cub');
-    await page.waitForFunction(() => !!document.querySelector('.uic img'), null, { timeout: DELAY * 4 });
+    await page.goto(PAGE + '#home');
+    await page.waitForFunction(() => typeof unitImgs !== 'undefined' && !!unitImgs && Object.keys(unitImgs).length > 0, null, { timeout: DELAY * 4 });
     assert.equal(count(calls, 'unitImages'), 1);
   });
 
@@ -79,8 +79,8 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
     assert.deepEqual(calls, ['siteInfo+bundle'], '只打一趟後端：' + calls);
     // 新後端一包裡的章圖會用上
     await page.goto('about:blank');
-    await page.goto(PAGE + '#cub');
-    await page.waitForFunction(() => !!document.querySelector('.uic img'), null, { timeout: DELAY * 4 });
+    await page.goto(PAGE + '#home');
+    await page.waitForFunction(() => typeof unitImgs !== 'undefined' && !!unitImgs && Object.keys(unitImgs).length > 0, null, { timeout: DELAY * 4 });
   });
 
   // 記住支援一包、後端卻退回舊版（例如還原部署）：公告仍然會出現
@@ -97,15 +97,14 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
   // ═════ 骨架：程式還沒下載完時按了分團，程式跑起來後照著打開 ═════
   await session({}, async ({ page }) => {
     await page.goto(PAGE);
-    await page.locator('#secCards').waitFor();
+    await page.locator('#homeQuick').waitFor();
     assert.equal(await page.locator('#bootHome').count(), 0, '骨架已被真正的首頁換掉');
   });
   await session({}, async ({ page }) => {
     await page.goto(PAGE);
-    await page.getByText('童軍、行義童軍訓練進程').first().waitFor().catch(() => {});
-    await page.locator('#secCards, #app h2').first().waitFor();
-    assert.match(await page.locator('#app').innerText(), /童軍/);
-  }, () => { window.__bootTap = 'sec:童軍'; });
+    await page.locator('#noticeCard, #infoBack').first().waitFor();
+    assert.match(await page.locator('#app').innerText(), /公佈欄/);
+  }, () => { window.__bootTap = 'notices'; });
 
   // 版面不跳動（CLS）：骨架和真正首頁的分團按鈕、登入按鈕在同一個位置
   {
@@ -123,14 +122,14 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
     const a = await boxes('#bootHome .quick button');
     body = html;
     await page.goto('about:blank'); await page.goto(PAGE);
-    await page.locator('#secCards').waitFor();
-    const b = await boxes('#secCards button, #secCards + .quick button');
+    await page.locator('#homeQuick').waitFor();
+    const b = await boxes('#homeQuick button');
     assert.deepEqual(a, b, '骨架與真正首頁的按鈕位置一樣');
     // 真正的版面偏移分數（CLS）：從打開到首頁畫好
     await page.goto('about:blank');
     await page.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { l.getEntries().forEach((x) => { if (!x.hadRecentInput) window.__cls += x.value; }); }).observe({ type: 'layout-shift', buffered: true }); });
     await page.goto(PAGE);
-    await page.locator('#secCards').waitFor();
+    await page.locator('#homeQuick').waitFor();
     await page.waitForTimeout(1500);
     const cls = await page.evaluate(() => window.__cls);
     assert.ok(cls < 0.1, '版面偏移分數要小於 0.1（實際 ' + cls.toFixed(3) + '）');
@@ -142,7 +141,7 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
   const skel = html.slice(html.indexOf('<div id="bootHome"'), html.indexOf('<div id="bootLoading"'));
   assert.match(skel, /aria-busy="true"/);
   assert.match(skel, /role="status"/);
-  assert.equal((skel.match(/data-boot=/g) || []).length, 7);
+  assert.equal((skel.match(/data-boot=/g) || []).length, 2); // 兩個大按鈕：登入、新家長先看看（附錄第 117 點）
   assert.doesNotMatch(skel, /tabindex="-1"/);
   console.log('打開網站更快的網頁測試通過（舊後端同時送、新後端一趟、記住支援與否、章圖一定出現、骨架按鈕）');
 })().catch((e) => { console.error(e); process.exit(1); });

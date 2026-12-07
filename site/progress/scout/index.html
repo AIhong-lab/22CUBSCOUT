@@ -24,7 +24,7 @@
 <header class="top"><div class="bar">
 <a class="brand" href="../../"><b>22</b><span><i>臺北市22團</i><i>崇善文教基金會童軍團</i></span></a>
 <button class="menu" type="button" aria-expanded="false" aria-controls="nav">選單</button>
-<nav id="nav"><a data-p="units" href="../../units/">關於我們</a><a data-p="calendar" href="../../calendar/">行事曆</a><a data-p="news" href="../../news/">公佈欄</a><a data-p="events" href="../../events/">活動報名</a><a data-p="gallery" href="../../gallery/">活動花絮</a><a data-p="downloads" href="../../downloads/">下載專區</a><a data-p="join" href="../../join/">加入我們</a></nav>
+<nav id="nav"><a data-p="about" href="../../about/">關於我們</a><a data-p="calendar" href="../../calendar/">行事曆</a><a data-p="news" href="../../news/">公佈欄</a><a data-p="events" href="../../events/">活動報名</a><a data-p="progress" href="../../progress/" aria-current="true">進程與技能章</a><a data-p="gallery" href="../../gallery/">活動花絮</a><a data-p="downloads" href="../../downloads/">下載專區</a><a data-p="join" href="../../join/">加入我們</a></nav>
 <a class="login" id="loginBtn" href="../../web/#login">登入</a>
 </div></header>
 <main id="main" tabindex="-1">
@@ -32,11 +32,13 @@
 <div id="content">
 <div class="wrap stack"><section class="card u-scout unit-head"><h1>童軍的進程與專科章</h1><p class="ages">11～15 歲</p><p>依序完成初級、中級、高級、獅級、長城、國花：童軍從初級開始，行義童軍從高級接著往上（兩個分團共用同一套）。專科章依興趣挑戰。</p>
 <nav class="chips unitnav" aria-label="其他分團"><a data-unit="稚齡" href="../../progress/beaver/">稚齡童軍</a><a data-unit="小狼" href="../../progress/cub/">幼童軍</a><a data-unit="童軍" href="../../progress/scout/" aria-current="page">童軍</a><a data-unit="行義" href="../../progress/venture/">行義童軍</a><a data-unit="羅浮" href="../../progress/rover/">羅浮童軍</a></nav></section>
-<section class="card" id="catalog" data-sec="童軍" data-badge="專科章">
+<section class="card" id="catalog" data-sec="童軍" data-pg="童軍" data-badge="專科章" data-wip="1">
 <div class="chips cattabs" id="catTabs"><a href="#progress" data-v="progress">進程</a><a href="#badges" data-v="badges">專科章</a></div>
 <label class="search"><span>搜尋</span><input type="search" id="catQ" placeholder="例如：露營、結繩、急救" autocomplete="off"></label>
+<div class="chips" id="catGroups" hidden></div>
 <p class="note" id="catVerify" hidden>這份內容是匯入的童軍總會官方原文，團長還在逐條核對。</p>
 <div id="catBody" class="dyn">載入中…</div></section>
+<section class="card" id="catWip" hidden><h2>整理中</h2><p>童軍的進程與專科章，團長正在對照童軍總會的標準逐條整理，完成後會放在這裡。</p><p class="muted">想先了解，歡迎在團集會時問團長或服務員。</p></section>
 <p class="muted">內容依據中華民國童軍總會〈童軍、行義童軍訓練進程〉與〈童軍、行義童軍專科章考驗標準〉。家長登入<a href="../../web/#login">團部系統</a>後，可以看自己孩子的進度。</p></div>
 </div>
 </main>

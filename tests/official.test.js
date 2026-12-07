@@ -107,7 +107,7 @@ test('官網：每個分團有自己的進程與章頁（附錄第 108 點），
     assert.equal(/data-v="badges"/.test(h), !!u.prog.badge, u.slug + ' 有沒有章的分頁');
     assert.ok(!/ style="/.test(h), '不放內嵌樣式（CSP）');
     const unitPage = render(all.find((x) => x.dir === 'units/' + u.slug));
-    assert.ok(unitPage.includes(`href="../../progress/${u.slug}/"`), u.slug);
+    assert.ok(unitPage.includes(`href="../../progress/${u.slug}/${u.prog.badge ? '#badges' : ''}"`), u.slug + ' 看這個分團的技能章（附錄第 117 點）');
   });
   all.forEach((p) => assert.ok(!/web\/#[a-z]+\/(progress|badges)/.test(render(p)), p.dir + ' 不連到系統的查詢頁'));
 });

@@ -140,7 +140,7 @@ const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page
 
   // ═════ 首頁（團部入口）顯示全團公告；家長註冊時替孩子選分團 ═════
   await page.locator('nav.tabs button[data-v=home]').click();
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   await page.getByText('全團團慶通知').waitFor();
   await page.locator('nav.tabs button[data-v=login]').click();
   await page.getByText('註冊新帳號').click();

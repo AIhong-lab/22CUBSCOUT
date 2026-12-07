@@ -63,10 +63,9 @@ test('下載專區：公開資料不帶檔案；要登入，而且是團長、�
   assert.match(q.notice, /團員/);
 });
 
-test('官網：導覽列的「分團介紹」改成「關於我們」（團介紹＋五個分團）；下載專區頁只叫人登入', () => {
+test('官網：導覽列的「分團介紹」改成「關於我們」（團介紹；五個分團在加入我們，附錄第 117 點）；下載專區頁只叫人登入', () => {
   const { pages, render } = require('../tools/site-build.js');
-  const units = pages().find((p) => p.id === 'units' && !p.unit);
-  const h = render(units);
+  const h = render(pages().find((p) => p.id === 'about'));
   assert.match(h, /<h1>關於我們<\/h1>/);
   assert.match(h, /id="aboutText"/);
   assert.ok(!/>分團介紹</.test(h), '導覽列沒有「分團介紹」');

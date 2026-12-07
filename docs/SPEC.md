@@ -1269,3 +1269,16 @@ docs/TESTING.md（手動）至少涵蓋：
     - **360 寬手機的頁首**：「22團」標題不換行、不截斷（`flex-shrink: 0`）；寬度 379px 以下切換鈕縮短成「切換」（`.kw-l`／`.kw-s`）、選單變窄。
     - **註冊暫存的密碼**：離開註冊流程（回首頁、切到登入、公開頁…，`navWrap` 與返回鍵 `navRestore` 都會呼叫 `dropDraftPw`）就清掉 `signupDraft` 的密碼，返回鍵紀錄裡註冊畫面的參數物件也一起清；其他欄位保留。
     - 測試：`tests/prelaunch.test.js`（M1 兩個孩子在不同分團；批次預覽稱呼；「已架設系統」改成真的把權限設定分頁的 `tab_tempcode` 列拿掉，確認分團團長預設仍可看清單、產生臨時碼，且系統沒有自己補回那一列）、`tests/web/prelaunch.js`（360 寬頁首、提示在孩子卡裡且在其他卡片上面、離開註冊清密碼、帳號頁看不到稚齡孩子）；`tests/about22.test.js`、`tests/official.test.js`、`tests/trialfix.test.js`、`tests/web/trialfix.js` 同步修改。
+
+117. **進程與技能章只放官網、分團只在「加入我們」裡出現（2026-12-07；後端 2026-12-07h）**：團長說「技能章要移到網站、首頁不要有各分團，很佔空間」。**要部署後端 2026-12-07h**（取代 07g；只改官網設定的選項名稱與預設文字），**不用 setup()**、不用手動改試算表；官網與系統網頁合併後自動發佈。
+    - **官網導覽列**：關於我們（`about/`，22 團的介紹與集會時間，不再轉到 `units/`）、行事曆、公佈欄、活動報名、**進程與技能章**（`progress/`）、活動花絮、下載專區、加入我們。分團頁（`units/`、`units/*/`）、註冊教學、白話小詞典在導覽列亮「加入我們」（`NAV_OF`）。
+    - **官網首頁**：拿掉「五個分團」區塊與「進程與章」小卡；副標題 `#subtitle` 搬到「加入我們」。後端 `Logic.OFFICIAL_BLOCKS` 拿掉 `units`（分團入口）；`OFFICIAL_PAGES` 的名稱改為「關於我們」「五個分團介紹（在「加入我們」底下）」「進程與技能章」；`subtitle` 預設改為「從 5 歲到 26 歲，五個分團陪孩子一路成長。」（已存過的設定照舊），後台官網設定的說明改為「「加入我們」五個分團上面的一句話」。
+    - **加入我們**：「五個分團」一節（`#units`：副標題＋五張分團卡片，名稱、年齡、一句話、分團顏色，連到 `units/*/`），年齡對照表草稿在它下面。
+    - **分團頁**：保留 `units/` 總覽（標題「五個分團」，不再放團介紹）與五個分團頁；有麵包屑「加入我們 › 五個分團」（`crumb`）、頁尾前「回加入我們」（`backJoin`）、「看這個分團的技能章 ›」（`#unitProg`，連到 `progress/*/#badges`；童軍、行義叫「專科章」，羅浮沒有章時是「看這個分團的進程 ›」）。
+    - **進程與技能章**：`progress/` 先選分團（`.pickunit`），各分團頁有「進程」「技能章」分頁。資料來源用**既有的公開 API `catalog`**（不是建置時的靜態 JSON）：團長在後台改項目後，公開查詢快取最多 5 分鐘就更新，不用重新建置網站，所以比較簡單。稚齡、小狼有完整內容（`UNITS[].prog.ready`）；童軍、行義、羅浮的頁面有 `data-wip="1"`，在該分團團長按「核對完成」（`catalog.verified === true`）之前顯示「整理中」（`#catWip`），按了之後自動顯示內容。技能章頁：分類篩選（`#catGroups`，服務類／健身類／技巧類等，依 `badgeGroups`）、搜尋章名或內容（只找技能章；進程頁只找進程）、每個章有圖示（和系統同一個三角形樣式 `triBadge`，分類顏色＋章名第一個字；團長上傳的章圖 `unitImages` 優先，`site:img` 存 6 小時），點開看大的章圖與合格標準。官網 CSP 不允許內嵌 style，章圖的 SVG 只用屬性。
+    - **系統（web/）**：拿掉訪客的進程與章查詢頁、分團頁與稚齡頁（`beaverIntroHtml`、`homeIntroHtml`、`wireHomeIntro`、`SEC_TEXT`、`catalogItemsHtml`、`openUnitSheet`、`loadCatalog`、公開 catalog 的預先讀取）。`renderCatalog(view, {sec})`、`renderSectionPage(sec)` 只剩轉址：GitHub 版轉到官網對應頁（舊網址 `#progress`、`#badges` → `progress/cub/`；`#cub` 等 → `units/cub/`；`#scout/badges` → `progress/scout/#badges`；用 `location.replace`，不會 404 或卡在載入中）；GAS 版沒有官網路徑，顯示「請到官網查看」＋連結（`goOfficial`，有 `gasBase` 時才有連結）。訪客分頁「進程與章」打開官網 `progress/`。後台「查看公開網站」（`pub`）打開系統首頁。
+    - **系統訪客首頁**：拿掉分團方塊，改成兩個大按鈕「我已經有帳號，登入」「我是新家長，先看看」（`#homeQuick.big2`，後者到官網 `join/`；骨架 `#bootHome` 一樣，程式還沒載完按「先看看」也直接過去）；公佈欄改成下方的連結。
+    - **家長「孩子的進度」**：完整保留；「章」只列孩子已經開始、等待頒發或已取得的章（分類的總數仍是全部），最下面「看全部技能章與合格標準 ›」（`allBadgesLinkHtml`，`#allBadgesGo`）連到官網該分團的技能章頁；首頁「還沒開始的章」也改成這個連結。GAS 版照舊全部列。
+    - **註冊教學第 7 步**：截圖改成家長的「章」畫面與「看全部技能章與合格標準 ›」，文字同步（`join/register/`、A4 列印版）。
+    - 官網目前沒有 sitemap 檔；所有內部連結已檢查有效（`units/`、`progress/` 都有連到）。LINE 圖文選單不用重裝（舊網址會轉）。
+    - 測試：`tests/sitejoin.test.js`、`tests/web/sitejoin.js`（390×844、1280×900 驗收截圖）；`e2e.js`、`beaver.js`、`brief.js`、`official.js`、`fieldfix3.js`、`review2.js`、`fast.js`、`about22.test.js`、`official.test.js`、`trialfix.test.js` 同步修改。

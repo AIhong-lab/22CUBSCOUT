@@ -62,6 +62,8 @@ try {
     var b = ev.target && ev.target.closest ? ev.target.closest('[data-boot]') : null;
     if (!b || !document.getElementById('bootHome')) return;
     window.__bootTap = b.getAttribute('data-boot');
+    // 「我是新家長，先看看」：直接到官網的加入我們（不用等大程式；GAS 版沒有官網路徑，等程式處理）
+    if (window.__bootTap === 'join' && !/script\.google/.test(location.host)) { location.assign(location.pathname.replace(/web\/?[^/]*$/, '') + 'join/'); return; }
     b.setAttribute('aria-busy', 'true');
     b.classList.add('boot-tapped');
   });
@@ -912,6 +914,12 @@ try {
     .kidsw select { max-width: 34vw; min-width: 0; padding-left: 6px; padding-right: 22px; text-overflow: ellipsis; }
     #headerRight { min-width: 0; flex-shrink: 1; }
   }
+  /* 首頁兩個大按鈕（附錄第 117 點）：登入、新家長先看看；手機上下排、電腦左右排 */
+  .quick.big2 { grid-template-columns: 1fr; }
+  .quick.big2 button { min-height: 64px; font-size: 20px; justify-content: center; }
+  @media (min-width: 560px) { .quick.big2 { grid-template-columns: repeat(2, 1fr); } }
+  /* 家長畫面連到官網看全部的章 */
+  #allBadges .btn { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -921,17 +929,10 @@ try {
   <div id="bootHome" aria-busy="true">
     <p class="sr-only" role="status">網站載入中……</p>
     <section class="card"><h2>臺北市22團崇善文教基金會童軍團</h2>
-      <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，共五個分團。點分團查看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
-    <div class="quick" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
-      <button type="button" data-boot="sec:稚齡"><span class="ic secmark" style="background:#d97706">稚</span>稚齡童軍<br><span class="s">5～8 歲</span></button>
-      <button type="button" data-boot="sec:小狼"><span class="ic secmark" style="background:#1f4e9c">幼</span>幼童軍<br><span class="s">8～12 歲</span></button>
-      <button type="button" data-boot="sec:童軍"><span class="ic secmark" style="background:#15803d">童</span>童軍<br><span class="s">11～15 歲</span></button>
-      <button type="button" data-boot="sec:行義"><span class="ic secmark" style="background:#7c3aed">行</span>行義童軍<br><span class="s">14～18 歲</span></button>
-      <button type="button" data-boot="sec:羅浮"><span class="ic secmark" style="background:#be123c">羅</span>羅浮童軍<br><span class="s">17～26 歲</span></button>
-    </div>
-    <div class="quick" style="grid-template-columns:repeat(2,1fr)">
-      <button type="button" class="pri" data-boot="login"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg></span>登入／註冊</button>
-      <button type="button" data-boot="notices"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4h3l8 5V5L6 10H3zM17.5 9a4 4 0 010 6"/></svg></span>公佈欄</button>
+      <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，共五個分團。家長、服務員登入後看自己孩子與分團的資料；各分團介紹、進程與章請看官網。</p></section>
+    <div class="quick big2" id="homeQuick">
+      <button type="button" class="pri" data-boot="login"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg></span>我已經有帳號，登入</button>
+      <button type="button" data-boot="join"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 6.5M18 14a7 7 0 014 6"/></svg></span>我是新家長，先看看</button>
     </div>
   </div>
   <div id="bootLoading" class="loading">載入中……</div>
@@ -942,7 +943,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-07g';
+const APP_VERSION = '2026-12-07h';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1157,7 +1158,7 @@ const STATUS_ORDER = { '已完成待頒發': 0, '進行中': 1, '已頒發': 2, 
 /** 某個活動報名表的網址（附錄第 92 點）：可以貼到 LINE 群組，點開直接到那個活動 */
 const eventUrl = (id) => (IN_GAS ? (gasBase ? gasBase + '#event=' + encodeURIComponent(id) : '') : location.origin + location.pathname.replace(/web\/?[^/]*$/, '') + 'web/#event=' + encodeURIComponent(id));
 /** 官網文字的建議內容（和 gas/Logic.js 的 OFFICIAL_DEFAULT_TEXT（defaultOfficial().text） 一樣，npm test 檢查；附錄第 113 點）：只在後台「填入建議文字」用 */
-const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","subtitle":"民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
+const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","subtitle":"從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
 /** 官網資訊四欄的建議文字（和 Logic.defaultOfficial().info 一樣；附錄第 115 點） */
 const OFFICIAL_SUGGEST_INFO = {"contact":"請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。"};
 /**
@@ -1750,7 +1751,7 @@ async function renderInfo(kind, opt) {
       drawCalendar($('#calCard'), data);
     } else {
       $app.innerHTML = `${back}<section class="card"><h2>認識 22 團</h2><p class="prose">${/【請填寫/.test(data.about || '') ? '這一頁的內容團長還在準備中。' : esc(data.about)}</p></section>
-        <div class="quick" style="grid-template-columns:repeat(2,1fr)"><button data-info="calendar"><span class="ic">📅</span>活動時間</button>${data.fb ? `<button data-fb="1"><span class="ic">👍</span>22 團 FB</button>` : '<button data-go2="progress"><span class="ic">🗺️</span>進程查詢</button>'}</div>`;
+        <div class="quick" style="grid-template-columns:repeat(2,1fr)"><button data-info="calendar"><span class="ic">📅</span>活動時間</button>${data.fb ? `<button data-fb="1"><span class="ic">👍</span>22 團 FB</button>` : '<button data-go2="progress"><span class="ic">🗺️</span>進程與章</button>'}</div>`;
       const fb = $('[data-fb]'); if (fb) fb.onclick = () => window.open(data.fb, '_blank', 'noopener');
       const g2 = $('[data-go2]'); if (g2) g2.onclick = () => onPublicTab('progress');
       $$('[data-info]').forEach((b) => { b.onclick = () => renderInfo(b.dataset.info); });
@@ -2615,9 +2616,9 @@ async function start() {
   }
   if (h === '#home' || h === '#catalog') return renderHome();
   if (h === '#progress' || h === '#badges') return renderCatalog(h.slice(1), { sec: '小狼', replace: true }); // 舊網址與 LINE 選單：小狼（轉到官網）
-  // 分團網址（附錄第 73 點④）：#scout、#scout/progress、#scout/badges
+  // 分團網址（附錄第 73 點④）：#scout、#scout/progress、#scout/badges；都轉到官網（附錄第 117 點）
   const sm = /^#([a-z]+)(?:\/(progress|badges))?$/.exec(h);
-  if (sm && secOfSlug(sm[1])) return sm[2] ? renderCatalog(sm[2], { sec: secOfSlug(sm[1]), replace: true }) : renderSectionPage(secOfSlug(sm[1]));
+  if (sm && secOfSlug(sm[1])) return sm[2] ? renderCatalog(sm[2], { sec: secOfSlug(sm[1]), replace: true }) : renderSectionPage(secOfSlug(sm[1]), { replace: true });
   if (INFO_PAGES[h.slice(1)]) return renderInfo(h.slice(1)); // LINE 圖文選單的連結
   if (!store.get('token')) return renderHome(); // 沒登入：先看首頁（SPEC 附錄第 34 點）
   loading();
@@ -3176,8 +3177,8 @@ function viewHome(d) {
       ${got.length ? got.map(unitCard).join('') : `<p class="muted">${K('尚無紀錄。', '還沒有拿到章，一起加油。')}</p>`}</section>
     ${honorCardHtml(d)}
     ${historyHtml(d.history)}
-    ${notStarted.length ? `<section class="card"><details><summary class="fold">還沒開始的${esc(BL())}（${notStarted.length} 個）▾</summary>
-      ${notStarted.map(unitCard).join('')}</details></section>` : ''}`;
+    ${notStarted.length ? (IN_GAS ? `<section class="card"><details><summary class="fold">還沒開始的${esc(BL())}（${notStarted.length} 個）▾</summary>
+      ${notStarted.map(unitCard).join('')}</details></section>` : allBadgesLinkHtml(c.section, notStarted.length)) : ''}`;
   mountNotices(3, '.hero', [c.section || '小狼']);
   mountEvents(mySecs(), { after: '.hero' }, false);
   wireSquadRoll(); wireHonor(d);
@@ -3225,11 +3226,23 @@ function viewMap(d) {
 }
 
 /** 徽章收藏冊 */
+/**
+ * 全部技能章（專科章）的介紹在官網（附錄第 117 點）：家長畫面只列孩子已經開始、等待頒發或已取得的章，
+ * 還沒開始的不在系統裡一個一個列出來，改成連到官網的章查詢頁。由 GAS 提供網頁時（沒有官網）照舊全部列出。
+ */
+function allBadgesLinkHtml(sec, n) {
+  return `<section class="card" id="allBadges"><p style="margin:0 0 8px">${n ? `還有 ${n} 個${esc(BL())}還沒開始。` : ''}全部${esc(BL())}的介紹與合格標準在官網。</p>
+    <a class="btn ghost small" id="allBadgesGo" href="${esc(officialProgressUrl(sec || '小狼', 'badges'))}">看全部${esc(BL())}與合格標準 ›</a></section>`;
+}
 function viewBadges(d) {
   const groups = badgeGroupsOf();
-  const badges = d.units.filter((u) => u.category === '技能章');
+  const allBadges = d.units.filter((u) => u.category === '技能章');
+  // 只列開始做的（附錄第 117 點）；GAS 版照舊全部列
+  const badges = IN_GAS ? allBadges : allBadges.filter((u) => u.status !== '未開始');
+  const rest = allBadges.length - badges.length;
   const other = badges.filter((u) => !groups.includes(u.group));
-  const total = badges.length, got = badges.filter((u) => u.status === '已頒發').length;
+  // 「已取得 X／全部」的全部仍是這個分團所有的章
+  const total = allBadges.length, got = badges.filter((u) => u.status === '已頒發').length;
   const tile = (u) => {
     const pct = u.total ? Math.round((u.done / u.total) * 100) : 0;
     const cls = u.status === '已頒發' ? 'got' : u.status === '已完成待頒發' ? 'pending' : u.done ? 'part' : 'none';
@@ -3240,12 +3253,15 @@ function viewBadges(d) {
     <section class="card center"><h2 style="justify-content:center">${K('章的取得紀錄', '我的徽章收藏冊')}</h2>
       <div style="font-size:30px;font-weight:900;color:var(--blue-dark)">${got} <span class="muted">／ ${total}</span></div>
       <div class="bar ${got === total && total ? 'full' : ''}"><span style="width:${total ? Math.round(got / total * 100) : 0}%"></span></div>
-      <p class="muted small">${K('點一個章查看合格標準。', '點徽章看看怎麼拿到它。')}</p></section>
+      <p class="muted small">${badges.length ? K('點一個章查看合格標準。', '點徽章看看怎麼拿到它。') : K('還沒有開始做的章。', '還沒有開始挑戰徽章，到官網挑一個吧。')}</p></section>
     ${groups.concat(other.length ? ['其他'] : []).map((g) => {
       const list = g === '其他' ? other : badges.filter((u) => u.group === g);
-      return `<section class="card"><h2>${esc(g)} <span class="s">已取得 ${list.filter((u) => u.status === '已頒發').length}／${list.length} 個</span></h2>
+      if (!list.length) return '';
+      const all = g === '其他' ? allBadges.filter((u) => !groups.includes(u.group)) : allBadges.filter((u) => u.group === g);
+      return `<section class="card"><h2>${esc(g)} <span class="s">已取得 ${list.filter((u) => u.status === '已頒發').length}／${all.length} 個</span></h2>
         <div class="badges">${list.map(tile).join('')}</div></section>`;
-    }).join('')}`;
+    }).join('')}
+    ${IN_GAS ? '' : allBadgesLinkHtml(d.cub && d.cub.section, rest)}`;
   $$('.badge').forEach((b) => {
     b.onclick = () => {
       const u = badges.find((x) => x.unit === b.dataset.unit);
@@ -3386,7 +3402,7 @@ async function renderMine() {
         ・要刪除你的帳號，或刪除${me.isScoutSelf || me.consentAudience || staffApplicant ? '你' : '孩子'}的全部資料：請聯絡團長，團長會在後台處理並告訴你結果。<br>
         ・資料有錯誤需要更正：也請聯絡團長。</p>
     </section>
-    <section class="card"><div class="row-flex"><button class="btn ghost small" id="toProgress">進程查詢</button>${mineBadgeSec ? `<button class="btn ghost small" id="toBadges">${esc(BL(mineBadgeSec))}查詢</button>` : ''}<button class="btn ghost small" id="toHome">查詢首頁</button></div>
+    <section class="card"><div class="row-flex"><a class="btn ghost small" id="toProgress" href="${esc(officialProgressUrl(mineBadgeSec || mineSecs[0] || '小狼', mineBadgeSec ? 'badges' : 'progress'))}">進程與${esc(mineBadgeSec ? BL(mineBadgeSec) : '章')}（官網）</a><button class="btn ghost small" id="toHome">網站首頁</button></div>
       <button class="btn ghost" id="lo">登出</button></section>`;
   // 家長連結 LINE（附錄第 95 點）
   const again = async () => { state.me = await api('me'); if (state.mode === 'admin') return goAdmin('mine'); renderParent(true); };
@@ -3400,8 +3416,6 @@ async function renderMine() {
   });
   if ($('#plineUn')) $('#plineUn').onclick = (ev) => { if (confirm('解除後就不能在 LINE 查資料和請假了，確定嗎？')) act(ev.currentTarget, async () => { await api('parentLineUnlink'); toast('已解除連結'); await again(); }); };
   $('#lo').onclick = logout;
-  $('#toProgress').onclick = () => renderCatalog('progress', mineBadgeSec || mineSecs[0] ? { sec: mineBadgeSec || mineSecs[0] } : undefined);
-  if ($('#toBadges')) $('#toBadges').onclick = () => renderCatalog('badges', { sec: mineBadgeSec });
   $('#toHome').onclick = renderHome;
   if ($('#fScoutSelf')) bindForm($('#fScoutSelf'), async (fd, out) => {
     const r = await api('parentCreateScoutAccount', {
@@ -3463,17 +3477,10 @@ const signedIn = () => !!state.me || !!store.get('token');
 const PUBLIC_TABS = () => [
   ['home', '🏠', '首頁'],
   hasTab('pub_notices', true) && ['notices', '📣', '公佈欄'],
-  // 進程與章在官網（附錄第 108 點）：GitHub 版合成一個分頁，按了打開官網；GAS 版照舊兩個
-  !IN_GAS && (hasTab('pub_progress', true) || hasTab('pub_badges', true)) && ['progress', '🗺️', '進程與章'],
-  IN_GAS && hasTab('pub_progress', true) && ['progress', '🗺️', '進程查詢'],
-  IN_GAS && hasTab('pub_badges', true) && ['badges', '🎖️', '章查詢'],
+  // 進程與章只在官網（附錄第 108、117 點）：按了打開官網的「進程與技能章」（先選分團）
+  (hasTab('pub_progress', true) || hasTab('pub_badges', true)) && ['progress', '🗺️', '進程與章'],
   ['login', '🔑', signedIn() ? '我的頁面' : '登入'],
 ].filter(Boolean);
-const PUBLIC_HASH = { home: '#home', progress: '#progress', badges: '#badges' };
-/** 公開頁面目前看的分團（進程、章查詢用；網址 #cub/progress）。沒指定時用上次看的，再沒有就是小狼 */
-let pubSec = null;
-const curPubSec = () => pubSec || (() => { try { return localStorage.getItem('pubSec'); } catch (e) { return null; } })() || '小狼';
-function setPubSec(sec) { pubSec = sec; try { localStorage.setItem('pubSec', sec); } catch (e) {} }
 document.getElementById('title').onclick = () => { if (!canLeave()) return; if (state.me) { state.view = 'home'; state.admin = { tab: 'home', page: null }; route(); } else renderHome(); };
 
 /** 更新網址（方便分享），不重新載入頁面 */
@@ -3486,85 +3493,7 @@ function onPublicTab(v) {
   if (v === 'login') { setHash(''); return state.me ? route() : store.get('token') ? start() : renderLogin(); }
   if (v === 'home') return renderHome();
   if (v === 'notices') return renderInfo('notices');
-  return renderCatalog(v, { sec: curPubSec() });
-}
-
-/** 公開進程與章（每個分團一份；catalogData = null 會全部重新讀取） */
-async function loadCatalog(sec = '小狼') {
-  if (!catalogData) catalogData = {};
-  if (!catalogData[sec]) { catalogData[sec] = await api('catalog', sec === '小狼' ? {} : { section: sec }); pubStore.set('catalog:' + sec, catalogData[sec]); }
-  return catalogData[sec];
-}
-/** 資料來源說明：團長核對過官方內容後拿掉「核對中」（附錄第 96 點） */
-const srcText = (t, data) => (data && data.verified === false ? t : String(t || '').replace(/；目前是匯入的官方原文，[^。]*核對中/, ''));
-/** 公開查詢頁、分團頁的文字（各分團不同） */
-const SEC_TEXT = {
-  小狼: {
-    prog: '幼童軍進程', badge: '幼童軍技能章', search: '搜尋進程項目，例如：結繩、國旗', bsearch: '搜尋技能章，例如：游泳、音樂',
-    intro: '從<b>剛入團</b>（黃領巾）開始，依序完成<b>羚羊 → 狼 → 鹿 → 豹</b>，完成該級項目並經評核後頒授。點一級看項目；項目下方的「本團細項」可以展開看細節。',
-    src: '內容依據中華民國童軍總會〈幼童軍活動進程〉；「本團細項」由本團自訂。', bsrc: '內容依據中華民國童軍總會〈幼童軍技能章合格標準〉。'
-  },
-  稚齡: {
-    prog: '稚齡童軍進程', badge: '稚齡童軍技能章', search: '搜尋進程項目，例如：諾言、交通', bsearch: '搜尋技能章，例如：種植、球類',
-    intro: '依序完成<b>地球 → 星星 → 月亮 → 太陽</b>四級，完成該級項目並經團長評定後頒授。點一級看項目。',
-    src: '內容依據中華民國童軍總會〈稚齡童軍活動進程〉。', bsrc: '內容依據中華民國童軍總會〈稚齡童軍技能章合格標準〉。'
-  },
-  童軍: {
-    prog: '童軍、行義童軍進程', badge: '童軍、行義童軍專科章', search: '搜尋進程項目，例如：露營、結繩', bsearch: '搜尋專科章，例如：露營、急救',
-    intro: '依序完成<b>初級 → 中級 → 高級 → 獅級 → 長城 → 國花</b>：童軍從初級開始，行義童軍從高級接著往上（兩個分團共用同一套）。點一級看項目。',
-    src: '內容依據中華民國童軍總會〈童軍、行義童軍訓練進程〉；目前是匯入的官方原文，各分團團長核對中。', bsrc: '內容依據中華民國童軍總會〈童軍、行義童軍專科章考驗標準〉；各分團團長核對中。'
-  },
-  羅浮: {
-    prog: '羅浮童軍進程', badge: '', search: '搜尋進程內容，例如：服務、露營', bsearch: '',
-    intro: '依序為<b>見習羅浮 → 授銜羅浮 → 服務羅浮</b>。見習羅浮的「途徑1」「途徑2」完成其中一條；服務羅浮的「主題活動」任選一項。',
-    src: '內容依據中華民國童軍總會〈羅浮童軍組織與進程〉；目前是匯入的官方原文，群長核對中。', bsrc: ''
-  }
-};
-/** 稚齡頁（公開）：進程四級、技能章三類 */
-function beaverIntroHtml(login) {
-  const L = lvs('稚齡');
-  return `
-    <section class="card"><h2>22 團稚齡童軍　進程與技能章</h2>
-      <p class="muted" style="margin:0">${esc(SEC_INFO['稚齡'].ages)}。查詢各級進程項目與技能章；家長登入後可以看孩子的進度。</p></section>
-    <div class="quick" style="grid-template-columns:repeat(3,1fr)">
-      <button data-go="progress"><span class="ic">🗺️</span>進程查詢</button>
-      <button data-go="badges"><span class="ic">🎖️</span>技能章查詢</button>
-      ${login}
-    </div>
-    <div class="chips" id="homeLinks">${['calendar', 'events', 'about'].map((k) => `<button class="chip" data-info="${k}">${INFO_PAGES[k]}</button>`).join('')}</div>
-    <section class="card" id="calCard" hidden></section>
-    <section class="card">
-      <h2>什麼是「進程」？</h2>
-      <div class="row-flex" style="justify-content:space-around;margin:4px 0 8px">${L.map((l) => `<span class="center" style="font-size:30px">${lvIcon(l)}<br><span class="small" style="font-size:16px;font-weight:700">${lvName(l)}</span></span>`).join('')}</div>
-      <p style="margin:0">依序完成<b>地球、星星、月亮、太陽</b>四級；完成各級進程，由團長或副團長評定後頒授晉級章。</p>
-    </section>
-    <section class="card">
-      <h2>什麼是「技能章」？</h2>
-      <p style="margin:0">共分 <b>3 類 15 個</b>（服務類、運動類、技巧類各 5 個），在團集會與日常生活中觀察孩子的表現，達到標準就頒給技能章。</p>
-    </section>
-    <p class="muted small center">內容依據中華民國童軍總會〈稚齡童軍活動進程〉與〈稚齡童軍技能章合格標準〉。<br>查詢頁不會顯示任何孩子的資料。</p>`;
-}
-
-/** 純列表（沒有完成狀態），依大項分組；q 有值時標示關鍵字 */
-function catalogItemsHtml(u, q) {
-  const mark = (t) => (q ? esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`) : esc(t));
-  const sections = [];
-  u.items.forEach((it) => {
-    let x = sections.find((y) => y.name === it.section);
-    if (!x) sections.push((x = { name: it.section, items: [] }));
-    x.items.push(it);
-  });
-  const showSec = sections.length > 1 || (sections[0] && sections[0].name !== '－');
-  let n = 0;
-  return sections.map((x) => `${showSec ? `<div class="section-title">${mark(x.name)}</div>` : ''}
-    <ul class="items">${x.items.map((it) => `<li class="todo"><span class="mark">${++n}</span><span>${mark(it.text)}${detailsHtml(it)}</span></li>`).join('')}</ul>`).join('');
-}
-
-function openUnitSheet(u) {
-  openSheet(`<div class="center"><div style="font-size:64px">${iconOf(u)}</div><h2 style="text-align:center">${esc(unitLabel(u))}${u.category === '技能章' ? esc(BL()) : ''}</h2>
-    ${u.group ? `<span class="pill st-進行中">${esc(u.group)}</span>` : ''}</div>
-    ${u.desc ? `<p>${esc(u.desc)}</p>` : ''}${u.rule ? `<p class="small"><b>晉級條件：</b>${esc(u.rule)}</p>` : ''}
-    <h3>${u.category === '進程' ? '項目清單' : '合格標準'}（${u.items.length} 項）</h3>${catalogItemsHtml(u)}`);
+  return renderCatalog(v);
 }
 
 /**
@@ -3579,20 +3508,18 @@ function renderHome() {
   scrollTop();
   $app.innerHTML = `
     <section class="card"><h2>臺北市22團崇善文教基金會童軍團</h2>
-      <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，共五個分團。點分團查看各自的公告、行事曆、進程與章；家長、服務員登入後看自己孩子與分團的資料。</p></section>
+      <p class="muted" style="margin:0">從稚齡童軍到羅浮童軍，共五個分團。家長、服務員登入後看自己孩子與分團的資料；各分團介紹、進程與章請看官網。</p></section>
     ${state.me && !isTopAdmin() ? `<div class="msg info" style="margin:0 0 10px">分團內容隔離中：目前僅顯示你所屬分團（${myAllowedSecs().map(secFull).join('、')}）與全團開放內容。</div>` : ''}
-    <div class="quick" id="secCards" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${myAllowedSecs().map((x) => `<button data-sec="${esc(x)}">${secMark(x, 'ic')}${esc(secFull(x))}<br><span class="s">${esc(SEC_INFO[x].ages)}</span></button>`).join('')}</div>
-    <div class="quick" style="grid-template-columns:repeat(2,1fr)">
-      <button class="pri" data-go="login"><span class="ic">🔑</span>${signedIn() ? '回到我的頁面' : '登入／註冊'}</button>
-      <button data-info="notices"><span class="ic">📣</span>公佈欄</button>
+    <div class="quick big2" id="homeQuick">
+      <button class="pri" data-go="login"><span class="ic">🔑</span>${signedIn() ? '回到我的頁面' : '我已經有帳號，登入'}</button>
+      <button data-go="join"><span class="ic">👪</span>我是新家長，先看看</button>
     </div>
-    <div class="chips" id="homeLinks">${[['calendar', 'pub_calendar'], ['events', ''], ['about', 'pub_about']].filter(([, tid]) => !tid || hasTab(tid, true)).map(([k]) => `<button class="chip" data-info="${k}">${INFO_PAGES[k]}</button>`).join('')}</div>
+    <div class="chips" id="homeLinks">${[['notices', 'pub_notices'], ['calendar', 'pub_calendar'], ['events', ''], ['about', 'pub_about']].filter(([, tid]) => !tid || hasTab(tid, true)).map(([k]) => `<button class="chip" data-info="${k}">${INFO_PAGES[k]}</button>`).join('')}</div>
     <section class="card" id="calCard" hidden></section>
     <section class="card"><h2>怎麼登入？</h2>
-      <p class="small" style="margin:0">家長、團長、服務員都從這裡登入，系統會依帳號自動帶你到對的地方：家長看到自己孩子的資料；團長、服務員進入所屬分團的後台。第一次使用請按「登入／註冊 → 註冊新帳號」，選孩子所屬的分團送出申請，團長審核後就能使用。</p></section>
+      <p class="small" style="margin:0">家長、團長、服務員都從這裡登入，系統會依帳號自動帶你到對的地方：家長看到自己孩子的資料；團長、服務員進入所屬分團的後台。孩子已經在團、還沒有帳號：按「我已經有帳號，登入」，再按「註冊新帳號」送出申請，團長審核後就能使用。還沒入團：按「我是新家長，先看看」，看五個分團與加入方式。</p></section>
     <p class="muted small center">查詢頁不會顯示任何孩子的資料。</p>`;
-  $$('#secCards [data-sec]').forEach((b) => { b.onclick = () => renderSectionPage(b.dataset.sec); });
-  $$('[data-go]').forEach((b) => { b.onclick = () => onPublicTab(b.dataset.go); });
+  $$('[data-go]').forEach((b) => { b.onclick = () => (b.dataset.go === 'join' ? goOfficial('join/', '加入我們') : onPublicTab(b.dataset.go)); });
   $$('[data-info]').forEach((b) => { b.onclick = () => { if (canLeave()) renderInfo(b.dataset.info); }; });
   mountNotices(5, '#homeLinks', []);
   mountEvents(null, { before: '#homeLinks' }, true);
@@ -3611,197 +3538,32 @@ function mountCalendarAndFb(secs) {
   }).catch(() => {});
 }
 /**
- * 分團頁（附錄第 73 點③）：#cub、#scout……。小狼有完整的進程與技能章介紹；其他分團第 2 期起陸續上線。
- * 顯示全團＋該分團的公告與行事曆。
+ * 官網的頁面（附錄第 117 點）：系統裡不再有公開的分團頁、進程與章查詢頁，舊網址（#cub、#progress、#scout/badges…）、
+ * LINE 選單與按鈕都轉到官網對應的頁面。由 GAS 提供網頁時沒有官網路徑：顯示「請到官網查看」＋連結（有官網網址時）。
  */
-function renderSectionPage(sec) {
-  markPublicRender(() => renderSectionPage(sec));
-  setPubSec(sec);
-  document.getElementById('title').textContent = '22團 ' + secFull(sec);
-  setHeader(''); setHash('#' + SEC_INFO[sec].slug);
-  setTabs(PUBLIC_TABS(), 'home', onPublicTab);
-  scrollTop();
-  const login = `<button class="pri" data-go="login"><span class="ic">🔑</span>${signedIn() ? '回到我的頁面' : '登入／註冊'}</button>`;
-  const back = '<button class="back" id="toPortal">← 22 團首頁</button>';
-  if (sec === '小狼') {
-    $app.innerHTML = back + homeIntroHtml(login, true);
-    wireHomeIntro(['小狼']);
-  } else if (sec === '稚齡') {
-    setProgSec('稚齡');
-    $app.innerHTML = back + beaverIntroHtml(login);
-    wireHomeIntro(['稚齡']);
-  } else {
-    $app.innerHTML = `${back}<section class="card"><h2>22 團 ${esc(secFull(sec))}</h2>
-        <p class="muted" style="margin:0">${esc(SEC_INFO[sec].ages)}。查詢各級進程項目${hasBadges(sec) ? '與' + esc(BL(sec)) : ''}；家長登入後可以看孩子的進度。</p></section>
-      <div class="quick" style="grid-template-columns:repeat(${hasBadges(sec) ? 3 : 2},1fr)"><button data-ps="progress"><span class="ic">🗺️</span>進程查詢</button>${hasBadges(sec) ? `<button data-ps="badges"><span class="ic">🎖️</span>${esc(BL(sec))}查詢</button>` : ''}${login}</div>
-      <div class="chips" id="homeLinks">${['calendar', 'events', 'about'].map((k) => `<button class="chip" data-info="${k}">${INFO_PAGES[k]}</button>`).join('')}</div>
-      <section class="card" id="calCard" hidden></section>`;
-    $$('[data-go]').forEach((b) => { b.onclick = () => onPublicTab(b.dataset.go); });
-    $$('[data-ps]').forEach((b) => { b.onclick = () => renderCatalog(b.dataset.ps, { sec }); });
-    $$('[data-info]').forEach((b) => { b.onclick = () => { if (canLeave()) renderInfo(b.dataset.info); }; });
-    mountNotices(5, '#homeLinks', [sec]);
-    mountEvents([sec], { before: '#homeLinks' }, true);
-    mountCalendarAndFb([sec]);
-  }
-  $('#toPortal').onclick = () => renderHome();
+const officialUrl = (path) => webRoot() + (path || '');
+function goOfficial(path, title, opt = {}) {
+  if (!IN_GAS) { const url = officialUrl(path); if (opt.replace) location.replace(url); else location.assign(url); return; }
+  document.getElementById('title').textContent = '22團';
+  setHeader(''); setTabs(PUBLIC_TABS(), 'progress', onPublicTab); scrollTop();
+  $app.innerHTML = `<section class="card center" id="goOfficial"><h2 style="justify-content:center">${esc(title)}</h2>
+    <p>請到官網查看。</p>${gasBase ? `<a class="btn" id="goOfficialA" href="${esc(officialUrl(path))}" target="_top" rel="noopener">打開官網</a>` : '<p class="muted">官網網址請向團長索取。</p>'}
+    <button class="btn ghost" id="goHome">回首頁</button></section>`;
+  $('#goHome').onclick = () => renderHome();
 }
-/** 網站首頁的內容（訪客與管理員共用）。third：第三個入口按鈕；withLogin：是否顯示「怎麼登入」 */
-function homeIntroHtml(third, withLogin) {
-  return `
-    <section class="card"><h2>22 團幼童軍　進程與技能章</h2>
-      <p class="muted" style="margin:0">查詢各級進程項目與技能章；家長登入後可以看孩子的進度。</p></section>
-    <div class="quick" style="grid-template-columns:repeat(3,1fr)">
-      <button data-go="progress"><span class="ic">🗺️</span>進程查詢</button>
-      <button data-go="badges"><span class="ic">🎖️</span>技能章查詢</button>
-      ${third}
-    </div>
-    <div class="chips" id="homeLinks">${Object.keys(INFO_PAGES).map((k) => `<button class="chip" data-info="${k}">${INFO_PAGES[k]}</button>`).join('')}</div>
-    <section class="card" id="calCard" hidden></section>
-    <section class="card">
-      <h2>什麼是「進程」？</h2>
-      <div class="row-flex" style="justify-content:space-around;margin:4px 0 8px">${LEVELS.map((l) => `<span class="center" style="font-size:30px">${lvIcon(l)}<br><span class="small" style="font-size:16px;font-weight:700">${lvName(l)}</span></span>`).join('')}</div>
-      <p style="margin:0">新團員先完成<b>剛入團</b>（頒黃領巾），再依序完成<b>羚羊、狼、鹿、豹</b>四級。</p>
-      <details><summary class="fold">各級怎麼晉級？</summary><ul class="small">
-        <li><b>體驗者</b>：參加 4 次一般團集會後可以入團。</li>
-        <li><b>剛入團</b>：入團後參加團集會 4 次以上，完成剛入團各項，頒發黃領巾，準備闖羚羊級。</li>
-        <li><b>羚羊級</b>：拿到黃領巾後完成羚羊級進程，宣誓入團後頒授。</li>
-        <li><b>狼、鹿、豹級</b>：參與上一級 6 個月以上，完成該級進程並經評核，於晉級儀式頒授。</li>
-      </ul></details>
-    </section>
-    <section class="card">
-      <h2>什麼是「技能章」？</h2>
-      <p style="margin:0">依興趣與專長選修的章，共分 <b>3 類 <span id="badgeTotal">26</span> 個</b>（${['服務類', '健身類', '技巧類'].map((g, i) => `${g} <span data-gc="${g}">${[8, 9, 9][i]}</span>`).join('、')}）。完成合格標準並經評核，就能拿到那一個章。</p>
-    </section>
-    ${withLogin ? `<section class="card">
-      <h2>怎麼登入？</h2>
-      <p class="small" style="margin:0">家長、團長、服務員都從這裡登入，系統會依帳號自動帶你到對的地方：家長看到自己孩子的進度；團長、服務員直接進入管理員後台。第一次使用請按「登入／註冊 → 註冊新帳號」，團長審核後就能使用。</p>
-    </section>` : ''}
-    <p class="muted small center">內容依據中華民國童軍總會〈幼童軍活動進程〉與〈幼童軍技能章合格標準〉；進程項目下的「本團細項」由本團自訂。<br>查詢頁不會顯示任何孩子的資料。</p>`;
+/** 分團介紹在官網「加入我們 › 五個分團」底下 */
+function renderSectionPage(sec, opt = {}) {
+  if (!SEC_INFO[sec]) sec = '小狼';
+  goOfficial('units/' + SEC_INFO[sec].slug + '/', secFull(sec) + '介紹', opt);
 }
-/** 分團頁（公開）與該分團後台首頁共用（小狼、稚齡）；secs：要顯示的分團公告與行事曆，第一個是進程查詢的分團 */
-function wireHomeIntro(secs) {
-  secs = secs || ['小狼'];
-  const psec = hasProgressSec(secs[0]) ? secs[0] : '小狼';
-  $$('[data-go]').forEach((b) => { b.onclick = () => (b.dataset.go === 'parent' ? (document.getElementById('toParent') || { click() {} }).click() : b.dataset.go === 'progress' || b.dataset.go === 'badges' ? renderCatalog(b.dataset.go, { sec: psec }) : onPublicTab(b.dataset.go)); });
-  mountNotices(5, '#homeLinks', secs);
-  mountEvents(secs, { before: '#homeLinks' }, true);
-  $$('#homeLinks [data-info]').forEach((b) => { b.onclick = () => { if (canLeave()) renderInfo(b.dataset.info); }; });
-  mountCalendarAndFb(secs);
-  // 技能章數量以實際資料為準（團長可以在項目管理新增技能章）
-  if (psec === '小狼') loadCatalog().then((d) => {
-    const bs = d.units.filter((u) => u.category === '技能章');
-    const t = $('#badgeTotal'); if (!t) return;
-    t.textContent = bs.length;
-    $$('[data-gc]').forEach((el) => { el.textContent = bs.filter((u) => u.group === el.dataset.gc).length; });
-  }).catch(() => {});
-}
-
 /** 官網上某分團的進程與章（附錄第 108 點）：網站根目錄/progress/分團代號/，章加 #badges */
-const officialProgressUrl = (sec, view) => webRoot() + 'progress/' + ((SEC_INFO[sec] || SEC_INFO['小狼']).slug) + '/' + (view === 'badges' ? '#badges' : '');
-/** 進程查詢（view='progress'）或技能章查詢（view='badges'）：GitHub 版轉到官網；GAS 版各自一頁、各自搜尋 */
-async function renderCatalog(view, opt = {}) {
-  const sec = SECTIONS.includes(opt.sec) ? opt.sec : curPubSec();
-  setPubSec(sec);
-  // 公開的進程與章已搬到官網（附錄第 108 點）：舊網址（#progress、#cub/badges…）、LINE 選單與按鈕都轉過去。
-  // 家長看孩子進度的畫面不在這裡，不受影響。由 GAS 提供網頁時（不使用）照舊在系統裡顯示。
-  if (!IN_GAS) {
-    const url = officialProgressUrl(sec, view);
-    if (opt.replace) location.replace(url); else location.assign(url);
-    return;
-  }
-  markPublicRender(() => renderCatalog(view, opt));
-  document.getElementById('title').textContent = '22團 ' + secFull(sec);
-  setHeader(''); setHash(sec === '小狼' ? PUBLIC_HASH[view] : `#${SEC_INFO[sec].slug}/${view}`);
-  setTabs(PUBLIC_TABS(), view, onPublicTab);
-  scrollTop();
-  // 分團切換（附錄第 73 點③④）：每個分團有自己的進程與章查詢頁
-  const secBar = `<div class="chips" id="secTabs">${SECTIONS.map((x) => `<button class="chip ${x === sec ? 'on' : ''}" data-ps="${esc(x)}">${esc(secFull(x))}</button>`).join('')}</div>`;
-  const wireSecBar = () => $$('#secTabs [data-ps]').forEach((b) => { b.onclick = () => renderCatalog(view, { sec: b.dataset.ps }); });
-  if (!hasProgressSec(sec)) {
-    $app.innerHTML = `${secBar}<section class="card center"><h2 style="justify-content:center">${esc(secFull(sec))}的${view === 'progress' ? '進程' : '章'}查詢準備中</h2>
-      <p class="muted">依童軍總會的官方內容整理中，預定陸續上線。</p><button class="btn ghost" id="toSec">看${esc(secFull(sec))}的公告與行事曆 →</button></section>`;
-    wireSecBar();
-    $('#toSec').onclick = () => renderSectionPage(sec);
-    return;
-  }
-  let data;
-  setProgSec(sec);
-  const T = SEC_TEXT[progGroup(sec)] || SEC_TEXT['小狼'];
-  if (!catalogData || !catalogData[sec]) loading('載入中……');
-  try { data = await loadCatalog(sec); }
-  catch (e) {
-    $app.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div><button class="btn" id="re">再試一次</button></section>`;
-    $('#re').onclick = () => renderCatalog(view, opt);
-    return;
-  }
-  const units = data.units;
-  const searchBox = (ph) => `<input type="search" id="q" placeholder="${ph}" autocomplete="off" value="${esc(opt.q || '')}"><div id="hits"></div>`;
-  const hitsOf = (list, q) => {
-    const out = [];
-    list.forEach((u) => u.items.forEach((it) => { if (u.unit.includes(q) || it.text.includes(q) || it.section.includes(q) || (it.details || []).some((g) => g.group.includes(q) || g.subs.some((t) => t.includes(q)))) out.push({ u, it }); }));
-    return out;
-  };
-  const drawHits = (list) => {
-    const q = $('#q').value.trim();
-    const box = $('#hits');
-    if (!q) { box.innerHTML = ''; return; }
-    const mark = (t) => esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`);
-    const hits = hitsOf(list, q);
-    box.innerHTML = `<p class="muted small">找到 ${hits.length} 項</p>` + hits.map(({ u, it }) => `<div class="hit" data-u="${esc(u.unit)}">
-      <span class="pill ${u.category === '進程' ? 'st-已完成待頒發' : 'st-進行中'}">${iconOf(u)} ${esc(unitLabel(u))}${it.section !== '－' ? '・' + mark(it.section) : ''}</span><div>${mark(it.text)}</div></div>`).join('');
-    $$('.hit', box).forEach((h) => { h.onclick = () => openUnitSheet(list.find((u) => u.unit === h.dataset.u)); });
-  };
-
-  if (view === 'progress') {
-    // 已登入的家長看自己孩子時，只顯示目前與下一級；沒登入的訪客看全部（SPEC 附錄第 53 點）
-    const mine = state.me && state.detail && state.detail.cub && (state.detail.cub.section || '小狼') === sec ? state.detail.cub : null;
-    const lvList = mine ? levelWindow(mine.currentLevel) : lvs(sec);
-    const levels = lvList.map((l) => units.find((u) => u.category === '進程' && u.unit === l)).filter(Boolean);
-    const sel = levels.find((u) => u.unit === opt.sel) || levels[0];
-    $app.innerHTML = `${secBar}
-      <section class="card"><h2>${esc(T.prog)}</h2>
-        <p class="muted small">${T.intro}</p>
-        ${searchBox(T.search)}
-        <div class="map">${levels.map((u) => `<div class="stage open ${u === sel ? 'sel' : ''}" data-unit="${esc(u.unit)}" role="button" tabindex="0">
-          <div class="node"><div class="in">${lvIcon(u.unit)}</div></div>
-          <div><div class="lv">${esc(lvName(u.unit))}</div><div class="cnt">${u.items.length} 項</div></div></div>`).join('')}</div>
-</section>
-      ${sel ? `<section class="card" id="lvPanel"><h2>${lvIcon(sel.unit)} ${esc(lvName(sel.unit))}項目（${sel.items.length} 項）</h2>
-        ${sel.desc ? `<p>${esc(sel.desc)}</p>` : ''}${sel.rule ? `<div class="msg info small"><b>晉級條件：</b>${esc(sel.rule)}</div>` : ''}
-        ${catalogItemsHtml(sel)}</section>` : ''}
-      <p class="muted small center">${esc(srcText(T.src, data))}${hasBadges(sec) ? `　<button class="linkbtn" id="other">看${esc(BL(sec))} →</button>` : ''}</p>`;
-    wireSecBar();
-    $$('.stage').forEach((st) => { st.onclick = () => { renderCatalog('progress', { sel: st.dataset.unit, sec }); const pn = $('#lvPanel'); if (pn && pn.scrollIntoView) pn.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
-    $('#q').oninput = () => drawHits(levels);
-    drawHits(levels);
-    if ($('#other')) $('#other').onclick = () => renderCatalog('badges', { sec });
-  } else if (!hasBadges(sec)) {
-    $app.innerHTML = `${secBar}<section class="card center"><h2 style="justify-content:center">${esc(secFull(sec))}沒有技能章</h2>
-      <p class="muted">羅浮童軍的進程是見習、授銜、服務三個階段，請看進程查詢。</p><button class="btn" id="other">去看進程</button></section>`;
-    wireSecBar();
-    $('#other').onclick = () => renderCatalog('progress', { sec });
-  } else {
-    const badges = units.filter((u) => u.category === '技能章');
-    const groups = data.badgeGroups || badgeGroupsOf(sec);
-    const other = badges.filter((u) => !groups.includes(u.group));
-    $app.innerHTML = `${secBar}
-      <section class="card center"><h2 style="justify-content:center">${esc(T.badge)}</h2>
-        <p class="muted">共 ${badges.length} 個${esc(BL(sec))}，點一個章查看合格標準。</p>
-        <div style="text-align:left">${searchBox(T.bsearch)}</div></section>
-      ${groups.concat(other.length ? ['其他'] : []).map((g) => {
-        const list = g === '其他' ? other : badges.filter((u) => u.group === g);
-        return `<section class="card"><h2>${esc(g)} <span class="s">${list.length} 個</span></h2>
-          <div class="badges">${list.map((u) => `<button class="badge open" data-unit="${esc(u.unit)}"><div class="disc"><div class="in">${iconOf(u)}</div></div>
-            <div class="nm">${esc(u.unit)}</div><div class="pc">${u.items.length} 項標準</div></button>`).join('')}</div></section>`;
-      }).join('')}
-      <section class="card center"><button class="btn" id="other">去看進程</button></section>
-      <p class="muted small center">${esc(srcText(T.bsrc, data))}</p>`;
-    wireSecBar();
-    $$('.badge').forEach((bd) => { bd.onclick = () => openUnitSheet(badges.find((u) => u.unit === bd.dataset.unit)); });
-    $('#q').oninput = () => drawHits(badges);
-    drawHits(badges);
-    $('#other').onclick = () => renderCatalog('progress', { sec });
-  }
+const officialProgressPath = (sec, view) => 'progress/' + (SEC_INFO[sec] || SEC_INFO['小狼']).slug + '/' + (view === 'badges' ? '#badges' : '');
+const officialProgressUrl = (sec, view) => officialUrl(officialProgressPath(sec, view));
+/** 進程查詢（view='progress'）或技能章查詢（view='badges'）：都在官網（附錄第 108、117 點）；沒指定分團時到官網的分團選單 */
+function renderCatalog(view, opt = {}) {
+  const sec = SECTIONS.includes(opt.sec) ? opt.sec : null;
+  const path = sec ? officialProgressPath(sec, view) : 'progress/';
+  goOfficial(path, '進程與技能章', opt);
 }
 
 // ═════════════ 列印簽核單（A4，家長與後台共用） ═════════════
@@ -4559,7 +4321,7 @@ const ADMIN_PAGES = {
     const o = d.official;
     const site = webRoot();
     const box = (group, key, label, on) => `<label class="check" style="margin:4px 16px 4px 0"><input type="checkbox" data-grp="${group}" data-key="${esc(key)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
-    const TEXT = [['tagline', '首頁大標題（例如團的口號）', 40, 1], ['subtitle', '首頁大標題下面的一句話', 120, 1], ['join', '「加入我們」的說明與常見問題', 3000, 8], ['footer', '頁尾的一句話（例如集會地點）', 200, 1], ['accountHelp', '帳號問題的聯絡方式（家長忘記密碼、等待審核時看到；例如「請私訊 22 團 LINE 官方帳號，或在團集會時找團長」）', 300, 2]];
+    const TEXT = [['tagline', '首頁大標題（例如團的口號）', 40, 1], ['subtitle', '「加入我們」五個分團上面的一句話', 120, 1], ['join', '「加入我們」的說明與常見問題', 3000, 8], ['footer', '頁尾的一句話（例如集會地點）', 200, 1], ['accountHelp', '帳號問題的聯絡方式（家長忘記密碼、等待審核時看到；例如「請私訊 22 團 LINE 官方帳號，或在團集會時找團長」）', 300, 2]];
     const LIST = { gallery: { name: '活動花絮', date: true, url: 'FB 相簿或貼文網址' }, downloads: { name: '下載專區', date: false, url: '雲端硬碟檔案網址（要設成「知道連結的人可檢視」）' } };
     const rowHtml = (kind, x) => `<div class="list-row orow" data-kind="${kind}" style="display:grid;gap:6px">
         <input data-f="title" maxlength="60" placeholder="名稱" value="${esc(x.title || '')}">
@@ -5230,7 +4992,7 @@ const ADMIN_PAGES = {
   },
 
   // ───── 更多 ─────
-  pub() { renderSectionPage(state.me.section || '小狼'); },
+  pub() { renderHome(); }, // 系統的公開首頁；分團介紹、進程與章在官網（附錄第 117 點）
 
   // ───── 全團總覽（最高管理員、總團；附錄第 90 點）：一頁看完五個分團，點數字跳到該分團處理 ─────
   async allview() {
@@ -6053,15 +5815,13 @@ if (!BOOT) {
   const st = pubStore.get('site'), no = pubStore.get('notices'), im = pubStore.get('images');
   if (st && st.meetings) { siteData = st; if (st.publicTabs) state.publicTabs = st.publicTabs; }
   if (Array.isArray(no)) noticeData = no;
-  SECTIONS.forEach((x) => { const c = pubStore.get('catalog:' + x); if (c && c.units) { catalogData = catalogData || {}; catalogData[x] = c; } });
   if (im) unitImgs = im;
   // 有上次的資料：先畫出來，背景用頁面一開始就送出的那一趟更新（不要再各打一次）
-  const cats = catalogData ? Object.keys(catalogData) : [];
-  if (st || no || cats.length) {
-    const before = JSON.stringify([siteData, noticeData, catalogData]);
-    const freshCat = (x) => api('catalog', x === '小狼' ? {} : { section: x }).then((c) => { catalogData[x] = c; pubStore.set('catalog:' + x, c); }).catch(() => null);
-    publicFlight().catch(() => null).then(() => Promise.all(cats.map(freshCat))).then(() => {
-      if (JSON.stringify([siteData, noticeData, catalogData]) === before) return;
+  // 進程與章的查詢頁在官網（附錄第 117 點），這裡不再讀 catalog
+  if (st || no) {
+    const before = JSON.stringify([siteData, noticeData]);
+    publicFlight().catch(() => null).then(() => {
+      if (JSON.stringify([siteData, noticeData]) === before) return;
       if (lastPublicRender && lastTouchAt < pubRenderAt && !document.querySelector('.sheet-bg')) lastPublicRender();
     });
   }
@@ -6126,7 +5886,7 @@ function navWrap(name, fn) {
 renderHome = navWrap('renderHome', renderHome);
 renderInfo = navWrap('renderInfo', renderInfo);
 if (IN_GAS) renderCatalog = navWrap('renderCatalog', renderCatalog); // GitHub 版是轉到官網，不留返回紀錄（附錄第 108 點）
-renderSectionPage = navWrap('renderSectionPage', renderSectionPage);
+if (IN_GAS) renderSectionPage = navWrap('renderSectionPage', renderSectionPage);
 renderEventForm = navWrap('renderEventForm', renderEventForm);
 renderDownloads = navWrap('renderDownloads', renderDownloads);
 renderParent = navWrap('renderParent', renderParent);
@@ -6192,10 +5952,9 @@ if (IN_GAS) {
 } else start().then(() => {
   // 程式下載完之前按了首頁的按鈕（附錄第 97 點）：首頁畫好之後照著做
   const tap = window.__bootTap; window.__bootTap = null;
-  if (!tap || state.me || !document.getElementById('secCards')) return;
-  if (tap.startsWith('sec:') && SECTIONS.includes(tap.slice(4))) renderSectionPage(tap.slice(4));
+  if (!tap || state.me || !document.getElementById('homeQuick')) return;
   else if (tap === 'login') onPublicTab('login');
-  else if (tap === 'notices') renderInfo('notices');
+  else if (tap === 'join') goOfficial('join/', '加入我們');
 });
 // PWA（SPEC 附錄第 62 點）：GitHub 版註冊 Service Worker，網頁存在手機裡、可以加入主畫面。由 GAS 提供時不做
 if (!IN_GAS && 'serviceWorker' in navigator && window.isSecureContext) {

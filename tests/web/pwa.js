@@ -53,12 +53,12 @@ let htmlDelay = 0;
   await page.goto(url + 'manifest.json');
   await page.evaluate(() => caches.open('22cub-v2').then((c) => c.put('./old', new Response('舊網頁'))));
   await page.goto(url);
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   assert.equal(await page.evaluate(() => document.querySelector('link[rel=manifest]').href.endsWith('/web/manifest.json')), true);
   // Service Worker 安裝完成並接管頁面
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), true, 'Service Worker 已接管');
   const cached = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(r.url); return out; });
   assert.ok(cached.some((u) => u.endsWith('/web/')), '網頁有存在手機裡');
@@ -67,14 +67,14 @@ let htmlDelay = 0;
   // 沒網路：網頁仍打得開（資料會顯示連線失敗，不會是瀏覽器的離線錯誤頁）
   await context.setOffline(true);
   await page.reload();
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   await context.setOffline(false);
 
   // 網路很慢（網頁要 4 秒才回來）：手機裡已經有舊版時應立刻打開，不必空等
   htmlDelay = 4000;
   const tSlow = Date.now();
   await page.reload();
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   assert.ok(Date.now() - tSlow < 2000, '網路很慢時應立刻打開手機裡的網頁');
   htmlDelay = 0;
   assert.deepEqual(await page.evaluate(() => caches.keys()), ['22cub-v3'], '舊版快取清掉，只剩這一版');
@@ -85,12 +85,12 @@ let htmlDelay = 0;
   await page.locator('#newVer').waitFor();
   assert.equal(await page.evaluate(() => !!document.querySelector('meta[name=x-test]')), false, '這次打開的是舊版');
   await page.locator('#newVer button').click();
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   assert.equal(await page.evaluate(() => !!document.querySelector('meta[name=x-test]')), true, '按了之後是新版');
   assert.equal(await page.locator('#newVer').count(), 0);
   // 再開一次、沒有更新：不提示
   await page.reload();
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   await page.waitForTimeout(800);
   assert.equal(await page.locator('#newVer').count(), 0, '沒有新版就不提示');
   const cached2 = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(r.url); return out; });

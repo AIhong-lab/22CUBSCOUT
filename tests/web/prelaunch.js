@@ -71,8 +71,10 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
   // ═════ 首頁分團方塊：字在方塊正中間（第 14 項） ═════
   let { context, page } = await ctxOf({ width: 390, height: 844 });
   await page.goto(PAGE);
-  await page.locator('#secCards .secmark').first().waitFor();
-  const off = await page.locator('#secCards .secmark').evaluateAll((els) => els.map((e) => {
+  await page.locator('#homeQuick').waitFor();
+  assert.equal(await page.locator('#app [data-sec]').count(), 0, '首頁沒有分團方塊（附錄第 117 點）');
+  await page.evaluate(() => { document.getElementById('app').insertAdjacentHTML('beforeend', `<div class="quick" id="tSec">${SECTIONS.map((x) => `<button>${secMark(x, 'ic')}${secFull(x)}</button>`).join('')}</div>`); });
+  const off = await page.locator('#tSec .secmark').evaluateAll((els) => els.map((e) => {
     const b = e.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(e); const t = rg.getBoundingClientRect();
     return [Math.abs((t.left + t.right) / 2 - (b.left + b.right) / 2), Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2)];
   }));

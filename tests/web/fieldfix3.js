@@ -87,10 +87,8 @@ const PAGE = BASE + 'web/';
   await page.locator('#homeCal').waitFor();
   await page.waitForFunction(() => document.querySelector('#footerText') && document.querySelector('#footerText').hidden === true);
   assert.equal(await page.locator('a[data-p=about]:visible').count(), 0, '「關於」還是範本時，選單與首頁按鈕都不放');
-  await page.goto(BASE + 'units/');
-  await page.locator('#aboutText').getByText('這一頁的內容團長還在準備中').waitFor(); // 「關於我們」的團介紹也是準備中
   await page.goto(BASE + 'about/');
-  await page.getByText('這一頁的內容團長還在準備中').waitFor(); // 直接打網址仍是「準備中」
+  await page.locator('#aboutText').getByText('這一頁的內容團長還在準備中').waitFor(); // 「關於我們」（about/，附錄第 117 點）直接打網址仍是「準備中」
   await page.goto(BASE + 'gallery/');
   await page.getByText('還沒有整理好的花絮').waitFor();
   // 有 FB 網址時，花絮空狀態放 FB 按鈕；填好「關於」、聯絡方式後，入口與頁尾才出現
@@ -102,7 +100,7 @@ const PAGE = BASE + 'web/';
   await page.locator('#galleryList a', { hasText: 'FB 粉絲專頁' }).waitFor();
   await page.goto(BASE);
   await page.waitForFunction(() => document.querySelector('#footerText') && !document.querySelector('#footerText').hidden);
-  await page.goto(BASE + 'units/');
+  await page.goto(BASE + 'about/');
   await page.locator('#aboutText').getByText('我們是一群喜歡戶外的童軍。').waitFor(); // 填好之後「關於我們」顯示團介紹
 
   // ═══ 審核中帳號三種組合（第 4 項）＋ 公開資訊頁不會破版（infoChrome） ═══

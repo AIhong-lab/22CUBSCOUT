@@ -126,7 +126,7 @@ const PAGE = 'https://pages.test/web/';
 
   // ⑦ 有登入憑證時直接打開公開首頁：不再寫「登入」
   await page.goto('about:blank'); await page.goto(PAGE + '#home');
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   assert.match(await page.locator('nav.tabs button[data-v=login]').innerText(), /我的頁面/);
   await page.locator('nav.tabs button[data-v=login]').click();
   await page.getByText('等待群長審核').first().waitFor();

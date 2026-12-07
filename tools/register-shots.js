@@ -82,10 +82,12 @@ const KID = '林小安', NICK = '林小安媽媽', USER = 'xiaoan_mom', PASS = '
   await page.locator('nav.tabs button[data-v=progress]').waitFor();
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot('6-home');
-  // 7. 看進度
+  // 7. 看進度：徽章（技能章）只列開始做的，全部的章連到官網（附錄第 117 點）
   await page.click('nav.tabs button[data-v=progress]');
   await page.waitForTimeout(600);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.click('#pseg button[data-seg=badges]');
+  await page.locator('#allBadges').waitFor();
+  await page.evaluate(() => { const el = document.querySelector('#allBadges'); window.scrollTo(0, Math.max(0, el.getBoundingClientRect().bottom + window.scrollY - 640)); });
   await shot('7-progress');
   // 8. 報名活動
   await page.click('nav.tabs button[data-v=home]');

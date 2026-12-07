@@ -75,45 +75,45 @@ const SHOT = process.env.SHOT_DIR;
   assert.ok(!/集會請帶水壺/.test(await page.locator('#unitNews').innerText()), '童軍頁不顯示幼童軍的公告');
   // 各分團的進程與章（附錄第 108 點）：分團頁的按鈕連到官網自己的進程頁
   await page.goto(BASE + 'units/cub/');
-  assert.equal(await page.locator('.unit-head a[data-p=progress]').getAttribute('href'), '../../progress/cub/');
-  assert.equal((await page.locator('.unit-head a[data-p=progress]').innerText()).trim(), '看進程與技能章');
+  assert.equal(await page.locator('.unit-head a[data-p=progress]').getAttribute('href'), '../../progress/cub/#badges');
+  assert.equal((await page.locator('.unit-head a[data-p=progress]').innerText()).trim(), '看這個分團的技能章 ›');
+  assert.equal(await page.locator('#nav a[aria-current]').getAttribute('data-p'), 'join', '分團頁在「加入我們」底下（附錄第 117 點）');
   await page.goto(BASE + 'progress/');
-  assert.equal(await page.locator('.links a[data-unit=童軍]').getAttribute('href'), '../progress/scout/');
+  assert.equal(await page.locator('.pickunit a[data-unit=童軍]').getAttribute('href'), '../progress/scout/');
   await page.goto(BASE + 'progress/cub/');
   await page.locator('#catBody details.lv').first().waitFor();
   assert.equal(await page.locator('#catVerify').isHidden(), true, '幼童軍不用核對');
-  // 搜尋：進程與技能章一起找，標出關鍵字；本團細項也找得到
-  await page.fill('#catQ', '游泳');
-  const swim = await page.locator('#catBody').innerText();
-  assert.match(swim, /找到 \d+ 項/);
-  assert.match(swim, /技能章/, '技能章的項目也找得到：' + swim.slice(0, 200));
+  // 搜尋：進程頁找進程（標出關鍵字、本團細項也找得到），技能章頁找技能章（附錄第 117 點）
+  await page.fill('#catQ', '結繩');
+  assert.match(await page.locator('#catCount').innerText(), /找到 \d+ 項/);
   await page.fill('#catQ', '不看稿背誦');
   assert.match(await page.locator('#catCount').innerText(), /找到 [1-9]/, '本團細項的通過標準也找得到');
   await page.fill('#catQ', '沒有這種東西xyz');
   await page.getByText('找不到符合的項目').waitFor();
   await page.fill('#catQ', '');
   await page.locator('#catBody details.lv').first().waitFor();
-  // 第二次打開：先用手機裡存的，不用等後端
-  assert.ok(await page.evaluate(() => !!localStorage.getItem('site:cat:小狼')));
-  // 行義和童軍同一套，童軍的內容還沒核對：顯示核對中；章叫「專科章」
-  await page.goto(BASE + 'progress/venture/');
-  await page.locator('#catBody details.lv').first().waitFor();
-  assert.equal(await page.locator('#catBody details.lv').count(), 6);
-  assert.equal(await page.locator('#catVerify').isVisible(), true);
-  assert.equal((await page.locator('#catTabs a[data-v=badges]').innerText()).trim(), '專科章');
   await page.locator('#catTabs a[data-v=badges]').click();
   await page.locator('#catBody details.badge').first().waitFor();
-  assert.equal(await page.locator('#catTabs a[aria-current=true]').getAttribute('data-v'), 'badges');
-  if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-progress-venture-badges-pc.png'), fullPage: false });
-  // 羅浮沒有章
+  await page.fill('#catQ', '游泳');
+  assert.match(await page.locator('#catCount').innerText(), /找到 1 個技能章/);
+  assert.equal(await page.locator('#catBody details.badge').count(), 1);
+  await page.fill('#catQ', '');
+  // 第二次打開：先用手機裡存的，不用等後端
+  assert.ok(await page.evaluate(() => !!localStorage.getItem('site:cat:小狼')));
+  // 行義和童軍同一套，童軍的內容還沒核對：顯示「整理中」（附錄第 117 點）；章叫「專科章」
+  await page.goto(BASE + 'progress/venture/');
+  await page.locator('#catWip').waitFor();
+  assert.equal(await page.locator('#catalog').isHidden(), true);
+  assert.equal((await page.locator('#catTabs a[data-v=badges]').textContent()).trim(), '專科章');
+  if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-progress-venture-wip-pc.png'), fullPage: false });
+  // 羅浮沒有章，也還在整理
   await page.goto(BASE + 'progress/rover/');
-  await page.locator('#catBody details.lv').first().waitFor();
+  await page.locator('#catWip').waitFor();
   assert.equal(await page.locator('#catTabs a').count(), 1);
   // 「關於」還是範本：顯示準備中（預設已有團介紹，先存成範本，附錄第 110 點）
   assert.equal(call(O, 'siteContentSave', { about: '【請填寫：團的介紹】', activity: '', fb: '' }).ok, true);
   await page.evaluate(() => { try { Object.keys(localStorage).filter((k) => /^site:/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) {} });
-  await page.goto(BASE + 'about/'); // 舊網址：已合併到「關於我們」，自動轉過去（附錄第 114 點）
-  await page.waitForURL(/\/units\/$/);
+  await page.goto(BASE + 'about/'); // 「關於我們」是 about/（附錄第 117 點）
   await page.getByText('這一頁的內容團長還在準備中').waitFor();
   // 公佈欄篩選
   await page.goto(BASE + 'news/');
@@ -190,10 +190,10 @@ const SHOT = process.env.SHOT_DIR;
   await page.goto(BASE + 'downloads/');
   await page.locator('#dlLogin a[href$="web/#downloads"]').waitFor();
   assert.ok(!/入團報名表/.test(await page.locator('main').innerText()), '官網不列下載檔案');
-  // 「關於我們」：團介紹＋五個分團
+  // 「關於我們」（about/）：團介紹；五個分團在「加入我們」（附錄第 117 點）
   // 試算表裡是舊範本（「【這是範本」）時，用整理好的 22 團介紹
   assert.equal(call(O, 'siteContentSave', { about: '【這是範本，請改成實際內容】', activity: '', fb: '' }).ok, true);
-  await page.goto(BASE + 'units/');
+  await page.goto(BASE + 'about/');
   await page.locator('#aboutText').getByText('民國 53 年').first().waitFor();
   assert.equal(await page.locator('#nav a', { hasText: '關於我們' }).count(), 1);
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-about-phone.png'), fullPage: true });

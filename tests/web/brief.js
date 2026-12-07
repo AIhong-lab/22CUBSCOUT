@@ -152,7 +152,8 @@ async function open(env, run) {
     await fresh();
     await page.goto('about:blank'); await page.goto(PAGE + '#scout/progress');
     await page.waitForURL(/progress\/scout\/$/); // 轉到官網（附錄第 108 點）
-    await page.locator('#catVerify:not([hidden])').waitFor();
+    await page.locator('#catWip:not([hidden])').waitFor(); // 核對完成前是「整理中」（附錄第 117 點）
+    assert.equal(await page.locator('#catalog').isHidden(), true);
     await fresh();
     await login(made.username, made.password);
     await page.locator('#allGrid').waitFor();
@@ -167,6 +168,7 @@ async function open(env, run) {
     await page.locator('#catBody details.lv').first().waitFor();
     await page.waitForTimeout(1500); // 等背景更新
     assert.equal(await page.locator('#catVerify').isHidden(), true, '核對完成後不顯示核對中');
+    assert.equal(await page.locator('#catWip').isHidden(), true, '核對完成後顯示內容，不是整理中');
   });
   console.log('團長交辦清單網頁測試通過（惡意碼注入、個資範本、記住我、離線點名開關與過期清除、核對完成）');
 })().catch((e) => { console.error(e); process.exit(1); });
