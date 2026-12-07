@@ -81,7 +81,7 @@ test('官網設定填行事曆試算表：xlsx 與 Google 試算表都讀得到�
   assert.ok(!('calendarFile' in pub.official), '公開資料不帶檔案ID');
   assert.ok(!JSON.stringify(pub).includes(XID));
   assert.equal(pub.calendar.items.length, 5);
-  assert.deepEqual(Object.keys(pub.calendar.items[0]).sort(), ['date', 'end', 'group', 'groups', 'place', 'sort', 'text', 'week']);
+  assert.deepEqual(Object.keys(pub.calendar.items[0]).sort(), ['date', 'dateTbd', 'end', 'group', 'groups', 'place', 'placeTbd', 'sort', 'text', 'week']);
   // Google 試算表
   const r2 = env.api({ action: 'officialSave', token: O, official: { ...cur, calendarFile: `https://docs.google.com/spreadsheets/d/${GID}/edit` } });
   assert.equal(r2.calendar.count, 5);

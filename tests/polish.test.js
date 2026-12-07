@@ -31,7 +31,7 @@ test('家長回報不退回（童軍以鼓勵為主）：只能確認；還沒�
   assert.equal(call(L, 'reportReview', { entries: [{ cubId: k.cubId, itemId: id }] }).changed, 1);
 });
 
-test('帳號申請批次核准：同名的跳過留給個別處理；服務員一起核准', () => {
+test('帳號申請批次核准：同名的跳過留給個別處理；服務員要個別核准（附錄第 114 點）', () => {
   const { env, call, L, v } = world();
   call(L, 'cubSave', { name: '測試小狼甲', squad: '一小隊', joinDate: '2025-01-01' });
   const reg = (u, names) => env.api({ action: 'register', identity: '家長', childNames: names, childSections: names.map(() => '小狼'), username: u, password: u + 'pass12', nickname: u, consentVersion: v, agree: true });
@@ -45,13 +45,14 @@ test('帳號申請批次核准：同名的跳過留給個別處理；服務員�
   assert.equal(call(P, 'requestApproveBatch', { requestIds: items.map((x) => x.requestId) }).code, 'FORBIDDEN');
   const r = call(L, 'requestApproveBatch', { requestIds: items.map((x) => x.requestId), joinDate: '2026-11-14' });
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(r.approved, 3, '乙、丙、服務員');
-  assert.deepEqual(r.skipped.map((x) => x.name).sort(), ['測試小狼乙', '測試小狼甲']);
-  assert.ok(r.skipped.every((x) => /同名/.test(x.reason)));
+  assert.equal(r.approved, 2, '乙、丙（服務員不在批次裡核准）');
+  assert.deepEqual(r.skipped.map((x) => x.name).sort(), ['測試小狼乙', '測試小狼甲', '測試服務員']);
+  assert.ok(r.skipped.filter((x) => x.name !== '測試服務員').every((x) => /同名/.test(x.reason)));
+  assert.match(r.skipped.find((x) => x.name === '測試服務員').reason, /服務員申請請個別核准/);
   assert.deepEqual(env.rows('小狼名單').map((x) => [x[1], x[3], x[7], x[11]]).slice(1), [['測試小狼乙', '2026-11-14', '在團', '小狼'], ['測試小狼丙', '2026-11-14', '在團', '小狼']]);
   assert.equal(call(P, 'me').cubs.length, 2, '家長馬上看得到兩個孩子');
-  assert.equal(call(L, 'requestList').items.length, 2, '跳過的還在待審核');
-  assert.ok(env.rows('管理員').some((x) => x[1] === '測試服務員' && x[2] === '服務員'));
+  assert.equal(call(L, 'requestList').items.length, 3, '跳過的還在待審核（含服務員）');
+  assert.ok(!env.rows('管理員').some((x) => x[1] === '測試服務員'), '服務員沒有被批次核准');
 });
 
 test('註冊前先檢查帳號能不能用', () => {

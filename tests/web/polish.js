@@ -103,6 +103,8 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('#batchOk').waitFor();
   await noHScroll('帳號申請');
   await page.locator('#batchOk').click();
+  await page.locator('.sheet #bNew').waitFor(); // 先看清單再確認（附錄第 114 點）
+  await page.locator('.sheet #bGo').click();
   await page.getByText('目前沒有待審核的申請').waitFor();
   assert.deepEqual(env.rows('小狼名單').filter((x) => /丙|丁/.test(x[1])).map((x) => [x[1], x[7]]), [['測試小狼丙', '在團'], ['測試小狼丁', '在團']]);
   await page.evaluate(() => goAdmin('reports'));

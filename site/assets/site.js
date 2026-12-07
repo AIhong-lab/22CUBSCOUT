@@ -32,6 +32,12 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   const para = (t) => String(t || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   /** 還是範本、或還有【請填寫】的文字：訪客看到「準備中」 */
   const isDraft = (t) => !String(t || '').trim() || /【(這是範本|請填寫)/.test(String(t));
+  /** 官網資訊四欄（附錄第 115 點）：只拿有勾「在官網顯示」、有內容、不是範本的；沒有就不顯示（不寫「準備中」） */
+  const INFO_LABEL = [['contact', '聯絡方式'], ['fee', '收費'], ['time', '集會時間'], ['place', '集會地點']];
+  const shownInfo = (o, keys) => INFO_LABEL.filter(([k]) => !keys || keys.indexOf(k) >= 0).map(([k, label]) => {
+    const x = ((o && o.info) || {})[k];
+    return x && x.show && !isDraft(x.text) ? [k, label, String(x.text)] : null;
+  }).filter(Boolean);
   const safeUrl = (u) => (/^https:\/\//.test(String(u || '')) ? String(u) : '');
 
   async function post(action, data) {
@@ -83,8 +89,12 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     if ($('#subtitle') && t.subtitle) $('#subtitle').textContent = t.subtitle;
     // 頁尾：有自己的文字就用；沒有時，「加入我們」真的有聯絡方式才寫「請見加入我們」，否則不寫（附錄第 106 點）
     const ft = $('#footerText');
+    const fInfo = shownInfo(o, ['time', 'place', 'contact']);
     if (t.footer) { ft.textContent = t.footer; ft.hidden = false; }
-    else ft.hidden = isDraft(t.contact) || pages.join === false;
+    else ft.hidden = !fInfo.some(([k]) => k === 'contact') || pages.join === false;
+    // 頁尾也列出有勾顯示的集會時間、地點、聯絡方式（附錄第 115 點）
+    const fi = $('#footInfo');
+    if (fi) { fi.innerHTML = fInfo.map(([, label, text]) => `<span class="footinfo-i">${esc(label)}：${esc(text).replace(/\n/g, '　')}</span>`).join(''); fi.hidden = !fInfo.length; }
   }
 
   const empty = (t) => `<p class="muted">${esc(t)}</p>`;
@@ -112,31 +122,31 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     }).join('');
   }
   // ═════ 團長的行事曆試算表（附錄第 109 點）：日期、團群、地點 ═════
-  const calDate = (x) => esc(x.text) + (x.week ? `（${esc(x.week)}）` : '');
+  /** 未定的日期、地點標示清楚（附錄第 115 點）；舊後端沒有 dateTbd 時用日期是否解析得出來判斷 */
+  const TBD = (t) => ` <span class="tag tbd">${t}</span>`;
+  const dateTbd = (x) => (x.dateTbd !== undefined ? !!x.dateTbd : !x.date);
+  const calDate = (x) => esc(x.text) + (x.week ? `（${esc(x.week)}）` : '') + (dateTbd(x) ? TBD('日期未定') : '');
+  const calPlace = (x) => (x.place && !x.placeTbd ? esc(x.place) : TBD('地點未定'));
   /** 首頁、分團頁的幾筆 */
   function sheetRows(list) {
-    return list.map((x) => `<div class="row"><span class="d">${calDate(x)}</span><span class="t">${x.place ? esc(x.place) : '<span class="muted">地點未定</span>'}</span><span class="tag">${esc(x.group || '全團')}</span></div>`).join('');
+    return list.map((x) => `<div class="row"><span class="d">${calDate(x)}</span><span class="t">${calPlace(x)}</span><span class="tag">${esc(x.group || '全團')}</span></div>`).join('');
   }
-  /** 行事曆頁：先問要看哪個團群（記住選擇），之後可以用上方按鈕換 */
+  /** 行事曆頁：一打開就列出全部團群（附錄第 114 點，不用先選），上方按鈕可以只看某個團群（記住選擇） */
   function drawSheetCal(cal, o) {
     const un = (o && o.units) || {};
-    const opts = UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]).concat([['all', '全部團群']]);
+    const opts = [['all', '全部團群']].concat(UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]));
     const filter = $('#calFilter'), list = $('#calList');
-    const show = (v) => {
-      ls.set('site:calSec', v);
+    const show = (v, keep) => {
+      if (keep) ls.set('site:calSec', v);
       filter.hidden = false;
       filter.innerHTML = opts.map(([k, t]) => `<button type="button" data-v="${esc(k)}" aria-pressed="${k === v}">${esc(t)}</button>`).join('');
       const rows = v === 'all' ? cal : cal.filter((x) => x.groups.indexOf(v) >= 0);
-      list.innerHTML = rows.length ? `<table class="tbl cal"><thead><tr><th>日期</th><th>團群</th><th>活動地點</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${calDate(x)}</td><td>${esc(x.group || '全團')}</td><td>${x.place ? esc(x.place) : '<span class="muted">未定</span>'}</td></tr>`).join('')}</tbody></table>` : empty('這個團群近期沒有排定的活動。');
-    };
-    const ask = () => {
-      filter.hidden = true;
-      list.innerHTML = `<div class="ask" id="calAsk"><p class="q">你要看哪個團群的行事曆？</p><div class="chips">${opts.map(([k, t]) => `<button type="button" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
+      list.dataset.rows = String(rows.length);
+      list.innerHTML = rows.length ? `<table class="tbl cal"><thead><tr><th>日期</th><th>團群</th><th>活動地點</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${calDate(x)}</td><td>${esc(x.group || '全團')}</td><td>${calPlace(x)}</td></tr>`).join('')}</tbody></table>${rows.some((x) => dateTbd(x) || !x.place || x.placeTbd) ? '<p class="muted">標「未定」的是日期或地點還沒確定，確定後會更新。</p>' : ''}` : empty('這個團群近期沒有排定的活動。');
     };
     const cur = ls.get('site:calSec');
-    if (cur && opts.some((x) => x[0] === cur)) show(cur); else ask();
-    const onPick = (ev) => { const b = ev.target.closest('button[data-v]'); if (b) show(b.dataset.v); };
-    filter.onclick = onPick; list.onclick = onPick;
+    show(cur && opts.some((x) => x[0] === cur) ? cur : 'all');
+    filter.onclick = (ev) => { const b = ev.target.closest('button[data-v]'); if (b) show(b.dataset.v, true); };
   }
 
   /** 篩選按鈕（全部＋顯示中的分團） */
@@ -192,7 +202,16 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     if ($('#activityCard') && d.activity) { $('#activityCard').hidden = false; set('#activityText', para(d.activity)); }
     const t = (o && o.text) || {};
     if ($('#joinMore') && !isDraft(t.join)) { $('#joinMore').hidden = false; set('#joinText', para(t.join)); }
-    set('#contactText', (isDraft(t.contact) ? empty('聯絡方式團長還在準備中。') : para(t.contact)) + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : ''));
+    // 聯絡與集會資訊（附錄第 115 點）：只放有勾顯示的；一項都沒有、也沒有 FB 網址時整張卡不出現
+    const info = shownInfo(o);
+    if ($('#infoCard')) {
+      set('#infoList', info.map(([k, label, text]) => `<dt>${esc(label)}</dt><dd data-info="${k}">${esc(text)}</dd>`).join(''));
+      set('#infoFb', fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : '');
+      $('#infoCard').hidden = !info.length && !fb;
+    }
+    // 註冊教學「還沒入團的家長」：有勾顯示的聯絡方式才帶出來
+    const rc = $('#regContact'), contact = shownInfo(o, ['contact'])[0];
+    if (rc) { rc.innerHTML = contact ? `<p><b>聯絡方式</b></p>${para(contact[2])}` : ''; rc.hidden = !contact; }
     // 花絮、下載
     const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('還沒有整理好的花絮。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));

@@ -82,7 +82,7 @@ const PAGE = BASE + 'web/';
   // ═══ 官網：「認識 22 團」還是範本、頁尾與聯絡方式都沒填、花絮沒有資料（第 9、17 項） ═══
   // 預設已經有整理好的團介紹與官網文字（附錄第 110 點）；這裡先存成「還沒填」的樣子來測準備中的畫面
   assert.equal(call(O, 'siteContentSave', { about: '【請填寫：團的介紹】', activity: '', fb: '' }).ok, true);
-  { const o0 = call(O, 'officialGet').official; Object.keys(o0.text).forEach((k) => { o0.text[k] = ''; }); assert.equal(call(O, 'officialSave', { official: o0 }).ok, true); }
+  { const o0 = call(O, 'officialGet').official; Object.keys(o0.text).forEach((k) => { o0.text[k] = ''; }); Object.values(o0.info).forEach((x) => { x.show = false; }); assert.equal(call(O, 'officialSave', { official: o0 }).ok, true); }
   await page.goto(BASE);
   await page.locator('#homeCal').waitFor();
   await page.waitForFunction(() => document.querySelector('#footerText') && document.querySelector('#footerText').hidden === true);
@@ -96,7 +96,7 @@ const PAGE = BASE + 'web/';
   // 有 FB 網址時，花絮空狀態放 FB 按鈕；填好「關於」、聯絡方式後，入口與頁尾才出現
   assert.equal(call(O, 'siteContentSave', { about: '我們是一群喜歡戶外的童軍。', activity: '', fb: 'https://www.facebook.com/test22scout' }).ok, true);
   const off = call(O, 'officialGet').official;
-  off.text.contact = '請透過 LINE 官方帳號留言';
+  off.info.contact = { text: '請透過 LINE 官方帳號留言', show: true }; // 聯絡方式在官網資訊四欄（附錄第 115 點）
   assert.equal(call(O, 'officialSave', { official: off }).ok, true);
   await page.goto(BASE + 'gallery/');
   await page.locator('#galleryList a', { hasText: 'FB 粉絲專頁' }).waitFor();

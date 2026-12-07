@@ -174,7 +174,7 @@ const PAGE = 'https://pages.test/web/';
   // 找不到的活動
   await page.goto('about:blank'); await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
   await page.goto(PAGE + '#event=E-NOPE');
-  await page.getByText('找不到這個活動').waitFor();
+  await page.locator('#evEnded').waitFor();
 
   // ⑦ 速度（附錄第 93 點）：進後台後背景先抓常用資料；看過的清單先秒開，背景拿到新的再重畫
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });

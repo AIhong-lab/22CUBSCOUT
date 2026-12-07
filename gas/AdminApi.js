@@ -26,9 +26,38 @@ var PROGRESS_ACTIONS = ['signoffData', 'signoff', 'signoffRevoke', 'overview', '
 /** 全團共用功能（由管理員指定誰可以用）：動作 → 功能名稱 */
 var SHARED_ACTIONS = {
   siteContentGet: '網站內容', siteContentSave: '網站內容', officialGet: '網站內容', officialSave: '網站內容', consentSave: '個資告知',
-  accountList: '帳號管理', accountTempCode: '帳號管理', accountStatus: '帳號管理', accountDelete: '帳號管理',
+  accountStatus: '帳號管理', accountDelete: '帳號管理',
   backupNow: '備份', backupPurge: '備份', permCheck: '備份'
 };
+
+/**
+ * 帳號清單、產生臨時碼（附錄第 115 點，團長 2026-12-07 決定）：
+ * 有「帳號管理」共用功能的人（預設總團）處理全部帳號；沒有的話，各分團團長（權限表 tab_tempcode）
+ * 只能看、只能重設「自己分團的家長與服務員」帳號。停用、刪除帳號仍只有「帳號管理」。
+ */
+var ACCOUNT_SCOPED = { accountList: true, accountTempCode: true };
+
+/**
+ * 分團團長可以處理的帳號：綁定了這個分團團員的家長（含成年羅浮本人）、在這個分團有申請紀錄的帳號
+ * （還在審核中的家長也會忘記密碼），以及這個分團的服務員。
+ * 不含：任何分團的團長、總團、最高管理員（這些只有「帳號管理」能處理），以及未成年的童軍本人帳號。
+ */
+function sectionAccountFilter_(section) {
+  var sec = section || curSec_(), secOf = {}, mine = {}, high = {}, minor = {};
+  loadCubs_().forEach(function (c) { secOf[c.cubId] = c.section; });
+  loadBindings_().forEach(function (b) {
+    var s = secOf[b.cubId];
+    if (isMinorSelf_(b, s)) { minor[b.accountId] = true; return; }
+    if (s === sec) mine[b.accountId] = true;
+  });
+  loadRequests_().forEach(function (r) { if (r.section === sec) mine[r.accountId] = true; });
+  loadAdminRows_().forEach(function (a) {
+    if (a.role === Logic.ROLE.LEADER || a.role === Logic.CENTRAL) high[a.accountId] = true;
+    else if (a.section === sec) mine[a.accountId] = true;
+  });
+  ownerIds_().forEach(function (id) { high[id] = true; });
+  return function (id) { return !!mine[id] && !high[id] && !minor[id]; };
+}
 
 /** 這個人能不能用某個全團共用功能 */
 function canShared_(who, func) {
@@ -75,7 +104,12 @@ function requireRole_(who, action) {
 function registerAdmin_(name, permission, fn) {
   AUTHED_ACTIONS[name] = function (req, who) {
     CUR_SEC_ = who.section || null;
-    if (Object.prototype.hasOwnProperty.call(SHARED_ACTIONS, name)) {
+    if (Object.prototype.hasOwnProperty.call(ACCOUNT_SCOPED, name)) {
+      // 帳號清單與臨時碼（附錄第 115 點）：有「帳號管理」共用功能的人看全部；各分團團長只看自己分團的家長與服務員
+      if (!who.admin) throw new ApiError(ERR.FORBIDDEN, '你沒有權限執行這個操作。');
+      if (canShared_(who, '帳號管理')) who.acctScope = 'all';
+      else { requireRole_(who, 'sectionTempCode'); who.acctScope = 'section'; }
+    } else if (Object.prototype.hasOwnProperty.call(SHARED_ACTIONS, name)) {
       if (!who.admin || !canShared_(who, SHARED_ACTIONS[name])) throw new ApiError(ERR.FORBIDDEN, '你沒有權限執行這個操作。');
     } else requireRole_(who, permission);
     if (PROGRESS_ACTIONS.indexOf(name) >= 0 && Logic.PROGRESS_SECTIONS.indexOf(curSec_()) < 0) throw new ApiError(ERR.FORBIDDEN, curSec_() + '的進程功能準備中。');
@@ -201,7 +235,9 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       payReports: Logic.can(who.admin.role, 'manageEvents') ? payReportCount_(who) : 0,
       // LINE 推播額度（附錄第 73 點㉑）：只給總團與最高管理員（沒有最高管理員時團長）
       lineQuota: canManageAll_(who) ? lineQuota_() : null,
-      placeholders: canShared_(who, '個資告知') || canShared_(who, '網站內容') ? placeholderPlaces_() : []
+      placeholders: canShared_(who, '個資告知') || canShared_(who, '網站內容') ? placeholderPlaces_() : [],
+      // 個資說明（家長版＋羅浮本人版）還有幾處「【請填寫】」（附錄第 114 點）：有的話家長不能註冊
+      consentTodo: canShared_(who, '個資告知') ? consentTodoCount_() : 0
     }
   };
 });
@@ -273,6 +309,11 @@ registerAdmin_('allOverview', 'viewOverview', function (req, who) {
     events: events
   };
 });
+
+/** 個資說明兩個版本合計還有幾處「【請填寫…】」（附錄第 114 點） */
+function consentTodoCount_() {
+  return Logic.consentPlaceholders((latestConsent_() || {}).content).length + Logic.consentPlaceholders((latestConsent_(Logic.ROVER_AUDIENCE) || {}).content).length;
+}
 
 /** 上線前要改的範本文字還留著「【請填寫】」的地方（SPEC 附錄第 65 點）：最新版個資告知、認識 22 團 */
 function placeholderPlaces_() {
@@ -932,30 +973,41 @@ registerAdmin_('inviteVoid', 'manageInvites', function (req, who) {
   });
 });
 
-registerAdmin_('accountList', 'manageAccounts', function () {
+registerAdmin_('accountList', 'manageAccounts', function (req, who) {
+  var scoped = who.acctScope === 'section', inSec = scoped ? sectionAccountFilter_() : null, sec = curSec_();
+  // 分團模式（附錄第 116 點）：只列本分團的孩子、本分團的身分，不透露同一位家長在其他分團的孩子或職務
   var cubs = {};
-  loadCubs_().forEach(function (c) { cubs[c.cubId] = c.name; });
+  loadCubs_().forEach(function (c) { if (!scoped || c.section === sec) cubs[c.cubId] = c.name; });
   var bound = {};
-  loadBindings_().forEach(function (b) { (bound[b.accountId] = bound[b.accountId] || []).push(cubs[b.cubId] || '（已刪除）'); });
-  // [修補] 彙整全分團身分（不只目前分團），避免在別的分團管理帳號時漏看角色
+  loadBindings_().forEach(function (b) {
+    if (scoped && !cubs[b.cubId]) return;
+    (bound[b.accountId] = bound[b.accountId] || []).push(cubs[b.cubId] || '（已刪除）');
+  });
+  // [修補] 彙整全分團身分（不只目前分團），避免在別的分團管理帳號時漏看角色；分團模式只列本分團
   var roleList = {};
   loadAdminRows_().forEach(function (a) {
+    if (scoped && (a.role === Logic.CENTRAL || a.section !== sec)) return;
     var label = a.role === Logic.CENTRAL ? Logic.CENTRAL : (a.section === Logic.DEFAULT_SECTION ? a.role : a.section + '・' + a.role);
     (roleList[a.accountId] = roleList[a.accountId] || []).push(label);
   });
   return {
-    accounts: readRows_(SHEET.ACCOUNTS).filter(function (r) { return Logic.clean(r[0]); }).map(function (r) {
+    scope: scoped ? 'section' : 'all',
+    section: scoped ? curSec_() : '',
+    accounts: readRows_(SHEET.ACCOUNTS).filter(function (r) { var id = Logic.clean(r[0]); return id && (!inSec || inSec(id)); }).map(function (r) {
       var id = Logic.clean(r[0]);
       return { accountId: id, username: Logic.clean(r[1]), nickname: Logic.clean(r[2]), status: Logic.clean(r[5]) || '啟用', createdAt: ms_(r[6]), lastLogin: ms_(r[7]), cubs: bound[id] || [], role: (roleList[id] || []).join('、') };
     })
   };
 });
 
+var ACCOUNT_OUT_OF_SECTION = '這個帳號不在你的分團（或是團長、總團的帳號），請聯絡總團產生臨時碼。';
 /** 忘記密碼：產生一次性臨時碼（只存雜湊），該帳號所有登入立即失效 */
 registerAdmin_('accountTempCode', 'manageAccounts', function (req, who) {
   return withLock_(function () {
     var acc = accountsById_()[Logic.clean(req.accountId)];
     if (!acc) throw new ApiError(ERR.NOT_FOUND, '找不到這個帳號。');
+    // 分團團長只能處理自己分團的家長與服務員（附錄第 115 點）；不是的一律回同一句話
+    if (who.acctScope === 'section' && !sectionAccountFilter_()(acc.accountId)) throw new ApiError(ERR.FORBIDDEN, ACCOUNT_OUT_OF_SECTION);
     if (acc.accountId !== who.account.accountId) guardOwner_(acc.accountId, who, null, { tempCode: true });
     var settings = loadSettings_().values;
     var code = Logic.generateCode(8, randInt_, []);
@@ -968,9 +1020,10 @@ registerAdmin_('accountTempCode', 'manageAccounts', function (req, who) {
     var url = webUrl_();
     var msgText = acc.nickname + ' 您好，這是 22 團網站的密碼重設臨時碼：\n' +
       '帳號：' + acc.username + '\n臨時碼：' + code + '\n' +
-      '請打開 ' + url + ' →「忘記密碼？」→ 輸入帳號、臨時碼與新密碼。\n' +
-      '臨時碼只能用一次，' + Utilities.formatDate(exp, TZ, 'MM/dd HH:mm') + ' 前有效。';
-    return { code: code, expiresAt: exp.getTime(), message: msgText };
+      '請打開 ' + url + 'web/ →按「登入」→「忘記密碼？」→ 輸入帳號、臨時碼與新密碼。\n' +
+      '臨時碼只能用一次，' + Utilities.formatDate(exp, TZ, 'MM/dd HH:mm') + ' 前有效。\n' +
+      '（產生臨時碼後，這個帳號在所有裝置都已登出，重設密碼後再登入就好。）';
+    return { code: code, expiresAt: exp.getTime(), message: msgText, loggedOut: true };
   });
 });
 
@@ -1401,29 +1454,65 @@ registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
 });
 
 /**
- * 批次核准（附錄第 86 點）：{ requestIds:[…], joinDate }。孩子一律「新增團員（直接入團）」、不分小隊；服務員直接核准。
- * 和現有團員同名、或同一批裡同名的孩子（多半是爸媽各自申請）跳過，留給團長個別決定要新增還是連結。
+ * 批次核准（附錄第 86 點；附錄第 114 點修改）：{ requestIds:[…], joinDate, linkSame, preview }。
+ * - 孩子：預設「新增團員（直接入團）」、不分小隊。
+ * - 服務員：一律跳過，請個別核准（服務員會拿到後台權限，要團長一位一位確認）。
+ * - 和現有團員同名：linkSame 為 true 且這個分團只有一位同名團員（在團或體驗）時，直接連結到那位團員；
+ *   否則跳過，留給團長個別決定。同一批裡同名、又沒有現有團員可以連結的（多半是爸媽各自申請），只新增第一筆。
+ * - preview：只回傳「會怎麼處理」，不寫入（核准前讓團長確認將連結的名單）。
  */
+function planApproveBatch_(ids, linkSame) {
+  var byName = {}, seenNew = {}, plan = [];
+  secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (byName[c.name] = byName[c.name] || []).push(c); });
+  var reqs = loadRequests_(), accs = accountsById_(), nickOf = {};
+  ids.forEach(function (id) {
+    var r = reqs.filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
+    if (!r) return;
+    var name = r.name || '';
+    // 預覽帶申請人稱呼（附錄第 116 點）：兩筆同名時看得出是誰申請的
+    nickOf[id] = (accs[r.accountId] || {}).nickname || '';
+    if (r.type === '服務員') { plan.push({ requestId: id, name: name || '（沒有姓名）', action: 'skip', reason: '服務員申請請個別核准' }); return; }
+    if (!name) { plan.push({ requestId: id, name: '（沒有姓名）', action: 'skip', reason: '請個別處理' }); return; }
+    if (r.type === '本人' && Logic.ADULT_SELF_SECTIONS.indexOf(curSec_()) < 0) { plan.push({ requestId: id, name: name, action: 'skip', reason: '本人申請要切到羅浮後台核准' }); return; }
+    var same = byName[name] || [];
+    if (same.length === 1 && linkSame) { plan.push({ requestId: id, name: name, action: 'link', cubId: same[0].cubId, cubName: same[0].name, squad: same[0].squad || '', status: same[0].status }); return; }
+    if (same.length > 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '有 ' + same.length + ' 位同名的團員，請個別處理' }); return; }
+    if (same.length === 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '已經有同名的團員，請個別處理（新增或連結）' }); return; }
+    if (seenNew[name]) { plan.push({ requestId: id, name: name, action: 'skip', reason: '同一批裡有同名的申請，請個別處理' }); return; }
+    seenNew[name] = true;
+    plan.push({ requestId: id, name: name, action: 'new' });
+  });
+  plan.forEach(function (x) { x.nickname = nickOf[x.requestId] || ''; });
+  return plan;
+}
+
 registerAdmin_('requestApproveBatch', 'reviewRequests', function (req, who) {
   var ids = (Array.isArray(req.requestIds) ? req.requestIds : []).map(Logic.clean).filter(String).slice(0, 100);
   if (!ids.length) throw new ApiError(ERR.BAD_INPUT, '請先勾選要核准的申請。');
+  var linkSame = req.linkSame === true;
+  var pub = function (x) { return { name: x.name, nickname: x.nickname, cubName: x.cubName, squad: x.squad, status: x.status, reason: x.reason }; };
+  if (req.preview === true) {
+    var pv = planApproveBatch_(ids, linkSame);
+    return {
+      preview: true,
+      willNew: pv.filter(function (x) { return x.action === 'new'; }).map(pub),
+      willLink: pv.filter(function (x) { return x.action === 'link'; }).map(pub),
+      skipped: pv.filter(function (x) { return x.action === 'skip'; }).map(pub)
+    };
+  }
   var joinDate = requireDate_(Logic.clean(req.joinDate) || today_(), '入團日');
   return withLock_(function () {
-    var names = {}, approved = 0, skipped = [];
-    secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) names[c.name] = true; });
-    ids.forEach(function (id) {
-      var r = loadRequests_().filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
-      if (!r) return;
-      if (r.type !== '服務員') {
-        if (!r.name) { skipped.push({ name: '（沒有姓名）', reason: '請個別處理' }); return; }
-        if (names[r.name]) { skipped.push({ name: r.name, reason: '已經有同名的團員，請個別處理（新增或連結）' }); return; }
-        if (r.type === '本人' && Logic.ADULT_SELF_SECTIONS.indexOf(curSec_()) < 0) { skipped.push({ name: r.name, reason: '本人申請要切到羅浮後台核准' }); return; }
-        names[r.name] = true;
-      }
-      try { approveRequest_({ requestId: id, mode: 'new', squad: '', joinDate: joinDate }, who); approved++; DB_CACHE_ = {}; }
-      catch (e) { skipped.push({ name: r.name || '', reason: e && e.message ? e.message : '請個別處理' }); }
+    var approved = 0, linked = 0, skipped = [];
+    planApproveBatch_(ids, linkSame).forEach(function (x) {
+      if (x.action === 'skip') { skipped.push({ name: x.name, reason: x.reason }); return; }
+      try {
+        if (x.action === 'link') approveRequest_({ requestId: x.requestId, mode: 'link', cubId: x.cubId }, who);
+        else approveRequest_({ requestId: x.requestId, mode: 'new', squad: '', joinDate: joinDate }, who);
+        approved++; if (x.action === 'link') linked++;
+        DB_CACHE_ = {};
+      } catch (e) { skipped.push({ name: x.name, reason: e && e.message ? e.message : '請個別處理' }); }
     });
-    return { approved: approved, skipped: skipped };
+    return { approved: approved, linked: linked, skipped: skipped };
   });
 });
 

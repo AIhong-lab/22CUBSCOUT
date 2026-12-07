@@ -43,14 +43,52 @@ const REG_STEPS = [
     p: '<ul><li>孩子的<b>全名</b>，旁邊選孩子的分團；不清楚就選「不確定（由團長指定）」。兩個以上的孩子按「＋ 再加一位孩子」。</li><li>你的稱呼：孩子姓名＋稱呼，例如「王小明媽媽」。</li><li>帳號：4～20 個英文字母、數字或底線，例如 <b>xiaoming_mom</b>。</li><li>密碼：至少 8 個字，太常見的（例如 12345678）會被擋。</li><li>「記住我」只在自己的手機勾。</li></ul>', img: [['3-form', '填寫資料']] },
   { t: '看個資說明並送出', s: '閱讀個資說明，勾選同意，按「同意並送出申請」',
     p: '<p>閱讀個資說明，勾「我已閱讀並同意」，按「<b>同意並送出申請</b>」。按「不同意」不會建立帳號，也不會留下任何資料。</p>', img: [['4-consent', '個資說明']] },
-  { t: '等待團長審核', s: '畫面顯示「等待團長審核」；核准後按「重新整理」',
-    p: '<p>送出後會看到「<b>申請已送出，等待團長審核</b>」。團長核對孩子姓名後核准，系統就會把你的帳號連到孩子（綁定），不用再做別的事。過一段時間再登入，或按「重新整理」。很久都沒通過，請直接問團長。</p>', img: [['5-pending', '等待審核']] },
-  { t: '看孩子的進度', s: '首頁看這一級的進度與待完成項目；「進程」看每一級、章與出席',
-    p: '<p>核准後登入，首頁會看到孩子這一級的進度、待完成項目、出席次數。下方的「進程」（稚齡、幼童軍叫「闖關」）可以看每一級要做什麼、拿到的章、每次集會的出席，也可以線上請假。</p>', img: [['6-home', '家長首頁'], ['7-progress', '進程（闖關）']] },
+  { t: '等待團長審核', s: '團長會在一週內審核，核准後登入就會看到孩子',
+    p: '<p>送出後會看到「<b>申請已送出，等待團長審核</b>」。<b>團長會在一週內審核，核准後登入就會看到孩子</b>（系統會把你的帳號連到孩子，叫做「綁定」），不用再做別的事。超過一週還沒通過，請直接問團長。</p>', img: [['5-pending', '等待審核']] },
+  { t: '看孩子的進度、請假', s: '首頁看這一級的進度；請假按首頁「請假／出席 ›」',
+    p: '<p>核准後登入，首頁會看到孩子這一級的進度、待完成項目、出席次數。<b>要請假，按首頁「下次集會」旁的「請假／出席 ›」</b>。下方的「進程」（稚齡、幼童軍叫「闖關」）可以看每一級要做什麼、拿到的章。</p>', img: [['6-home', '家長首頁'], ['7-progress', '進程（闖關）']] },
   { t: '報名活動', s: '首頁「活動報名」按「報名」，點孩子名字快速帶入後送出',
     p: '<p>首頁的「活動報名」列出可以報名的活動，按「<b>報名</b>」，上方「快速帶入」點孩子的名字就會填好姓名和身分別，一次可以幫全家報名。網站不收款，請照活動頁的「繳費方式」繳費。</p>', img: [['8-event', '活動報名表']] },
   { t: '我的', s: '「我的」可以新增孩子、改密碼、連結 LINE、登出',
     p: '<p>「<b>我的</b>」可以新增孩子、修改稱呼與密碼、連結 22 團 LINE 官方帳號（之後在 LINE 傳「進度」「請假」就能查）、看個資說明、登出。</p>', img: [['9-mine', '我的']] },
+];
+
+/**
+ * 孩子幾歲該去哪個分團（附錄第 114 點，草稿，待團長確認）。依 UNITS 的年齡；
+ * 交界的年齡兩個分團都可以，依年級與孩子的狀況由團長建議。
+ */
+const AGE_GUIDE = [
+  ['5～7 歲', '幼兒園中班～國小一年級', ['稚齡']],
+  ['8 歲', '國小二、三年級', ['稚齡', '小狼']],
+  ['9～10 歲', '國小三～五年級', ['小狼']],
+  ['11～12 歲', '國小五年級～國中一年級', ['小狼', '童軍']],
+  ['13 歲', '國中一、二年級', ['童軍']],
+  ['14～15 歲', '國中二年級～高中一年級', ['童軍', '行義']],
+  ['16 歲', '高中一、二年級', ['行義']],
+  ['17～18 歲', '高中二年級～大學一年級', ['行義', '羅浮']],
+  ['19～26 歲', '大學以上', ['羅浮']],
+];
+
+/** 白話小詞典（附錄第 114、115 點，草稿，待 Rick 確認；網頁上只寫「待團長確認」，官網不放個人姓名）：家長常聽到、但不一定懂的詞 */
+const GLOSSARY = [
+  ['團集會', '各分團固定的聚會，平常在樹屋舉行，內容有遊戲、技能練習、小隊活動。大活動（露營、健行）另外公告時間與地點。'],
+  ['分團', '22 團依年齡分成稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，各分團有自己的團長與服務員。'],
+  ['小隊', '同一個分團裡再分成的小組，大約 6～8 人，一起活動、一起完成任務。'],
+  ['小隊長', '由小隊裡年紀較大、有經驗的孩子擔任，帶領小隊、照顧學弟妹。'],
+  ['服務員', '帶領團集會的大人（多半是志工家長或資深童軍），協助點名、教技能、簽核進度。'],
+  ['團長', '各分團的負責人，安排集會、審核家長註冊、頒發各級與章。羅浮童軍的負責人叫「群長」。'],
+  ['進程（闖關）', '孩子在童軍裡一級一級往上的學習內容，例如幼童軍的羚羊、狼、鹿、豹四級。團部系統裡稚齡、幼童軍叫「闖關」，其他分團叫「進程」。'],
+  ['項目', '每一級要完成的一件件事情，例如「會打平結」。服務員確認孩子做到了，就會在系統裡打勾。'],
+  ['技能章（專科章）', '依興趣自己選擇挑戰的章，例如游泳、急救、露營。童軍、行義童軍叫「專科章」。'],
+  ['頒章（晉級）', '完成一級或一個章的全部項目後，由團長在集會上頒發，系統會記下頒發日期。'],
+  ['體驗', '還沒正式入團、先來參加幾次團集會，看看孩子喜不喜歡。'],
+  ['團部系統', '22 團的網站系統（網址的 /web/），家長登入後可以看孩子的進度與出席、線上請假、報名活動。'],
+  ['綁定', '把家長的帳號和孩子連在一起。家長註冊後由團長審核，審核通過就自動綁定，家長就看得到孩子的紀錄。'],
+  ['臨時碼', '忘記密碼時，團長產生的一組一次性代碼，用它設定新密碼。'],
+  ['榮譽章', '鼓勵孩子的紅章、綠章、金章：出席、學校成績、特殊表現都可以得到紅章；集滿 5 枚紅章換 1 枚綠章，5 枚綠章換 1 枚金章。目前幼童軍先開始。'],
+  ['升團', '孩子年齡到了，從一個分團升到下一個分團（例如幼童軍升童軍）。之前的紀錄會一起帶過去，家長的帳號不用重新註冊。'],
+  ['行義童軍', '國中二年級到高中年齡的分團，接在童軍之後，挑戰更長的旅程，也開始帶領學弟妹。進程和童軍共用同一套。'],
+  ['羅浮童軍', '17 到 26 歲的分團，以服務為核心，參與團務與社區服務。成年的羅浮可以用自己的帳號登入團部系統。'],
 ];
 
 /** 每一頁：id（和後端 OFFICIAL_PAGES 一致，home 一定開）、路徑、標題、描述、內容 */
@@ -69,30 +107,40 @@ function pages() {
 <section class="card" data-block="events" data-p="events"><h2>活動報名</h2><div id="homeEvents" class="dyn">載入中…</div><a class="more" href="${r}events/">所有活動</a></section>
 <section class="join" data-block="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>歡迎先來體驗一次集會，再決定要不要入團。</p></div><a class="btn" href="${r}join/">看加入方式</a></section>
 <section data-block="links"><div class="links">
-<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card" data-p="downloads" href="${r}downloads/">下載專區</a><a class="card" data-p="progress" href="${r}progress/">進程與章</a><a class="card" id="fbLink" href="${r}about/">FB 粉絲專頁</a>
+<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card" data-p="downloads" href="${r}downloads/">下載專區</a><a class="card" data-p="progress" href="${r}progress/">進程與章</a><a class="card" id="fbLink" href="${r}units/">FB 粉絲專頁</a>
 </div></section>
 </div>` },
-    { id: 'about', dir: 'about', title: '關於 22 團', desc: '認識' + TEAM_NAME + '：團的介紹、五個分團、平常的活動與集會時間。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>關於 22 團</h1><div id="aboutText" class="text dyn">載入中…</div></section>
-<section class="card" id="activityCard" hidden><h2>集會時間與地點</h2><div id="activityText" class="text"></div></section></div>` },
+    // 舊網址「關於 22 團」：內容和「關於我們」重複，已合併（附錄第 114 點）；保留這一頁讓舊連結自動轉過去
+    { id: 'about', dir: 'about', title: '關於我們', desc: '認識' + TEAM_NAME + '：這一頁已經合併到「關於我們」。', redirect: 'units/',
+      body: (r) => `<div class="wrap stack"><section class="card"><h1>關於我們</h1><p>這一頁已經合併到「<a href="${r}units/">關於我們</a>」，正在為你轉過去。</p></section></div>` },
     { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：各分團招收對象、體驗流程、線上申請與聯絡方式。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>加入我們</h1>
 <p>${TEAM_NAME}依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p>
 <table class="tbl"><thead><tr><th>分團</th><th>對象</th></tr></thead><tbody>${UNITS.map((u) => `<tr data-unit="${u.sec}"><td><a href="${r}units/${u.slug}/">${u.name}</a></td><td>${u.ages}</td></tr>`).join('')}</tbody></table></section>
+<section class="card" id="ageGuide"><h2>孩子幾歲，該去哪個分團？</h2>
+<table class="tbl"><thead><tr><th>年齡</th><th>大約年級</th><th>分團</th></tr></thead><tbody>${AGE_GUIDE.map(([a, g, secs]) => `<tr><td>${a}</td><td>${g}</td><td>${secs.map((x) => UNITS.find((u) => u.sec === x)).map((u) => `<a href="${r}units/${u.slug}/">${u.name}</a>`).join(secs.length > 1 ? '或' : '')}</td></tr>`).join('')}</tbody></table>
+<p class="note">年齡交界（例如 8 歲、11～12 歲）兩個分團都可以。怎麼選：</p>
+<ul class="note"><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul>
+<p class="draft">草稿，待團長確認。</p></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
-<li><b>聯絡我們</b>：用下方的聯絡方式告訴我們孩子的年級。</li>
+<li><b>聯絡我們</b>：告訴我們孩子的年級，約好來體驗的時間。</li>
 <li><b>來體驗</b>：參加幾次一般團集會，認識夥伴與服務員。</li>
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就可以在網站上看進度、請假與報名活動。</li></ol>
-<p class="cta"><a class="btn p" href="${r}web/#login">線上申請／登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a></p></section>
+<p class="cta"><a class="btn p" href="${r}web/#login">線上申請／登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a><a class="btn s" href="${r}join/glossary/">白話小詞典</a></p></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
-<section class="card"><h2>聯絡方式</h2><div id="contactText" class="text dyn">載入中…</div></section></div>` },
+<section class="card" id="infoCard" hidden><h2>聯絡與集會資訊</h2><dl class="faq" id="infoList"></dl><div id="infoFb"></div></section></div>` },
     // 家長註冊教學（附錄第 113 點）：截圖由 tools/register-shots.js 用虛構資料產生；id 不在官網設定的頁面開關裡，所以一定看得到
     { id: 'register', dir: 'join/register', title: '家長註冊教學', desc: TEAM_NAME + '團部系統的家長註冊教學：註冊、等待審核、綁定孩子、看進度、報名活動。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>家長註冊教學</h1>
 <p>孩子已經在 22 團（或正在體驗）的家長，請用手機註冊團部系統。註冊後可以看孩子的進度與出席、線上請假、報名活動。全程約 3 分鐘，不用下載 App。</p>
 <p class="note">請準備：孩子的<b>全名</b>（要和團裡登記的一樣）、孩子在哪個分團，以及一組你記得住的帳號和密碼。</p>
 <p class="cta"><a class="btn p" href="${r}web/#signup">開始註冊</a><a class="btn s" href="${r}join/register/print/">列印版（A4，有 QR Code）</a></p></section>
+<section class="card" id="newFamily"><h2>還沒入團的家長</h2>
+<p>孩子還沒加入 22 團的話，請<b>先帶孩子來體驗幾次團集會</b>，和團長聊過、決定入團後，再照下面的步驟註冊。體驗的時間與地點，請先和我們聯絡。</p>
+<div id="regContact" class="text" hidden></div>
+<p class="cta"><a class="btn s" href="${r}join/">看加入我們</a></p>
+<p class="note">這份教學（含 A4 列印版）同時給已經在團和剛要加入的家長看，步驟都一樣。</p></section>
 ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}</h2>${st.p}${(st.img || []).map(([f, alt]) => `<figure class="shot"><img src="img/${f}.jpg" width="390" height="${f === '3-form' ? 1080 : 760}" alt="${alt}" loading="lazy"><figcaption>${alt}（畫面中的姓名、帳號都是範例）</figcaption></figure>`).join('')}</section>`).join('\n')}
 <section class="card"><h2>常見問題</h2><dl class="faq">
 <dt>忘記密碼怎麼辦？</dt><dd>請聯絡團長。團長會給你一組「臨時碼」，到登入畫面按「忘記密碼？」輸入帳號、臨時碼和新密碼。</dd>
@@ -108,11 +156,21 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <div class="a4grid"><figure class="qr"><img src="${r}assets/qr-web.svg" width="240" height="240" alt="團部系統網址的 QR Code"><figcaption>用手機相機掃描</figcaption></figure>
 <div><p class="url">${SITE_URL}web/</p><p>請準備：孩子的<b>全名</b>、孩子的分團、一組帳號和密碼。</p><p>不用下載 App；建議用 Safari（iPhone）或 Chrome（Android）打開。</p></div></div>
 <ol class="a4steps">${REG_STEPS.map((st) => `<li><b>${st.t}</b>：${st.s}</li>`).join('')}</ol>
-<div class="ask"><p>有問題請找：</p><p>審核完成的時間：</p></div>
+<p class="a4note">還沒入團的家長：請先帶孩子來體驗團集會，決定入團後再註冊。已經在團的家長，現在就可以註冊。</p>
+<p class="a4note"><b>團長會在一週內審核，核准後登入就會看到孩子。</b></p>
+<div class="ask"><p>有問題請找：</p></div>
 <p class="small">忘記密碼請聯絡團長拿「臨時碼」。圖解版：${SITE_URL}join/register/</p></article></div>` },
-    // 「關於我們」（原「分團介紹」，附錄第 110 點）：團的介紹＋五個分團
+    // 白話小詞典（附錄第 114 點）：id 不在官網設定的頁面開關裡，所以一定看得到
+    { id: 'glossary', dir: 'join/glossary', title: '白話小詞典', desc: TEAM_NAME + '家長常聽到的童軍用語：團集會、小隊、進程（闖關）、技能章、綁定、服務員等。',
+      body: (r) => `<div class="wrap stack"><section class="card"><h1>白話小詞典</h1>
+<p>剛加入的家長常聽到這些詞，這裡用白話解釋。還有不懂的，歡迎在團集會時問服務員。</p>
+<p class="draft">草稿，待團長確認。</p>
+<dl class="faq" id="glossary">${GLOSSARY.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>
+<p class="cta"><a class="btn s" href="${r}join/">回加入我們</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a></p></section></div>` },
+    // 「關於我們」（原「分團介紹」，附錄第 110 點）：團的介紹＋五個分團；舊「關於 22 團」的集會時間也搬到這裡（附錄第 114 點）
     { id: 'units', dir: 'units', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色與稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。',
-      body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card" data-p="about"><div id="aboutText" class="text dyn">載入中…</div></section>
+      body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card"><div id="aboutText" class="text dyn">載入中…</div></section>
+<section class="card" id="activityCard" hidden><h2>集會時間與地點</h2><div id="activityText" class="text"></div></section>
 <section><h2>五個分團</h2>${unitCards(r)}</section></div>` },
     ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}`,
       body: (r) => `<div class="wrap stack"><section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
@@ -176,7 +234,7 @@ function render(p) {
 <meta property="og:description" content="${p.desc}">
 <meta property="og:url" content="${SITE_URL}${p.dir ? p.dir + '/' : ''}">
 <meta property="og:image" content="${SITE_URL}web/icons/icon-512.png">
-<link rel="stylesheet" href="${r}assets/site.css">
+${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css">
 <script src="${r}assets/site.js"></script>
 </head>
 <body data-page="${p.id}" data-root="${r}"${p.unit ? ` data-unit="${p.unit}"` : ''}>
@@ -193,7 +251,7 @@ function render(p) {
 ${p.body(r)}
 </div>
 </main>
-<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
+<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
 </body>
 </html>
 `;
@@ -234,4 +292,4 @@ function build(check) {
 }
 
 if (require.main === module) build(process.argv.includes('--check'));
-module.exports = { UNITS, pages, render, SITE_URL, qrProblem };
+module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY };

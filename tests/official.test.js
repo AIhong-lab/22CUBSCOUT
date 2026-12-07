@@ -48,7 +48,7 @@ test('官網設定：檢查花絮、下載連結與文字長度', () => {
 test('官網設定 API：公開讀得到、只有能改網站內容的人能存、不會被 siteContentSave 蓋掉', () => {
   const { env, call, L, O } = world();
   const pub = () => env.api({ action: 'siteInfo' });
-  { const def = Logic.defaultOfficial(); delete def.calendarFile; delete def.downloads; assert.deepEqual(pub().official, def, '還沒設定時是預設（公開資料不帶行事曆試算表的檔案ID）'); }
+  { const def = Logic.defaultOfficial(); delete def.calendarFile; delete def.downloads; def.info = {}; /* 四欄預設都不勾，公開資料不帶（附錄第 116 點） */ assert.deepEqual(pub().official, def, '還沒設定時是預設（公開資料不帶行事曆試算表的檔案ID）'); }
   const next = Logic.defaultOfficial();
   next.theme = 'C'; next.pages.gallery = false; next.home.events = false; next.units.羅浮 = false;
   next.text.tagline = '在戶外學會自己動手';
