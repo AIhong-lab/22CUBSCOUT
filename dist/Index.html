@@ -896,6 +896,12 @@ try {
   details.tipbox { margin-top: 12px; border-top: 1px solid var(--gray-line); padding-top: 8px; }
   details.tipbox summary { cursor: pointer; font-weight: 600; }
   details.tipbox p { margin: 6px 0; }
+  /* ═════ 上線前試用第二批（SPEC 附錄第 115 點） ═════ */
+  /* 分團方塊的字置中（.quick 的 .ic 會被設成 block，字跑到左上角） */
+  .secmark.secmark, .quick button > .ic.secmark { display: inline-grid !important; place-items: center; text-align: center; padding: 0; line-height: 1; }
+  /* 右上角切換孩子：看得到的標籤 */
+  .kidsw { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 16px; color: inherit; font-weight: 600; white-space: nowrap; }
+  .kidsw select { width: auto; max-width: 52vw; margin: 0; }
 </style>
 </head>
 <body>
@@ -926,7 +932,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-07e';
+const APP_VERSION = '2026-12-07f';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1141,7 +1147,9 @@ const STATUS_ORDER = { '已完成待頒發': 0, '進行中': 1, '已頒發': 2, 
 /** 某個活動報名表的網址（附錄第 92 點）：可以貼到 LINE 群組，點開直接到那個活動 */
 const eventUrl = (id) => (IN_GAS ? (gasBase ? gasBase + '#event=' + encodeURIComponent(id) : '') : location.origin + location.pathname.replace(/web\/?[^/]*$/, '') + 'web/#event=' + encodeURIComponent(id));
 /** 官網文字的建議內容（和 gas/Logic.js 的 OFFICIAL_DEFAULT_TEXT（defaultOfficial().text） 一樣，npm test 檢查；附錄第 113 點）：只在後台「填入建議文字」用 */
-const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","subtitle":"民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","contact":"請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」，或在本頁線上申請。\n設立單位：財團法人崇善童軍文教基金會","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
+const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","subtitle":"民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
+/** 官網資訊四欄的建議文字（和 Logic.defaultOfficial().info 一樣；附錄第 115 點） */
+const OFFICIAL_SUGGEST_INFO = {"contact":"請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。"};
 /**
  * 集會名稱開頭多出「-」或「-迄日」（舊版一次貼上「起日-迄日 名稱」留下的，附錄第 113 點）：回傳建議的名稱與備註；沒問題回 null。
  * 例如「-2026/12/06 樹屋親子露營」→ 名稱「樹屋親子露營」、備註「至 2026-12-06」。只給建議，不會自己改資料。
@@ -2009,6 +2017,22 @@ async function act(btn, fn) {
   finally { busyOff(btn); }
 }
 /** 需要確認的後台操作：後端回 needConfirm 時詢問，確認後帶 confirm 重送 */
+/**
+ * 名單匯入時略過的人（附錄第 115 點）：家長先註冊、團長核准時已經建立的團員不會重複建檔。
+ * 小隊、入團日和名單不同的，請團長自己到團員名單修改（系統不自動覆蓋）。
+ */
+const importSkipText = (r) => {
+  const sk = r.skipped || [], pd = r.pending || [];
+  let t = '';
+  if (sk.length) {
+    t += `\n略過已經在名單上的 ${sk.length} 位（多半是家長先註冊、團長核准時建立的，不會重複建檔）：${sk.map((x) => x.name).join('、')}。`;
+    const df = sk.filter((x) => x.differs);
+    if (df.length) t += `\n其中小隊或入團日和名單不同，請到團員名單修改：${df.map((x) => `${x.name}（現在：${x.existingSquad || '未分小隊'}、${x.status === '體驗' ? '體驗中' : x.existingJoinDate || '沒有入團日'}；名單：${x.squad || '未分小隊'}、${x.joinDate}）`).join('；')}。`;
+  }
+  if (pd.length) t += `\n${pd.join('、')} 的家長已經送出申請、還在等審核：匯入後到「帳號申請」選「連結到現有團員」，不要再新增。`;
+  return t;
+};
+const importSkipHtml = (r) => `<p class="prose" id="importSkip">${esc(importSkipText(r).trim())}</p>`;
 async function withConfirm(action, data) {
   let r = await api(action, data);
   if (r.needConfirm) {
@@ -2066,12 +2090,14 @@ function renderLogin(opt = {}) {
   });
 }
 
-/** 帳號問題的聯絡方式（官網設定的「帳號問題的聯絡方式」；附錄第 114 點）：沒填時回 '' */
+/** 帳號問題的聯絡方式（官網設定的「帳號問題的聯絡方式」，沒填時用有勾顯示的「聯絡方式」；附錄第 114、115 點）：都沒有時回 '' */
 async function accountHelpText() {
   try {
     const d = await loadSite();
-    const c = d && d.official && d.official.text && d.official.text.accountHelp;
-    return c && !/【請填寫/.test(c) ? c : '';
+    const o = (d && d.official) || {};
+    const ok = (c) => (c && !/【(請填寫|這是範本)/.test(c) ? c : '');
+    // 先用「帳號問題的聯絡方式」；沒填時用官網有勾顯示的「聯絡方式」（附錄第 115 點）；都沒有就 ''
+    return ok(o.text && o.text.accountHelp) || ok(o.info && o.info.contact && o.info.contact.show && o.info.contact.text);
   } catch (e) { return ''; }
 }
 
@@ -2708,7 +2734,8 @@ function renderParentHeader() {
   const me = state.me;
   let html = '';
   if (me.isScoutSelf) html += `<span class="pill st-進行中" style="margin-right:6px">本人帳號</span>`;
-  else if (me.cubs.length > 1) html += `<select id="cubSel" aria-label="切換孩子">${me.cubs.map((c) => `<option value="${esc(c.cubId)}" ${c.cubId === state.cubId ? 'selected' : ''}>${esc(c.name)}${new Set(me.cubs.map((x) => x.section)).size > 1 ? '（' + esc(secFull(c.section)) + '）' : ''}</option>`).join('')}</select>`;
+  // 兩個以上孩子：右上角的切換選單前面加看得到的標籤「切換孩子」（附錄第 115 點）
+  else if (me.cubs.length > 1) html += `<label class="kidsw" for="cubSel" id="cubSelLabel">切換孩子<select id="cubSel">${me.cubs.map((c) => `<option value="${esc(c.cubId)}" ${c.cubId === state.cubId ? 'selected' : ''}>${esc(c.name)}${new Set(me.cubs.map((x) => x.section)).size > 1 ? '（' + esc(secFull(c.section)) + '）' : ''}</option>`).join('')}</select></label>`;
   if (me.role) html += `<button class="chip-btn" id="toAdmin">後台</button>`;
   setHeader(html);
   const sel = $('#cubSel');
@@ -2724,7 +2751,7 @@ function otherKidsHint() {
   const others = me.cubs.filter((c) => c.cubId !== state.cubId);
   const hero = $('.hero');
   if (!hero || !others.length) return;
-  hero.insertAdjacentHTML('afterend', `<p class="msg info small" id="otherKids">還有 ${others.map((c) => esc(c.name) + '（' + esc(secFull(c.section || '小狼')) + '）').join('、')}，點右上角切換。</p>`);
+  hero.insertAdjacentHTML('afterend', `<p class="msg info small" id="otherKids">還有 ${others.map((c) => esc(c.name) + '（' + esc(secFull(c.section || '小狼')) + '）').join('、')}，點右上角「切換孩子」。</p>`);
 }
 /** keep=true 時沿用已載入的資料（切換分頁不重新呼叫後端） */
 const mySecs = () => [...new Set(((state.me && state.me.cubs) || []).map((c) => c.section || '小狼'))];
@@ -2784,8 +2811,9 @@ function requestsHtml(reqs) {
     <span class="pill ${r.status === '待審核' ? 'st-已完成待頒發' : 'st-未開始'}">${r.status === '待審核' ? (r.type === '本人' ? '等待群長審核' : '等待團長審核') : '未通過'}</span></div>`).join('');
 }
 /** 等待審核時的說明（附錄第 114 點；文字待團長確認） */
-const WAIT_NOTE = '團長通常在團集會前後處理申請，核准後重新登入（或按「重新整理」）就會看到孩子。';
-const WAIT_NOTE_SELF = '群長通常在集會前後處理申請，核准後重新登入（或按「重新整理」）就會看到自己的紀錄。';
+// 審核時間的說法（附錄第 115 點，團長 2026-12-07 決定；註冊教學、公告草稿用同一句）
+const WAIT_NOTE = '團長會在一週內審核，核准後登入就會看到孩子。';
+const WAIT_NOTE_SELF = '群長會在一週內審核，核准後登入就會看到自己的紀錄。';
 function renderNoCub() {
   const reqs = state.me.requests || [];
   // 只有其他分團身分的人（SPEC 附錄第 68 點）：分團功能還在準備中
@@ -3115,7 +3143,7 @@ function viewHome(d) {
           <div class="sub">${esc(c.squad || '')}${c.squad ? '・' : ''}入團 ${fmtDate(c.joinDate)}</div>
           <div class="sub">在團時間 ${esc(c.tenure)}${c.role ? '・' + esc(c.role) : ''}</div>
           ${(c.squadStaff || []).length ? `<div class="sub">小隊輔：${esc(c.squadStaff.join('、'))}</div>` : ''}
-          <span class="levelchip">${c.currentLevel ? '目前級別：' + esc(lvName(c.currentLevel)) : '新入團：先進行' + esc(lvName(lvs()[0]))}</span></div></div>
+          <span class="levelchip">${c.currentLevel ? '目前級別：' + esc(lvName(c.currentLevel)) : '還沒有級別，正在做第一步：' + esc(lvName(lvs()[0]))}</span></div></div>
       <div class="stats3"><div><b>${nowLv ? nowLv.done + '／' + nowLv.total : stars}</b>${nowLv ? esc(lvName(nowLv.unit)) + '進度' : K('已完成項目', '收集的星星')}</div>${hasBadges() ? `<div><b>${got.filter((u) => u.category === '技能章').length}</b>${esc(BL())}</div>` : ''}<div><b>${d.attendance.rate ? esc(d.attendance.rate.text) : d.attendance.counts.attended + ' 次'}</b>${d.attendance.rate ? '出席率' : '出席'}</div></div>
     </section>
     <section class="card"><h2>${K('待完成項目', '下一步挑戰')}</h2>${next}</section>
@@ -3280,6 +3308,7 @@ async function renderMine() {
           <label>新密碼（至少 8 個字）</label><input name="newPassword" type="password" autocomplete="new-password" required>
           <label>再輸入一次新密碼</label><input name="newPassword2" type="password" autocomplete="new-password" required>
           <button class="btn" type="submit">修改密碼</button><div class="out"></div></form></details>
+      ${lineTipHtml()}${homeTipHtml()}
     </section>
     ${me.role || me.cubs.length ? `<section class="card" id="dlEntry"><h2>下載專區</h2><p class="muted small" style="margin-top:0">團的表單與文件，只給團員與家長。</p><button class="btn alt" id="dlGo">打開下載專區</button></section>` : ''}
     <section class="card"><h2>${staffApplicant ? '我的申請' : me.isScoutSelf ? '綁定的本人資料' : me.consentAudience && !me.cubs.some((c) => c.relation !== '本人') ? '我的團員資料' : '綁定的孩子'}</h2>
@@ -3836,7 +3865,8 @@ function pageOk(k) {
     case 'notices': return hasTab('tab_notices', true);
     case 'events': return hasTab('tab_events', L);
     case 'admins': return hasTab('tab_admins', L);
-    case 'accounts': return hasTab('tab_accounts', canShared('帳號管理'));
+    // 所有帳號：有「帳號管理」的看全部；各分團團長看自己分團的家長與服務員，只能產生臨時碼（附錄第 115 點）
+    case 'accounts': return hasTab('tab_accounts', canShared('帳號管理')) || (!isTopAdmin() && hasTab('tab_tempcode', L));
     case 'staff': return !!(state.me && state.me.canManageStaff);
     case 'perms': return hasTab('tab_permissions', isTopAdmin());
     case 'handover': return hasTab('tab_handover', isTopAdmin());
@@ -4508,7 +4538,7 @@ const ADMIN_PAGES = {
     const o = d.official;
     const site = webRoot();
     const box = (group, key, label, on) => `<label class="check" style="margin:4px 16px 4px 0"><input type="checkbox" data-grp="${group}" data-key="${esc(key)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
-    const TEXT = [['tagline', '首頁大標題（例如團的口號）', 40, 1], ['subtitle', '首頁大標題下面的一句話', 120, 1], ['join', '「加入我們」的說明與常見問題', 3000, 8], ['contact', '聯絡方式（只放團的公開管道，例如 LINE 官方帳號、團的信箱）', 500, 4], ['footer', '頁尾的一句話（例如集會地點）', 200, 1], ['accountHelp', '帳號問題的聯絡方式（家長忘記密碼、等待審核時看到；例如「請私訊 22 團 LINE 官方帳號，或在團集會時找團長」）', 300, 2]];
+    const TEXT = [['tagline', '首頁大標題（例如團的口號）', 40, 1], ['subtitle', '首頁大標題下面的一句話', 120, 1], ['join', '「加入我們」的說明與常見問題', 3000, 8], ['footer', '頁尾的一句話（例如集會地點）', 200, 1], ['accountHelp', '帳號問題的聯絡方式（家長忘記密碼、等待審核時看到；例如「請私訊 22 團 LINE 官方帳號，或在團集會時找團長」）', 300, 2]];
     const LIST = { gallery: { name: '活動花絮', date: true, url: 'FB 相簿或貼文網址' }, downloads: { name: '下載專區', date: false, url: '雲端硬碟檔案網址（要設成「知道連結的人可檢視」）' } };
     const rowHtml = (kind, x) => `<div class="list-row orow" data-kind="${kind}" style="display:grid;gap:6px">
         <input data-f="title" maxlength="60" placeholder="名稱" value="${esc(x.title || '')}">
@@ -4529,7 +4559,11 @@ const ADMIN_PAGES = {
       <section class="card"><h2>首頁要顯示的區塊</h2><div class="chips">${d.blocks.map(([k, t]) => box('home', k, t, o.home[k])).join('')}</div></section>
       <section class="card"><h2>要顯示的分團</h2><p class="muted small">還沒開始招生的分團可以先關掉；關掉後官網看不到那個分團的介紹、行事曆與公告（系統裡照常）。</p>
         <div class="chips">${d.sections.map((s) => box('units', s, secFull(s), o.units[s])).join('')}</div></section>
-      <section class="card"><h2>文字</h2><p class="muted small">標題和頁尾沒填時用官網原本的文字；「聯絡方式」沒填時，官網會顯示「團長還在準備中」。「關於 22 團」的內容在「一般設定 → 網站內容」。</p>
+      <section class="card" id="oinfo"><h2>聯絡、收費與集會資訊</h2>
+        <p class="muted small">這四欄顯示在官網的「加入我們」與每一頁最下面。<b>有勾「在官網顯示」而且有填內容的才會出現</b>，沒勾或空白就不顯示（官網不會寫「準備中」）。聯絡方式只放團的公開管道（例如 FB 粉絲專頁、LINE 官方帳號、團的信箱），不要放個人姓名或手機。</p>
+        ${(d.infoFields || [['contact', '聯絡方式', 500], ['fee', '收費', 500], ['time', '集會時間', 200], ['place', '集會地點', 200]]).map(([k, t, max]) => { const x = (o.info || {})[k] || {}; return `<label for="oi-${k}">${esc(t)}</label><textarea id="oi-${k}" data-info="${k}" maxlength="${max}" style="min-height:56px">${esc(x.text || '')}</textarea>
+          <label class="check" style="margin:2px 0 10px"><input type="checkbox" id="oi-${k}-show" data-show="${k}" ${x.show ? 'checked' : ''}> 在官網顯示</label>`; }).join('')}</section>
+      <section class="card"><h2>文字</h2><p class="muted small">標題和頁尾沒填時用官網原本的文字。「關於 22 團」的內容在「一般設定 → 網站內容」。</p>
         <p><button type="button" class="btn alt" id="otSuggest">空白的欄位填入建議文字</button></p><p class="muted small" style="margin-top:-6px">只會填目前空白的欄位，已經寫好的不會動；填完請看過、修改後再按最下面的「儲存」。建議文字待總團審核。</p>
         ${TEXT.map(([k, t, max, rows]) => `<label for="ot-${k}">${esc(t)}</label>${rows > 1 ? `<textarea id="ot-${k}" data-text="${k}" maxlength="${max}" style="min-height:${rows * 28}px">${esc(o.text[k])}</textarea>` : `<input id="ot-${k}" data-text="${k}" maxlength="${max}" value="${esc(o.text[k])}">`}`).join('')}</section>
       <section class="card"><h2>行事曆試算表</h2>
@@ -4540,7 +4574,8 @@ const ADMIN_PAGES = {
       <section class="card"><form id="fo"><div class="savebar"><button class="btn green" type="submit">儲存官網設定</button><div class="out"></div></div></form></section></div>`;
     wireBack();
     const collect = () => {
-      const next = { theme: ($('input[name=otheme]:checked') || {}).value || o.theme, pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [], calendarFile: $('#ocal').value.trim() };
+      const next = { theme: ($('input[name=otheme]:checked') || {}).value || o.theme, pages: {}, home: {}, units: {}, text: {}, info: {}, gallery: [], downloads: [], calendarFile: $('#ocal').value.trim() };
+      $$('[data-info]').forEach((el) => { next.info[el.dataset.info] = { text: el.value, show: !!($('#oi-' + el.dataset.info + '-show') || {}).checked }; });
       $$('[data-grp]').forEach((el) => { next[el.dataset.grp][el.dataset.key] = el.checked; });
       $$('[data-text]').forEach((el) => { next.text[el.dataset.text] = el.value; });
       $$('.orow').forEach((r) => {
@@ -4555,6 +4590,7 @@ const ADMIN_PAGES = {
     $('#otSuggest').onclick = () => {
       let n = 0;
       $$('[data-text]').forEach((el) => { const v = OFFICIAL_SUGGEST[el.dataset.text]; if (!el.value.trim() && v) { el.value = v; n++; } });
+      $$('[data-info]').forEach((el) => { const v = OFFICIAL_SUGGEST_INFO[el.dataset.info]; if (!el.value.trim() && v) { el.value = v; n++; } });
       toast(n ? `已填入 ${n} 個欄位，請看過後按「儲存官網設定」` : '沒有空白的欄位');
     };
     $('#oedit').addEventListener('click', (ev) => {
@@ -4930,7 +4966,11 @@ const ADMIN_PAGES = {
     if (ib) ib.onclick = () => openSheet(`<h2>批次匯入名單</h2><p class="muted small">每行一位：<b>姓名 小隊 入團日</b>，用空白或逗號分開。小隊、入團日可以省略（入團日預設今天）。小隊要先在「小隊設定」建立。</p>
       <form id="fim"><textarea name="lines" style="min-height:200px" placeholder="王小明 黑隊 2025-09-01&#10;李小華 棕隊&#10;陳小美" required></textarea>
       <button class="btn" type="submit">匯入</button><div class="out"></div></form>`, (sh, close) => {
-      bindForm($('#fim', sh), async (fd) => { const r = await withConfirm('cubImport', { lines: fd.get('lines') }); if (!r) return; close(); toast(`已匯入 ${r.added} 位`); goAdmin('cubs', { squad: st.squad, status: '在團', sort: st.sort }); });
+      bindForm($('#fim', sh), async (fd) => {
+        const r = await withConfirm('cubImport', { lines: fd.get('lines') }); if (!r) return; close(); toast(`已匯入 ${r.added} 位`);
+        goAdmin('cubs', { squad: st.squad, status: '在團', sort: st.sort });
+        if ((r.skipped || []).length || (r.pending || []).length) openSheet(`<h2>匯入結果</h2>${importSkipHtml(r)}`);
+      });
     });
     if (st.edit) leaveGuard = Object.assign(() => !dirtyN() || confirm('名單的修改還沒儲存，確定要離開嗎？'), { dirty: () => dirtyN() > 0 });
     const em = $('#editMode');
@@ -5668,7 +5708,10 @@ const ADMIN_PAGES = {
 
   async accounts() {
     const acc = await api('accountList');
-    $app.innerHTML = `${backBtn()}<section class="card"><h2>帳號管理</h2><input type="search" id="q" placeholder="搜尋帳號、稱呼或孩子姓名"><div id="list"></div></section>`;
+    const secOnly = acc.scope === 'section';
+    $app.innerHTML = `${backBtn()}<section class="card"><h2>${secOnly ? '重設密碼' : '帳號管理'}</h2>
+      ${secOnly ? `<p class="muted" id="accScope">只列${esc(secFull(acc.section))}的家長與服務員帳號。家長忘記密碼時，在這裡產生臨時碼，再用 LINE 傳給家長。團長、總團的帳號請聯絡總團。</p>` : ''}
+      <input type="search" id="q" placeholder="搜尋帳號、稱呼或孩子姓名"><div id="list"></div></section>`;
     wireBack();
     const draw = () => {
       const q = $('#q').value.trim();
@@ -5679,15 +5722,17 @@ const ADMIN_PAGES = {
         b.onclick = () => {
           const x = acc.accounts.find((y) => y.accountId === b.dataset.m);
           openSheet(`<h2>${esc(x.nickname)}（${esc(x.username)}）</h2>
+            <p class="msg" id="tcWarn">產生臨時碼會讓這個帳號在所有裝置登出，對方要用臨時碼重設密碼後才能再登入。</p>
             <button class="btn alt" id="tc">產生重設密碼臨時碼</button><div id="tcOut"></div>
-            <button class="btn ghost" id="st">${x.status === '啟用' ? '停用帳號' : '重新啟用'}</button>
+            ${secOnly ? '' : `<button class="btn ghost" id="st">${x.status === '啟用' ? '停用帳號' : '重新啟用'}</button>
             <button class="btn danger" id="del">刪除帳號（家長要求時）</button>
-            <p class="muted small">刪除帳號會一併刪除登入與綁定紀錄，孩子的資料不受影響。</p>`, (sh, close) => {
+            <p class="muted small">刪除帳號會一併刪除登入與綁定紀錄，孩子的資料不受影響。</p>`}`, (sh, close) => {
             $('#tc', sh).onclick = (ev) => act(ev.currentTarget, async () => {
               const r = await api('accountTempCode', { accountId: x.accountId });
               $('#tcOut', sh).innerHTML = `<div class="codebox">${esc(r.code)}</div><pre class="copytext">${esc(r.message)}</pre><button class="btn alt" id="cp">複製，用 LINE 傳給對方</button>`;
               $('#cp', sh).onclick = () => copyText(r.message);
             });
+            if (secOnly) return;
             $('#st', sh).onclick = (ev) => act(ev.currentTarget, async () => { await api('accountStatus', { accountId: x.accountId, status: x.status === '啟用' ? '停用' : '啟用' }); close(); goAdmin('accounts'); });
             $('#del', sh).onclick = (ev) => {
               const u = prompt(`刪除後無法復原。請輸入帳號名稱「${x.username}」確認：`);
@@ -5738,8 +5783,9 @@ const ADMIN_PAGES = {
     const IMPORTS = [
       { k: 'cubs', title: '團員名單', show: pageOk('cubs'), cols: '姓名、小隊、入團日（小隊與入團日可以不填）', sample: [['姓名', '小隊', '入團日'], ['測試團員甲', '一小隊', '2026-09-01'], ['測試團員乙', '', '']],
         note: '小隊要先在「團員 → 小隊」建立。每位都會自動產生綁定碼。',
-        build: (rows) => ({ action: 'cubImport', data: { lines: dropHeader(rows, ['姓名']).map((r) => r.filter(String).join(' ')).join('\n') }, count: dropHeader(rows, ['姓名']).length, noDry: true }),
-        done: (r) => `已新增 ${r.added} 位團員。` },
+        build: (rows) => ({ action: 'cubImport', data: { lines: dropHeader(rows, ['姓名']).map((r) => r.filter(String).join(' ')).join('\n') }, count: dropHeader(rows, ['姓名']).length }),
+        preview: (r) => `會新增 ${r.added} 位團員。${importSkipText(r)}`,
+        done: (r) => `已新增 ${r.added} 位團員。${importSkipText(r)}` },
       { k: 'awards', title: '以前拿到的級別與章', show: P && pageOk('award'), cols: `姓名、級別或${BL()}名稱、頒發日期`, sample: [['姓名', '級別或章', '頒發日期'], ['測試團員甲', lvs()[1] || lvs()[0] || '', '2026-03-01'], ['測試團員乙', lvs()[0] || '', '2026-05-05']],
         note: '等於替每一列做一次「補登頒章」：那一級（章）的項目全部打勾，不會發通知。較低的級別沒有紀錄時，用同一天一併補上。已經有紀錄的會略過。',
         build: (rows) => { const b = dropHeader(rows, ['姓名']).map((r) => ({ name: r[0], unit: r[1], date: r[2] })); return { action: 'awardImport', data: { rows: b }, count: b.length }; },

@@ -971,10 +971,11 @@ test('最高權限鎖在 admin：只有 admin 能指定或取消團長，admin �
   assert.equal(call(O, 'me').isOwner, true);
   assert.equal(call(L, 'me').isOwner, false);
   // 有 admin 之後，帳號管理預設只有 admin 與總團（附錄第 73 點）；admin 可以開放給各分團團長
-  assert.equal(call(L, 'accountList').code, 'FORBIDDEN');
+  assert.equal(call(L, 'accountList').scope, 'section', '各分團團長只看自己分團的家長與服務員（附錄第 115 點）');
+  assert.equal(call(L, 'accountStatus', { accountId: owner, status: '停用' }).code, 'FORBIDDEN');
   assert.equal(call(L, 'settingsSave', { changes: { '共用功能權限：帳號管理': '團長' } }).code, 'FORBIDDEN', '只有 admin 能改共用功能權限');
   assert.equal(call(O, 'settingsSave', { changes: { '共用功能權限：帳號管理': '團長' } }).ok, true);
-  assert.equal(call(L, 'accountList').ok, true);
+  assert.equal(call(L, 'accountList').scope, 'all');
   const list = call(L, 'adminList');
   assert.equal(list.ownerExists, true);
   assert.equal(list.admins.find((a) => a.accountId === owner).owner, true);

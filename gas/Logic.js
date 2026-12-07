@@ -1505,6 +1505,7 @@ var Logic = (function () {
     manageAdmins: [ROLE.LEADER],
     manageInvites: [ROLE.LEADER],
     manageAccounts: [ROLE.LEADER],
+    sectionTempCode: [ROLE.LEADER],
     manageItems: [ROLE.LEADER],
     manageSettings: [ROLE.LEADER],
     manageEvents: [ROLE.LEADER],
@@ -1557,6 +1558,8 @@ var Logic = (function () {
     { id: 'tab_requests', name: '註冊申請審核', group: '分團團員與幹部', scope: 'admin', def: ROLE.LEADER, options: ADMIN_PERM_LEVELS, actions: ['reviewRequests'] },
     { id: 'tab_squads', name: '小隊與小隊輔設定', group: '分團團員與幹部', scope: 'admin', def: ROLE.LEADER, options: ADMIN_PERM_LEVELS, actions: ['manageSquadStaff', 'manageRoles'] },
     { id: 'tab_admins', name: '分團正副團長與服務員管理', group: '分團團員與幹部', scope: 'admin', def: ROLE.LEADER, options: ADMIN_PERM_LEVELS, actions: ['manageAdmins', 'manageInvites'] },
+    // 分團團長替自己分團的家長、服務員產生重設密碼臨時碼（附錄第 115 點）；權限設定分頁沒有這一列時用預設，已架設的系統不用重跑 setup()
+    { id: 'tab_tempcode', name: '分團帳號重設密碼（臨時碼）', group: '分團團員與幹部', scope: 'admin', def: ROLE.LEADER, options: ADMIN_PERM_LEVELS, actions: ['sectionTempCode'] },
     { id: 'tab_privacy', name: '離團個資處理', group: '分團團員與幹部', scope: 'admin', def: ROLE.LEADER, options: ADMIN_PERM_LEVELS, actions: ['privacy'] },
     // 5. 進程與頒章管理（依分團進程模組）
     { id: 'tab_signoff', name: '進程簽核與撤銷自簽', group: '進程與頒章管理', scope: 'admin', def: ROLE.ASSISTANT, options: ADMIN_PERM_LEVELS, actions: ['signoff', 'revokeOwnSignoff'] },
@@ -1911,20 +1914,28 @@ var Logic = (function () {
   ];
   var OFFICIAL_THEMES = [['A', '溫暖戶外風'], ['B', '清爽學校風'], ['C', '簡潔正式風']];
   // accountHelp：帳號問題（忘記密碼、等待審核）的聯絡方式，和官網「聯絡方式」分開（附錄第 114 點），沒有建議文字
-  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, contact: 500, footer: 200, accountHelp: 300 };
+  // 聯絡方式改到 info（附錄第 115 點），這裡不再有 contact
+  var OFFICIAL_TEXT = { tagline: 40, subtitle: 120, join: 3000, footer: 200, accountHelp: 300 };
+  /**
+   * 官網資訊四欄（附錄第 115 點，團長 2026-12-07 決定）：每欄有「在官網顯示」勾選；沒勾或空白就不顯示（不寫「準備中」）。
+   * 顯示在「加入我們」與頁尾；聯絡方式另外給忘記密碼、等待審核畫面（沒填「帳號問題的聯絡方式」時）。
+   */
+  var OFFICIAL_INFO = [['contact', '聯絡方式', 500], ['fee', '收費', 500], ['time', '集會時間', 200], ['place', '集會地點', 200]];
+  var OFFICIAL_DEFAULT_INFO = { contact: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。' };
   var OFFICIAL_LIST_MAX = 50;
   /** 官網文字的預設內容（附錄第 110 點）：依公開報導與本團招生簡報整理，請總團審核後到後台「官網設定」修改 */
   var OFFICIAL_DEFAULT_TEXT = {
     tagline: '在自然中探索，在團隊中成長',
     subtitle: '民國 53 年成立。從 5 歲到 26 歲，五個分團陪孩子一路成長。',
     join: '各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。',
-    contact: '請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」，或在本頁線上申請。\n設立單位：財團法人崇善童軍文教基金會',
     footer: '民國 53 年成立｜財團法人崇善童軍文教基金會設立',
     accountHelp: ''
   };
   function defaultOfficial() {
-    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: {}, gallery: [], downloads: [], calendarFile: '' };
+    var o = { theme: 'A', pages: {}, home: {}, units: {}, text: {}, info: {}, gallery: [], downloads: [], calendarFile: '' };
     Object.keys(OFFICIAL_DEFAULT_TEXT).forEach(function (k) { o.text[k] = OFFICIAL_DEFAULT_TEXT[k]; });
+    // 預設只有聯絡方式（團的 FB 粉絲專頁）顯示；收費、集會時間、地點留空不顯示
+    OFFICIAL_INFO.forEach(function (f) { var v = OFFICIAL_DEFAULT_INFO[f[0]] || ''; o.info[f[0]] = { text: v, show: !!v }; });
     OFFICIAL_PAGES.forEach(function (p) { o.pages[p[0]] = true; });
     OFFICIAL_BLOCKS.forEach(function (b) { o.home[b[0]] = true; });
     SECTIONS.forEach(function (s) { o.units[s] = true; });
@@ -1958,6 +1969,20 @@ var Logic = (function () {
       var v = officialText_(t[k]);
       if (v.length > OFFICIAL_TEXT[k]) { errors.push('文字太長（最多 ' + OFFICIAL_TEXT[k] + ' 字）。'); v = v.slice(0, OFFICIAL_TEXT[k]); }
       o.text[k] = v;
+    });
+    // 官網資訊四欄；舊版設定只有 text.contact 時搬過來（拿掉舊建議文字的「或在本頁線上申請」）
+    var inf = src.info && typeof src.info === 'object' ? src.info : {};
+    if (inf.contact === undefined && t.contact !== undefined) {
+      var oldC = officialText_(t.contact).replace(/，或在本頁線上申請。/, '。').replace(/\n?設立單位：財團法人崇善童軍文教基金會$/, '').trim();
+      inf = Object.assign({}, inf, { contact: { text: oldC, show: !!oldC } });
+    }
+    OFFICIAL_INFO.forEach(function (f) {
+      var x = inf[f[0]];
+      if (x === undefined) return;
+      if (!x || typeof x !== 'object') x = { text: x, show: true };
+      var v = officialText_(x.text);
+      if (v.length > f[2]) { errors.push(f[1] + '太長（最多 ' + f[2] + ' 字）。'); v = v.slice(0, f[2]); }
+      o.info[f[0]] = { text: v, show: x.show === true && !!v };
     });
     var list = function (key, label, withDate) {
       var arr = Array.isArray(src[key]) ? src[key] : [];
@@ -2130,7 +2155,7 @@ var Logic = (function () {
       if (grp < 0 && /團群|對象/.test(x)) grp = j;
       var s = CAL_UNIT_HEAD[x]; if (s) units.push({ col: j, sec: s });
     });
-    var items = [];
+    var items = [], merged = {};
     for (var i = h.row + 1; i < rows.length && items.length < CAL_MAX; i++) {
       var r = rows[i] || [];
       var dtext = clean(r[h.date]);
@@ -2147,16 +2172,38 @@ var Logic = (function () {
       if (CAL_UNIT_HEAD[group]) group = SECTION_FULL[CAL_UNIT_HEAD[group]] || group;
       var d = parseCalDate_(dtext, year);
       var wk = d.date ? weekOf_(d.date) + (d.end ? '～' + weekOf_(d.end) : '') : (week >= 0 ? clean(r[week]).replace(/\\/g, '') : '');
-      items.push({ date: d.date, end: d.end, text: dtext.replace(/\s+/g, '').slice(0, 30), week: wk.slice(0, 10),
-        sort: d.date || (year + '-' + pad2_(d.month || 12) + '-32'), groups: groups, group: group.slice(0, 30), place: place.slice(0, 40) });
+      var text = dtext.replace(/\s+/g, '').slice(0, 30);
+      // 未定（附錄第 115 點）：日期看不懂（「7月底8月初」「未定」）或寫了未定、待定；地點空白或寫未定
+      var dateTbd = !d.date || /未定|待定|暫定/.test(text);
+      var placeTbd = !place || /^(未定|待定|暫定)$/.test(place);
+      var key = text + '|' + (placeTbd ? '' : place);
+      var same = merged[key];
+      if (same) {
+        // 重複的列（同一天、同一個地點，只是活動內容不同）合併成一列，團群取聯集（附錄第 115 點）
+        same.groups = SECTIONS.filter(function (s) { return same.groups.indexOf(s) >= 0 || groups.indexOf(s) >= 0; });
+        if (group && same.labels.indexOf(group) < 0) same.labels.push(group);
+        continue;
+      }
+      var it = { date: d.date, end: d.end, text: text, week: wk.slice(0, 10),
+        sort: d.date || (year + '-' + pad2_(d.month || 12) + '-32'), groups: groups, group: group.slice(0, 30), place: placeTbd ? '' : place.slice(0, 40),
+        dateTbd: dateTbd, placeTbd: placeTbd, labels: group ? [group] : [] };
+      merged[key] = it;
+      items.push(it);
     }
+    items.forEach(function (it) {
+      if (it.labels.length > 1) {
+        var gs = it.groups;
+        it.group = (gs.length === SECTIONS.length ? '全團' : gs.length ? gs.map(function (s) { return SECTION_FULL[s] || s; }).join('、') : it.labels.join('、')).slice(0, 30);
+      }
+      delete it.labels;
+    });
     items.sort(function (x, y) { return x.sort < y.sort ? -1 : x.sort > y.sort ? 1 : 0; });
     return { year: year, items: items, error: '' };
   }
 
   return {
     consentPlaceholders: consentPlaceholders,
-    OFFICIAL_PAGES: OFFICIAL_PAGES, OFFICIAL_BLOCKS: OFFICIAL_BLOCKS, OFFICIAL_THEMES: OFFICIAL_THEMES, OFFICIAL_TEXT: OFFICIAL_TEXT, defaultOfficial: defaultOfficial, normalizeOfficial: normalizeOfficial,
+    OFFICIAL_PAGES: OFFICIAL_PAGES, OFFICIAL_BLOCKS: OFFICIAL_BLOCKS, OFFICIAL_THEMES: OFFICIAL_THEMES, OFFICIAL_TEXT: OFFICIAL_TEXT, OFFICIAL_INFO: OFFICIAL_INFO, defaultOfficial: defaultOfficial, normalizeOfficial: normalizeOfficial,
     driveFileId: driveFileId, xlsxSharedStrings: xlsxSharedStrings, xlsxRows: xlsxRows, xlsxSheetList: xlsxSheetList, calendarHeader: calendarHeader, calendarYear: calendarYear, parseCalendar: parseCalendar,
     LEVELS: LEVELS, NEWBIE: NEWBIE, levelLabel: levelLabel, ownerList: ownerList, MAX_OWNERS: MAX_OWNERS, SCOUT_SELF: SCOUT_SELF, SELF_ELIGIBLE_SECTIONS: SELF_ELIGIBLE_SECTIONS, PROGRESS_MODULES: PROGRESS_MODULES, progressModule: progressModule, progressSec: progressSec, levelRuleProgress: levelRuleProgress, isLevelOf: isLevelOf, idPrefixOf: idPrefixOf, levelsOf: levelsOf, currentLevelOf: currentLevelOf, progressParams: progressParams, levelDeadline: levelDeadline, addDays: addDays, NEWBIE_SEED: NEWBIE_SEED, INTERVAL_LEVELS: INTERVAL_LEVELS, CATEGORY: CATEGORY, BADGE_GROUPS: BADGE_GROUPS, NO_SECTION: NO_SECTION, STATUS: STATUS, ROLE: ROLE, SECTIONS: SECTIONS, DEFAULT_SECTION: DEFAULT_SECTION, CENTRAL: CENTRAL, STAFF_ROLES: STAFF_ROLES, RELATION: RELATION, sectionOf: sectionOf, effectiveAdmins: effectiveAdmins, ALL: ALL, UNASSIGNED: UNASSIGNED, SECTION_SLUG: SECTION_SLUG, SECTION_FULL: SECTION_FULL, PROGRESS_SECTIONS: PROGRESS_SECTIONS, isSection: isSection, targetOf: targetOf, targetIncludes: targetIncludes, parseTargets: parseTargets, targetsInclude: targetsInclude, leaderTitle: leaderTitle, requestSectionOf: requestSectionOf, staffSections: staffSections, pickSection: pickSection, SHARED_FUNCS: SHARED_FUNCS, SHARED_LEVELS: SHARED_LEVELS, canShared: canShared, sectionSetting: sectionSetting, sectionSettingKey: sectionSettingKey, validateStaffChange: validateStaffChange,
     PENDING_TEXT_FOR_PARENTS: PENDING_TEXT_FOR_PARENTS, CODE_CHARSET: CODE_CHARSET, CODE_ERROR_MESSAGE: CODE_ERROR_MESSAGE,

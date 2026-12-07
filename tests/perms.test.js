@@ -110,10 +110,10 @@ test('權限設定：只有 admin、總團能改；改了立刻影響後端權�
   // 共用功能：權限設定與「共用功能權限」兩邊同步
   call(O, 'permSettingsSave', { updates: [{ id: 'tab_accounts', level: '團長' }] });
   assert.equal(env.rows('設定').find((r) => r[0] === '共用功能權限：帳號管理')[1], '團長');
-  assert.equal(call(L, 'accountList').ok, true);
+  assert.equal(call(L, 'accountList').scope, 'all');
   call(O, 'settingsSave', { changes: { '共用功能權限：帳號管理': '總團' } });
   assert.equal(env.rows('權限設定').find((r) => r[0] === 'tab_accounts')[3], '總團');
-  assert.equal(call(L, 'accountList').code, 'FORBIDDEN');
+  assert.equal(call(L, 'accountList').scope, 'section', '沒有帳號管理時只看自己分團（附錄第 115 點）');
   // 分團團長仍然可以改自己分團的設定（全團系統設定預設只有 admin、總團）
   assert.equal(call(S, 'settingsSave', { changes: { '體驗所需出席次數（童軍）': '3' } }).ok, true);
   assert.equal(call(S, 'settingsSave', { changes: { '密碼最短長度': '10' } }).code, 'FORBIDDEN');

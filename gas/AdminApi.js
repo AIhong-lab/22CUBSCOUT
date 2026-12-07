@@ -26,9 +26,38 @@ var PROGRESS_ACTIONS = ['signoffData', 'signoff', 'signoffRevoke', 'overview', '
 /** 全團共用功能（由管理員指定誰可以用）：動作 → 功能名稱 */
 var SHARED_ACTIONS = {
   siteContentGet: '網站內容', siteContentSave: '網站內容', officialGet: '網站內容', officialSave: '網站內容', consentSave: '個資告知',
-  accountList: '帳號管理', accountTempCode: '帳號管理', accountStatus: '帳號管理', accountDelete: '帳號管理',
+  accountStatus: '帳號管理', accountDelete: '帳號管理',
   backupNow: '備份', backupPurge: '備份', permCheck: '備份'
 };
+
+/**
+ * 帳號清單、產生臨時碼（附錄第 115 點，團長 2026-12-07 決定）：
+ * 有「帳號管理」共用功能的人（預設總團）處理全部帳號；沒有的話，各分團團長（權限表 tab_tempcode）
+ * 只能看、只能重設「自己分團的家長與服務員」帳號。停用、刪除帳號仍只有「帳號管理」。
+ */
+var ACCOUNT_SCOPED = { accountList: true, accountTempCode: true };
+
+/**
+ * 分團團長可以處理的帳號：綁定了這個分團團員的家長（含成年羅浮本人）、在這個分團有申請紀錄的帳號
+ * （還在審核中的家長也會忘記密碼），以及這個分團的服務員。
+ * 不含：任何分團的團長、總團、最高管理員（這些只有「帳號管理」能處理），以及未成年的童軍本人帳號。
+ */
+function sectionAccountFilter_(section) {
+  var sec = section || curSec_(), secOf = {}, mine = {}, high = {}, minor = {};
+  loadCubs_().forEach(function (c) { secOf[c.cubId] = c.section; });
+  loadBindings_().forEach(function (b) {
+    var s = secOf[b.cubId];
+    if (isMinorSelf_(b, s)) { minor[b.accountId] = true; return; }
+    if (s === sec) mine[b.accountId] = true;
+  });
+  loadRequests_().forEach(function (r) { if (r.section === sec) mine[r.accountId] = true; });
+  loadAdminRows_().forEach(function (a) {
+    if (a.role === Logic.ROLE.LEADER || a.role === Logic.CENTRAL) high[a.accountId] = true;
+    else if (a.section === sec) mine[a.accountId] = true;
+  });
+  ownerIds_().forEach(function (id) { high[id] = true; });
+  return function (id) { return !!mine[id] && !high[id] && !minor[id]; };
+}
 
 /** 這個人能不能用某個全團共用功能 */
 function canShared_(who, func) {
@@ -75,7 +104,12 @@ function requireRole_(who, action) {
 function registerAdmin_(name, permission, fn) {
   AUTHED_ACTIONS[name] = function (req, who) {
     CUR_SEC_ = who.section || null;
-    if (Object.prototype.hasOwnProperty.call(SHARED_ACTIONS, name)) {
+    if (Object.prototype.hasOwnProperty.call(ACCOUNT_SCOPED, name)) {
+      // 帳號清單與臨時碼（附錄第 115 點）：有「帳號管理」共用功能的人看全部；各分團團長只看自己分團的家長與服務員
+      if (!who.admin) throw new ApiError(ERR.FORBIDDEN, '你沒有權限執行這個操作。');
+      if (canShared_(who, '帳號管理')) who.acctScope = 'all';
+      else { requireRole_(who, 'sectionTempCode'); who.acctScope = 'section'; }
+    } else if (Object.prototype.hasOwnProperty.call(SHARED_ACTIONS, name)) {
       if (!who.admin || !canShared_(who, SHARED_ACTIONS[name])) throw new ApiError(ERR.FORBIDDEN, '你沒有權限執行這個操作。');
     } else requireRole_(who, permission);
     if (PROGRESS_ACTIONS.indexOf(name) >= 0 && Logic.PROGRESS_SECTIONS.indexOf(curSec_()) < 0) throw new ApiError(ERR.FORBIDDEN, curSec_() + '的進程功能準備中。');
@@ -939,7 +973,8 @@ registerAdmin_('inviteVoid', 'manageInvites', function (req, who) {
   });
 });
 
-registerAdmin_('accountList', 'manageAccounts', function () {
+registerAdmin_('accountList', 'manageAccounts', function (req, who) {
+  var scoped = who.acctScope === 'section', inSec = scoped ? sectionAccountFilter_() : null;
   var cubs = {};
   loadCubs_().forEach(function (c) { cubs[c.cubId] = c.name; });
   var bound = {};
@@ -951,18 +986,23 @@ registerAdmin_('accountList', 'manageAccounts', function () {
     (roleList[a.accountId] = roleList[a.accountId] || []).push(label);
   });
   return {
-    accounts: readRows_(SHEET.ACCOUNTS).filter(function (r) { return Logic.clean(r[0]); }).map(function (r) {
+    scope: scoped ? 'section' : 'all',
+    section: scoped ? curSec_() : '',
+    accounts: readRows_(SHEET.ACCOUNTS).filter(function (r) { var id = Logic.clean(r[0]); return id && (!inSec || inSec(id)); }).map(function (r) {
       var id = Logic.clean(r[0]);
       return { accountId: id, username: Logic.clean(r[1]), nickname: Logic.clean(r[2]), status: Logic.clean(r[5]) || '啟用', createdAt: ms_(r[6]), lastLogin: ms_(r[7]), cubs: bound[id] || [], role: (roleList[id] || []).join('、') };
     })
   };
 });
 
+var ACCOUNT_OUT_OF_SECTION = '這個帳號不在你的分團（或是團長、總團的帳號），請聯絡總團產生臨時碼。';
 /** 忘記密碼：產生一次性臨時碼（只存雜湊），該帳號所有登入立即失效 */
 registerAdmin_('accountTempCode', 'manageAccounts', function (req, who) {
   return withLock_(function () {
     var acc = accountsById_()[Logic.clean(req.accountId)];
     if (!acc) throw new ApiError(ERR.NOT_FOUND, '找不到這個帳號。');
+    // 分團團長只能處理自己分團的家長與服務員（附錄第 115 點）；不是的一律回同一句話
+    if (who.acctScope === 'section' && !sectionAccountFilter_()(acc.accountId)) throw new ApiError(ERR.FORBIDDEN, ACCOUNT_OUT_OF_SECTION);
     if (acc.accountId !== who.account.accountId) guardOwner_(acc.accountId, who, null, { tempCode: true });
     var settings = loadSettings_().values;
     var code = Logic.generateCode(8, randInt_, []);
@@ -976,8 +1016,9 @@ registerAdmin_('accountTempCode', 'manageAccounts', function (req, who) {
     var msgText = acc.nickname + ' 您好，這是 22 團網站的密碼重設臨時碼：\n' +
       '帳號：' + acc.username + '\n臨時碼：' + code + '\n' +
       '請打開 ' + url + 'web/ →按「登入」→「忘記密碼？」→ 輸入帳號、臨時碼與新密碼。\n' +
-      '臨時碼只能用一次，' + Utilities.formatDate(exp, TZ, 'MM/dd HH:mm') + ' 前有效。';
-    return { code: code, expiresAt: exp.getTime(), message: msgText };
+      '臨時碼只能用一次，' + Utilities.formatDate(exp, TZ, 'MM/dd HH:mm') + ' 前有效。\n' +
+      '（產生臨時碼後，這個帳號在所有裝置都已登出，重設密碼後再登入就好。）';
+    return { code: code, expiresAt: exp.getTime(), message: msgText, loggedOut: true };
   });
 });
 

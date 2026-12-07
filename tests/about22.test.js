@@ -35,10 +35,12 @@ test('認識 22 團：預設是整理好的團介紹；試算表裡還是舊範�
 test('官網文字有預設內容；沒給的沿用預設、給空字串才清空', () => {
   const d = Logic.defaultOfficial();
   assert.match(d.text.tagline, /\S/);
-  assert.match(d.text.contact, /崇善童軍北市22團/);
+  // 聯絡方式搬到官網資訊四欄（附錄第 115 點）
+  assert.match(d.info.contact.text, /崇善童軍北市22團/);
+  assert.equal(d.info.contact.show, true);
   Object.keys(Logic.OFFICIAL_TEXT).forEach((k) => assert.ok(d.text[k].length <= Logic.OFFICIAL_TEXT[k], k));
-  assert.equal(Logic.normalizeOfficial({ text: { tagline: '自己的標語' } }).text.contact, d.text.contact);
-  assert.equal(Logic.normalizeOfficial({ text: { contact: '' } }).text.contact, '');
+  assert.deepEqual(Logic.normalizeOfficial({ text: { tagline: '自己的標語' } }).info.contact, d.info.contact);
+  assert.deepEqual(Logic.normalizeOfficial({ info: { contact: { text: '', show: true } } }).info.contact, { text: '', show: false }, '空白就不顯示');
 });
 
 test('下載專區：公開資料不帶檔案；要登入，而且是團長、服務員或在團孩子的家長才拿得到', () => {

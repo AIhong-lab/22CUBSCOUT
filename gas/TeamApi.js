@@ -210,15 +210,25 @@ registerAdmin_('noticeSave', 'postNotice', function (req, who) {
  * 每行一位：「姓名 小隊 入團日」，用空白、逗號或 Tab 分隔；小隊、入團日可省略（入團日預設今天）。
  * 全部檢查通過才寫入；和在團小狼同名時先確認。
  */
+/**
+ * 批次匯入名單（附錄第 45 點）。先註冊後匯入不會重複建檔（附錄第 115 點，團長 2026-12-07 確認）：
+ * 家長先註冊、團長核准時已經建立的團員（同一分團、在團或體驗、同名），匯入時一律略過，不會再新增一位；
+ * 略過的會列出現有的小隊、入團日，和名單不同時請團長到團員名單自己改（不自動覆蓋既有資料）。
+ * 還在審核中的申請（同名）也列出來，匯入後到「帳號申請」選「連結到現有團員」。
+ * dryRun：只檢查、不寫入。
+ */
 registerAdmin_('cubImport', 'manageCubs', function (req, who) {
   var lines = String(req.lines || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(String);
   if (!lines.length) throw new ApiError(ERR.BAD_INPUT, '請貼上名單，每行一位：姓名 小隊 入團日。');
   if (lines.length > 100) throw new ApiError(ERR.BAD_INPUT, '一次最多匯入 100 位。');
   return withLock_(function () {
     var settings = loadSettings_().values, squads = squadListOf_(), today = today_();
+    var norm = function (n) { return Logic.clean(n).replace(/\s+/g, ''); };
     var existing = {};
-    secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) existing[c.name] = true; });
-    var errors = [], dups = [], parsed = [], seen = {};
+    secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (existing[norm(c.name)] = existing[norm(c.name)] || []).push(c); });
+    var pendingNames = {};
+    loadRequests_().forEach(function (r) { if (r.status === '待審核' && r.type !== '服務員' && r.section === curSec_() && r.name) pendingNames[norm(r.name)] = true; });
+    var errors = [], skipped = [], pending = [], parsed = [], seen = {};
     lines.forEach(function (line, i) {
       var parts = line.split(/[\s,，\t]+/).filter(String);
       var name = parts[0], squad = '', date = today, no = '第 ' + (i + 1) + ' 行';
@@ -230,22 +240,34 @@ registerAdmin_('cubImport', 'manageCubs', function (req, who) {
       });
       if (!Logic.isDateStr(date) || date > today) { errors.push(no + '：入團日不正確（' + name + '）'); return; }
       if (squad && squads.indexOf(squad) < 0) { errors.push(no + '：「' + squad + '」不在小隊清單（' + name + '）'); return; }
-      if (seen[name]) { errors.push(no + '：名單裡「' + name + '」重複了'); return; }
-      seen[name] = true;
-      if (existing[name]) dups.push(name);
+      if (seen[norm(name)]) { errors.push(no + '：名單裡「' + name + '」重複了'); return; }
+      seen[norm(name)] = true;
+      var ex = existing[norm(name)];
+      if (ex) {
+        var c = ex[0];
+        var cur = c.status === Logic.TRIAL ? c.trialStart : c.joinDate;
+        skipped.push({ name: name, squad: squad, joinDate: date, existingSquad: c.squad || '', existingJoinDate: cur || '', status: c.status, count: ex.length,
+          differs: (squad && squad !== (c.squad || '')) || date !== (cur || '') || c.status === Logic.TRIAL });
+        return;
+      }
+      if (pendingNames[norm(name)]) pending.push(name);
       parsed.push([name, squad, date]);
     });
     if (errors.length) throw new ApiError(ERR.BAD_INPUT, errors.join('\n'));
-    if (dups.length && !req.confirm) return { needConfirm: true, warnings: ['已經有同名的團員：' + dups.join('、') + '。確定要再新增一位同名的嗎？'] };
+    if (req.dryRun) return { dryRun: true, added: parsed.length, skipped: skipped, pending: pending };
+    if (skipped.length && !req.confirm) {
+      return { needConfirm: true, warnings: ['以下 ' + skipped.length + ' 位已經在名單上（多半是家長先註冊、團長核准時建立的），這次會略過，不會重複建檔：' +
+        skipped.map(function (x) { return x.name; }).join('、') + '。', '小隊或入團日和名單不同的，匯入後請到團員名單修改。'] };
+    }
     var ids = loadCubs_().map(function (c) { return c.cubId; }), codes = allCodes_(), rows = [];
     parsed.forEach(function (p) {
       var id = newId_('C', ids); ids.push(id);
       var code = Logic.generateCode(settings['綁定碼長度'], randInt_, codes); codes[code] = true;
       rows.push([id, p[0], p[1], p[2], '', code, settings['綁定碼可用次數'], '在團', '', '', '', curSec_()]);
     });
-    appendRows_(SHEET.CUBS, rows);
-    logOp_(who.account.accountId, '批次匯入團員', rows.length + ' 位', '', '');
-    return { added: rows.length };
+    if (rows.length) appendRows_(SHEET.CUBS, rows);
+    logOp_(who.account.accountId, '批次匯入團員', rows.length + ' 位' + (skipped.length ? '（略過已在名單上的 ' + skipped.length + ' 位）' : ''), '', '');
+    return { added: rows.length, skipped: skipped, pending: pending };
   });
 });
 
@@ -411,7 +433,14 @@ function siteValues_() {
 /** 官網的功能開關與文字（附錄第 103 點）；沒設定或壞掉時用預設（全部開） */
 function officialOf_() { var s = loadSite_(); return Logic.normalizeOfficial(s.official ? s.official.value : '', false); }
 /** 公開用的官網設定：拿掉行事曆試算表的檔案ID（試算表裡有活動內容與人名，不能讓人拿到檔案ID，附錄第 109 點） */
-function publicOfficial_() { var o = officialOf_(); delete o.calendarFile; delete o.downloads; return o; }
+function publicOfficial_() {
+  var o = officialOf_(); delete o.calendarFile; delete o.downloads;
+  // 官網資訊四欄只公開有勾「在官網顯示」而且有內容的（附錄第 115 點）
+  var info = {};
+  Object.keys(o.info || {}).forEach(function (k) { var x = o.info[k]; if (x && x.show && x.text) info[k] = { text: x.text, show: true }; });
+  o.info = info;
+  return o;
+}
 
 // ───────────── 下載專區：只給團員與家長（附錄第 110 點） ─────────────
 var DOWNLOAD_NOT_ELIGIBLE = '下載專區只開放 22 團的團員、家長、團長與服務員。如果你是 22 團的家長，請等團長審核通過後再來看。';
@@ -465,7 +494,7 @@ function officialCalendar_() {
   var cache = CacheService.getScriptCache(), key = 'PUB_CAL';
   try { var hit = cache.get(key); if (hit) { var c = JSON.parse(hit); if (c.id === id) return c.data; } } catch (e) { /* 重讀 */ }
   var r = readOfficialCalendar_(id);
-  var data = { year: r.year, ok: !r.error, items: r.items.map(function (x) { return { date: x.date, end: x.end, text: x.text, week: x.week, sort: x.sort, groups: x.groups, group: x.group, place: x.place }; }) };
+  var data = { year: r.year, ok: !r.error, items: r.items.map(function (x) { return { date: x.date, end: x.end, text: x.text, week: x.week, sort: x.sort, groups: x.groups, group: x.group, place: x.place, dateTbd: !!x.dateTbd, placeTbd: !!x.placeTbd }; }) };
   try { var json = JSON.stringify({ id: id, data: data }); if (json.length <= PUB_CHUNK_CHARS) cache.put(key, json, 1800); } catch (e3) { /* 不快取 */ }
   return data;
 }
@@ -519,7 +548,7 @@ registerAdmin_('siteContentSave', 'manageSettings', function (req, who) {
 // ───────────── 22 團官網的功能開關（SPEC 附錄第 103 點） ─────────────
 
 registerAdmin_('officialGet', 'manageSettings', function () {
-  return { official: officialOf_(), pages: Logic.OFFICIAL_PAGES, blocks: Logic.OFFICIAL_BLOCKS, themes: Logic.OFFICIAL_THEMES, sections: Logic.SECTIONS };
+  return { official: officialOf_(), pages: Logic.OFFICIAL_PAGES, blocks: Logic.OFFICIAL_BLOCKS, themes: Logic.OFFICIAL_THEMES, sections: Logic.SECTIONS, infoFields: Logic.OFFICIAL_INFO };
 });
 
 registerAdmin_('officialSave', 'manageSettings', function (req, who) {

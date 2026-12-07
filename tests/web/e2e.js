@@ -796,6 +796,13 @@ function seed(env) {
   await page.click('form#fim button[type=submit]');
   await page.getByText('已匯入 2 位').waitFor();
   assert.ok(env.rows('小狼名單').find((r) => r[1] === '測試小狼己' && r[2] === '一小隊' && r[7] === '在團'), '匯入後寫進名單');
+  // 名單上的孩子如果家長已經送出申請、還在審核，匯入後會提醒到「帳號申請」連結（附錄第 115 點）
+  const pendingNames = env.rows('註冊申請').filter((r) => r[5] === '待審核' && ['測試小狼己', '測試小狼庚'].includes(r[3])).map((r) => r[3]);
+  if (pendingNames.length) {
+    await page.locator('.sheet #importSkip').waitFor();
+    assert.match(await page.locator('.sheet #importSkip').innerText(), /還在等審核[\s\S]*連結到現有團員/);
+    await page.locator('.sheet [data-close]').click();
+  } else assert.equal(await page.locator('.sheet #importSkip').count(), 0);
 
   // 一小隊沒有狼級以上 → 羚羊級的測試小狼甲可以當小隊長
   await page.locator('#list .list-row', { hasText: '測試小狼甲' }).click();

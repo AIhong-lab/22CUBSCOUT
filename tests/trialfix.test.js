@@ -93,14 +93,14 @@ test('後台首頁：個資說明還有幾處【請填寫】', () => {
 
 test('官網設定：帳號問題的聯絡方式是獨立欄位、沒有建議文字', () => {
   assert.equal(Logic.defaultOfficial().text.accountHelp, '');
-  assert.notEqual(Logic.defaultOfficial().text.contact, '');
+  assert.notEqual(Logic.defaultOfficial().info.contact.text, '');
   const { env, call, O } = world();
   const cur = call(O, 'officialGet').official;
   const sv = call(O, 'officialSave', { official: { ...cur, text: { ...cur.text, accountHelp: '請私訊 22 團 LINE 官方帳號' } } });
   assert.equal(sv.ok, true, JSON.stringify(sv));
   const pub = env.api({ action: 'siteInfo' }).official.text;
   assert.equal(pub.accountHelp, '請私訊 22 團 LINE 官方帳號');
-  assert.equal(pub.contact, cur.text.contact, '官網的聯絡方式沒變');
+  assert.equal(env.api({ action: 'siteInfo' }).official.info.contact.text, cur.info.contact.text, '官網的聯絡方式沒變');
   assert.equal(Logic.normalizeOfficial({ text: { accountHelp: 'x'.repeat(301) } }, true).errors.length, 1);
 });
 

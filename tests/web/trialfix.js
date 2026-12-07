@@ -152,7 +152,7 @@ function world(opt) {
   await page.click('#f button[type=submit]');
   await page.locator('#waitNote').waitFor();
   assert.equal(await page.locator('#lineTip').count(), 1);
-  assert.match(await page.locator('#waitNote').innerText(), /團長通常在團集會前後處理申請/);
+  assert.match(await page.locator('#waitNote').innerText(), /團長會在一週內審核，核准後登入就會看到孩子/);
   await page.waitForFunction(() => /測試用的 LINE 官方帳號/.test(document.querySelector('#waitContact').innerText));
   assert.match(await page.locator('#a2hs').textContent(), /iPhone（Safari）[\s\S]*Android（Chrome）/);
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'trial-wait-line-390.png'), fullPage: true });
@@ -214,7 +214,7 @@ function world(opt) {
   await page.locator('#otherKids').waitFor();
   const cur = await page.evaluate(() => state.me.cubs.find((c) => c.cubId === state.cubId).name);
   const other = cur === '測試小狼丙' ? '測試小狼丁' : '測試小狼丙';
-  assert.equal(await page.locator('#otherKids').innerText(), `還有 ${other}（幼童軍），點右上角切換。`);
+  assert.equal(await page.locator('#otherKids').innerText(), `還有 ${other}（幼童軍），點右上角「切換孩子」。`);
   await page.locator('#cubSel').selectOption({ label: other });
   await page.locator('#otherKids').waitFor();
   assert.match(await page.locator('#otherKids').innerText(), new RegExp(cur));

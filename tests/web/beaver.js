@@ -73,7 +73,7 @@ const PAGE = 'https://pages.test/web/';
   // ═════ 稚齡家長：闖關地圖是地球、星星；不顯示完成期限 ═════
   await page.goto(PAGE);
   await login('beaverpa1', 'parentpass1');
-  await page.getByText('新入團：先進行地球級').waitFor();
+  await page.getByText('還沒有級別，正在做第一步：地球級').waitFor();
   assert.match(await text(), /地球級的下一關任務/);
   assert.doesNotMatch(await text(), /期限/, '家長看不到完成期限');
   await page.locator('#toMap').click();
