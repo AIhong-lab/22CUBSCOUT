@@ -709,6 +709,17 @@ try {
   .unit .body { border-top: 1px solid var(--gray-line); }
   /* 下次集會：家長首頁最大的一張卡 */
   .nextmeet { border: 2px solid var(--accent); }
+  /* 紅章集點卡：五格加一格目標，手機一列放得下 */
+  .redcard { margin: 0 0 14px; padding: 14px 12px; border: 2px dashed var(--field-line); border-radius: 16px; background: #fffdf6; }
+  .redcard .rc-title { font-size: 19px; font-weight: 700; color: var(--pri); margin-bottom: 10px; }
+  #redCardAtt .rc-title { display: none; }
+  .redcard .rc-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .redcard .rc { text-align: center; min-width: 0; }
+  .redcard .rc .dot { display: grid; place-items: center; width: 44px; height: 44px; max-width: 100%; margin: 0 auto 4px; border-radius: 50%; border: 2px dashed var(--field-line); background: #fff; color: var(--gray); font-size: 18px; font-weight: 700; }
+  .redcard .rc.on .dot { border: 2px solid #b3261e; background: #b3261e; color: #fff; }
+  .redcard .rc.goal .dot { border: 2px solid var(--green); background: var(--green-soft); color: var(--green-dark); }
+  .redcard .rc small { display: block; font-size: 16px; line-height: 1.3; color: var(--ink-2); overflow-wrap: anywhere; }
+  .redcard .rc-msg { margin: 10px 0 0; font-size: 19px; }
   .nextmeet .when { margin: 0 0 4px; font-size: 22px; font-weight: 700; line-height: 1.4; color: var(--text); }
   .nextmeet .when small { display: block; font-size: 17px; font-weight: 600; color: var(--gray); }
   .nextmeet .btn { max-width: none; font-size: 20px; }
@@ -2991,11 +3002,32 @@ const honorOn = (sec) => ((state.me && state.me.honorSecs) || []).includes(sec |
 const honorBoxes = (t) => `<div class="hgrid"><div class="hbox gold"><span class="hdot"></span><b>${t.hold.gold}</b>金章</div><div class="hbox green"><span class="hdot"></span><b>${t.hold.green}</b>綠章</div><div class="hbox red"><span class="hdot"></span><b>${t.hold.red}</b>紅章</div></div>`;
 const honorRuleText = (r) => `紅章 ${r.redPerGreen} 枚換綠章 1 枚、綠章 ${r.greenPerGold} 枚換金章 1 枚；金章 ${r.goldPerCert} 枚可以申請基金會榮譽狀與獎學金。`;
 const honorRowText = (h) => `${esc(h.type)}${h.type === '榮譽狀' ? '申請' : h.status === '已核發' ? `　${esc(h.kind)}章 ${h.count} 枚` : ''}`;
+/**
+ * 紅章集點卡（附錄第 118 點）：紅章每滿 rate.redPerGreen 枚換綠章 1 枚，卡上是「換完之後手上的紅章」。
+ * 只是把後端算好的 totals 畫成一張卡，不另外存點數；格子上的日期取最近核發的紅章（紀錄不夠時留白）。
+ */
+function redCardHtml(h, id) {
+  if (!h) return '';
+  const need = h.rate.redPerGreen, have = h.totals.hold.red;
+  const dates = [];
+  (h.recent || []).forEach((x) => { if (x.status === '已核發' && x.kind === '紅' && x.type !== '榮譽狀') for (let i = 0; i < x.count; i++) dates.push([x.date, x.type]); });
+  const mine = dates.slice(0, have).reverse();
+  let cells = '';
+  for (let i = 0; i < need; i++) {
+    const on = i < have, m = mine[i];
+    cells += `<div class="rc ${on ? 'on' : ''}"><span class="dot">${on ? '紅' : i + 1}</span><small>${on ? (m ? shortDate(m[0]) + '<br>' + esc(m[1]) : '已拿到') : '&nbsp;'}</small></div>`;
+  }
+  return `<div class="redcard" id="${id}" data-have="${have}"><div class="rc-title">紅章集點卡</div>
+    <div class="rc-row">${cells}<div class="rc goal"><span class="dot">綠</span><small>集滿換<br>綠章</small></div></div>
+    <p class="rc-msg">${have ? `已經有 ${have} 枚，再 <b>${need - have}</b> 枚紅章就換到綠章 1 枚。` : h.totals.red ? '剛換到綠章，新的一張卡開始了。' : `集滿 ${need} 枚紅章，就換到綠章 1 枚。`}</p>
+    <p class="sub16">準時來團集會、服裝整齊、全程參與，服務員點名後就會發一枚出席紅章。</p></div>`;
+}
 function honorCardHtml(d) {
   const h = d.honor;
   if (!h) return '';
   const t = h.totals;
   return `<section class="card" id="honorCard"><h2>榮譽章</h2>
+    ${redCardHtml(h, 'redCard')}
     ${honorBoxes(t)}
     <p class="muted small">累計紅章 ${t.red} 枚${t.certs ? `，已申請榮譽狀 ${t.certs} 張` : ''}。${honorRuleText(h.rate)}${t.canApply ? '<br><b>金章已滿 ' + h.rate.goldPerCert + ' 枚，可以申請榮譽狀，請洽團長。</b>' : ''}</p>
     ${h.canApply ? '<div class="row-flex"><button class="btn alt small" id="hGrade">申請成績紅章</button><button class="btn alt small" id="hSpecial">申請特殊表現紅章</button></div>' : ''}
@@ -3266,6 +3298,7 @@ function viewStamps(d) {
       <p class="muted small">不能來的話，先按「請假」，點名時服務員就會看到。已經請假的可以取消。</p>
       ${a.upcoming.map((m) => `<div class="list-row"><span class="grow"><span class="t">${fmtDate(m.date)}</span>　${esc(m.name)}${m.type === '大活動' ? ' <span class="pill st-已頒發">大活動</span>' : ''}${m.note ? `<br><span class="s">${esc(m.note)}</span>` : ''}${(m.plan || []).length ? `<details class="sub"><summary>這次預排的項目（${m.plan.length} 項）</summary><ul>${m.plan.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}</span>
         ${m.leave ? `<span class="pill st-未開始">已請假</span> <button class="btn ghost small" data-leave="${esc(m.meetingId)}" data-on="0" style="margin-top:0">取消</button>` : `<button class="btn ghost small" data-leave="${esc(m.meetingId)}" data-on="1" style="margin-top:0">請假</button>`}</div>`).join('')}</section>` : ''}
+    ${d.honor ? `<section class="card"><h2>紅章集點卡</h2>${redCardHtml(d.honor, 'redCardAtt')}</section>` : ''}
     <section class="card"><h2>各場集會</h2>
       ${a.meetings.length ? `<div class="stamps">${a.meetings.map((m) => `<div class="stamp ${esc(m.status)}" title="${esc(m.name)}"><div class="sp">${MARK_ICON[m.status] || ''}</div>${shortDate(m.date)}</div>`).join('')}</div>
         <p class="stamp-legend small" id="stampLegend"><span class="lg 出席"><b>${MARK_ICON['出席']}</b>出席</span><span class="lg 遲到"><b>${MARK_ICON['遲到']}</b>遲到（算出席）</span><span class="lg 請假"><b>${MARK_ICON['請假']}</b>請假</span><span class="muted">空白：當天沒有點名紀錄</span></p>` : '<p class="muted">還沒有集會紀錄。</p>'}
