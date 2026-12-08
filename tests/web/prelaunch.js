@@ -226,6 +226,47 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
   assert.doesNotMatch(await page.content(), /準備中/);
   await context.close();
 
+  // ═════ 附錄第 119 點：360 寬標題列的稱呼完整顯示；官網可點範圍與大圖區對比 ═════
+  {
+    env.api({ action: 'register', identity: '服務員', username: 'staff119', password: 'staffpass9x', nickname: '測試服務員', staffSection: '小狼' });
+    const rq = call(O, 'requestList', { _sec: '小狼' }).items.find((x) => x.type === '服務員');
+    assert.equal(call(O, 'requestApprove', { _sec: '小狼', requestId: rq.requestId }).ok, true);
+    for (const [u, pw, want] of [['staff119', 'staffpass9x', '測試服務員，您好'], ['leader01', 'leaderpass1', '小狼團長，您好']]) {
+      ({ context, page } = await ctxOf({ width: 360, height: 780 }));
+      await login(page, u, pw);
+      await page.locator('#hello').waitFor();
+      await page.waitForTimeout(300);
+      const h = await page.evaluate(() => { const e = document.getElementById('hello'); return { text: e.textContent, sw: e.scrollWidth, cw: e.clientWidth, doc: document.documentElement.scrollWidth, badge: getComputedStyle(document.getElementById('title'), '::before').width }; });
+      assert.equal(h.text, want);
+      assert.ok(h.sw <= h.cw + 1, '360 寬稱呼完整顯示，沒有變成 … ' + JSON.stringify(h));
+      assert.ok(h.doc <= 360, '沒有橫向捲動 ' + JSON.stringify(h));
+      assert.equal(h.badge, '34px', '「22」圓章還在');
+      if (SHOT) await page.screenshot({ path: path.join(SHOT, 'pre-hello-360-' + u + '.png') });
+      await context.close();
+    }
+    ({ context, page } = await ctxOf({ width: 390, height: 844 }));
+    for (const p of ['', 'join/', 'calendar/', 'progress/cub/']) {
+      await page.goto(BASE + p);
+      await page.waitForTimeout(900);
+      const small = await page.evaluate(() => [...document.querySelectorAll('a[href], button, summary')].filter((el) => {
+        const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !el.closest('[hidden]') && !el.matches('.skip') && !(el.closest('details:not([open])') && !el.closest('summary')) && (r.width < 43.5 || r.height < 43.5);
+      }).map((el) => el.tagName + ':' + el.textContent.trim().slice(0, 10) + ' ' + Math.round(el.getBoundingClientRect().width) + 'x' + Math.round(el.getBoundingClientRect().height)));
+      assert.deepEqual(small, [], '官網「' + (p || '首頁') + '」可點的東西都至少 44×44');
+    }
+    await page.goto(BASE);
+    await page.locator('#heroSub').waitFor();
+    const worst = await page.evaluate(() => {
+      const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+      const nums = (s) => (s.match(/rgba?\([^)]+\)/g) || []).map((x) => x.match(/[\d.]+/g).slice(0, 3).map(Number));
+      const hero = document.querySelector('.hero'); const fg = nums(getComputedStyle(document.getElementById('heroSub')).color)[0];
+      const bgs = nums(getComputedStyle(hero).backgroundImage + ' ' + getComputedStyle(hero).backgroundColor).filter((c) => c.join() !== '0,0,0');
+      return Math.min(...bgs.map((b) => { const a = lum(fg), c = lum(b); return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05); }));
+    });
+    assert.ok(worst >= 4.5, '官網大圖區的字對比至少 4.5:1，現在 ' + worst.toFixed(2));
+    await context.close();
+  }
+
   await browser.close();
   assert.deepEqual(errors, []);
   console.log('prelaunch e2e：通過');

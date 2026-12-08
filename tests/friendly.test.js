@@ -37,7 +37,7 @@ test('系統文字：登入頁、訪客首頁、等待審核、空白時的說�
     '申請已送出，謝謝您', '團長會核對孩子資料', '核准後用剛設定的帳號密碼登入，就會看到孩子', '不用再申請一次', '看看審核好了沒', '已送出的申請', "'審核中'",
     '目前沒有新公告。有消息，團長會第一時間貼在這裡。', '最近沒有要報名的活動，下次集會見！', '報名前請先登入。第一次來？先註冊一個帳號，大約 3 分鐘。',
     '這裡只放公開的介紹，不會顯示任何孩子的資料。', '登入來報名', '下一步：看個資說明', '孩子的進度', '目前沒有新的申請，辛苦了！'].forEach((t) => assert.ok(web.includes(t), t));
-  ['請假／出席 ›', '查詢頁不會顯示任何孩子的資料', '登入後報名', '>重新整理</button>\'', '<h2>我的申請</h2>${requestsHtml'].forEach((t) => assert.ok(!web.includes(t), t));
+  ['請假／出席 ›', '查詢頁不會顯示任何孩子的資料', '登入後報名', '>重新整理</button>\'', '<h2>我的申請</h2>${requestsHtml', "'我的申請'", '等待團長審核', '登入／註冊', '剛換到綠章'].forEach((t) => assert.ok(!web.includes(t), t));
   assert.match(web, /const WAIT_NOTE = '團長會在一週內審核，核准後登入就會看到孩子。'/, '一週那句保留');
   // 骨架和畫好的首頁同一句歡迎語
   assert.equal(web.split('歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。').length - 1, 2);
@@ -72,4 +72,19 @@ test('照片版位：沒有圖就整塊不出現；登入頁橫幅和檔案一�
   assert.equal(m[1], photoFile('login-banner'), 'web/index.html 的 LOGIN_PHOTO 要和 site/assets/photos/ 裡的檔案一致');
   assert.match(siteJs, /document\.addEventListener\('error', \(e\) => hidePhoto\(e\.target\), true\)/, '載入失敗也隱藏');
   assert.ok(fs.existsSync(path.join(ROOT, 'site', 'assets', 'photos', 'README.md')));
+});
+
+test('附錄第 119 點：稱呼不設寬度上限、官網副標可改、大圖區漸層夠深、輸入框都套到樣式', () => {
+  const web = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site.css'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site.js'), 'utf8');
+  const Logic = require(path.join(ROOT, 'gas', 'Logic.js'));
+  assert.ok(!/\.hello \{[^}]*max-width: \d+vw/.test(web), '稱呼沒有螢幕百分比的寬度上限');
+  assert.equal(Logic.OFFICIAL_TEXT.heroSub, 60);
+  assert.equal(Logic.defaultOfficial().text.heroSub, '孩子可以先來玩幾次，喜歡再決定入團。');
+  assert.equal(Logic.normalizeOfficial({ text: { heroSub: '歡迎來玩' } }, false).text.heroSub, '歡迎來玩');
+  assert.ok(js.includes("hs.textContent = t.heroSub || hs.dataset.d"), '官網會套用後台填的副標；沒填時寫回頁面原本的句子（實際行為在 tests/web/review119.js 量）');
+  assert.ok(css.includes('--hero-bg: linear-gradient(#3f7a4d, #2f5d3a)'), '外觀 A 的大圖區上端調深');
+  assert.ok(web.includes('input:not([type]), input[type=url], input[type=text]'), '沒寫 type 與網址輸入框也有樣式');
+  assert.ok(web.includes('上一張卡已換成綠章，新的一張開始了。') && web.includes('出席、成績、特殊活動的紅章都算'));
 });

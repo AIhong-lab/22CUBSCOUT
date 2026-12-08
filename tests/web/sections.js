@@ -80,7 +80,7 @@ const pickCtx = async (k) => { await page.locator('#secBtn').click(); await page
   env.api({ action: 'register', code, childName: '', username: 'scout01', password: 'scoutpass1', nickname: '王' });
   await login('scout01', 'scoutpass1');
   await page.locator('#adminQuick').waitFor();
-  assert.match(await page.locator('#title').innerText(), /22 團 童軍後台/);
+  assert.match(await page.locator('#title').innerText(), /22 團\s童軍後台/);
   assert.equal(await page.locator('nav.tabs button[data-v=sign]').count(), 1, '童軍也有簽核（附錄第 80 點）');
   assert.ok(await page.locator('#secBtn.static').count() === 1, '只有一個分團時只顯示分團名稱、不能切換');
   await page.locator('#hdrLogout').click();

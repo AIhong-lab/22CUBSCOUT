@@ -123,7 +123,7 @@ test('官網：「關於我們」是團的介紹（附錄第 117 點）、加入
   AGE_GUIDE.forEach(([a]) => { const m = /^(\d+)(?:～(\d+))? 歲$/.exec(a); for (let i = +m[1]; i <= +(m[2] || m[1]); i++) ages.push(i); });
   assert.deepEqual(ages, Array.from({ length: 22 }, (_, i) => i + 5));
   assert.match(join, /7 歲|5～7 歲/);
-  assert.match(join, /8 歲<\/td><td>[^<]*<\/td><td><a[^>]*>稚齡童軍<\/a>或<a[^>]*>幼童軍<\/a>/);
+  assert.match(join, /8 歲<\/td><td>[^<]*<\/td><td><span class="agel"><a[^>]*>稚齡童軍<\/a><\/span><span class="agel"><span>或<\/span><a[^>]*>幼童軍<\/a><\/span>/);
   const g = read('join/glossary');
   ['團集會', '小隊', '闖關', '技能章', '綁定', '服務員'].forEach((w) => assert.ok(GLOSSARY.some(([t]) => t.includes(w)) && g.includes(w), w));
   assert.match(g, /http-equiv="Content-Security-Policy"/);

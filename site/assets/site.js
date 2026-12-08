@@ -104,6 +104,9 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     $('#content').hidden = off;
     const t = o.text || {};
     if ($('#tagline') && t.tagline) $('#tagline').textContent = t.tagline;
+    // 副標沒填時要明確寫回頁面原本的句子，不然看過網站的人會先看到手機裡存的舊句子，而且不會被換掉（附錄第 119 點）
+    const hs = $('#heroSub');
+    if (hs) { if (!hs.dataset.d) hs.dataset.d = hs.textContent; hs.textContent = t.heroSub || hs.dataset.d; }
     if ($('#subtitle') && t.subtitle) $('#subtitle').textContent = t.subtitle;
     // 頁尾：有自己的文字就用；沒有時，「加入我們」真的有聯絡方式才寫「請見加入我們」，否則不寫（附錄第 106 點）
     const ft = $('#footerText');

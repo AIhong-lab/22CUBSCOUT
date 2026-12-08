@@ -155,7 +155,7 @@ try {
 
   /* ───── 表單與按鈕 ───── */
   label { display: block; margin: 14px 0 6px; font-weight: 800; }
-  input[type=text], input[type=password], input[type=date], input[type=datetime-local], input[type=number], input[type=search], select.full, textarea {
+  input:not([type]), input[type=url], input[type=text], input[type=password], input[type=date], input[type=datetime-local], input[type=number], input[type=search], select.full, textarea {
     width: 100%; font-size: 19px; padding: 11px 13px; border: 2px solid var(--gray-line); border-radius: 10px; background: #fff;
   }
   textarea { min-height: 120px; }
@@ -518,25 +518,34 @@ try {
   }
   body { background: var(--bg); line-height: 1.65; }
   a { color: var(--pri); }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  /* 鍵盤焦點框：淺色底用深綠（黃色在白底上看不清楚），深色標題列用黃色 */
+  :focus-visible { outline: 3px solid #1e3d26; outline-offset: 2px; }
+  header.top :focus-visible, .btn:not(.alt):not(.ghost):not(.danger):focus-visible { outline-color: var(--accent); }
+  /* 手機的底部頁籤雖然寫在標題列裡，但它是白底，要用深綠框 */
+  @media (max-width: 759px) { header.top nav.tabs :focus-visible { outline-color: #1e3d26; } }
 
   /* ── 標題列：「22」小圓章＋「22 團」，右邊是稱呼（訪客是「回官網」） ── */
   header.top, body.admin header.top { background: var(--pri); color: #fff; border-bottom: 0; }
   header.top .row { min-height: 60px; }
-  header.top h1 { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 20px; font-weight: 700; letter-spacing: .5px; min-width: 0; }
-  header.top h1::before { content: '22'; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--pri); font-size: 16px; font-weight: 700; letter-spacing: 0; }
-  #headerRight { gap: 8px; min-width: 0; flex-wrap: nowrap; }
-  .hello { color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; min-width: 0; }
+  /* 標題列：圓章固定，後面的標題文字放不下時先縮（…），稱呼用掉其餘空間，真的放不下才 …（附錄第 119 點） */
+  /* 「22 團」一定留著（min-width＝圓章＋這三個字）；後面的分團名稱（.tsub）放不下時整段換到第二行、被固定的高度藏起來（不會只露半個字）；稱呼有上限，超過才 … */
+  header.top h1 { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; height: 34px; flex: 0 1000 auto; min-width: calc(42px + 2.9em); overflow: hidden; white-space: nowrap; line-height: 34px; color: #fff; font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+  header.top h1 .tsub { flex: none; margin-left: .3em; }
+  header.top h1::before { content: '22'; flex: none; display: grid; margin-right: 8px; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--pri); font-size: 16px; font-weight: 700; letter-spacing: 0; line-height: 1; }
+  #headerRight { gap: 8px; min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; }
+  .hello { color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  @media (max-width: 759px) { .hello { max-width: 12.5em; } }
   @media (min-width: 760px) { .hello { font-size: 18px; max-width: 320px; } }
   .to-site { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; }
-  header.top select { min-height: 40px; border: 0; border-radius: 12px; background: #fff; color: var(--text); font-weight: 600; }
+  header.top select { min-height: 44px; border: 0; border-radius: 12px; background: #fff; color: var(--text); font-weight: 600; }
   .chip-btn { min-height: 44px; background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.75); border-radius: 999px; padding: 6px 16px; font-weight: 600; }
   .chip-btn:hover { background: rgba(255,255,255,.14); }
   .ctx-chip { min-height: 44px; border: 0; background: #fff; color: var(--ctx); border-radius: 999px; padding: 6px 14px; font-size: 17px; font-weight: 700; }
   .ctx-chip .dd { font-size: 16px; }
   /* 手機：孩子切換、後台按鈕都在時，稱呼讓位（家長首頁最上面還有一句） */
-  @media (max-width: 559px) { #headerRight:has(.kidsw) .hello { display: none; } .hello { max-width: 34vw; } }
-  header.top h1 { flex: 0 0 auto; }
+  @media (max-width: 559px) { #headerRight:has(.kidsw) .hello { display: none; } }
+  #headerRight > :not(.hello):not(.kidsw) { flex: none; }
+  header.top .row:has(.kidsw) h1 { flex-shrink: 0; } /* 有「切換孩子」時標題不縮，讓選單縮 */
   .kidsw { min-width: 0; flex: 0 1 auto; }
   .kidsw select, header.top .kidsw select { min-width: 0; flex: 0 1 auto; max-width: 40vw; text-overflow: ellipsis; }
 
@@ -612,7 +621,7 @@ try {
 
   /* ── 欄位：圓角 12px、邊框 2px，點進去變綠 ── */
   label { margin: 14px 0 6px; }
-  input[type=text], input[type=password], input[type=date], input[type=datetime-local], input[type=number], input[type=search], select.full, textarea { min-height: 50px; border: 2px solid var(--field-line); border-radius: 12px; padding: 10px 13px; }
+  input:not([type]), input[type=url], input[type=text], input[type=password], input[type=date], input[type=datetime-local], input[type=number], input[type=search], select.full, textarea { min-height: 50px; border: 2px solid var(--field-line); border-radius: 12px; padding: 10px 13px; }
   select { min-height: 44px; border: 2px solid var(--field-line); border-radius: 12px; padding: 6px 10px; background: #fff; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--pri); box-shadow: 0 0 0 3px var(--pri-soft); }
   input[type=checkbox], input[type=radio] { width: 24px; height: 24px; accent-color: var(--pri); flex: none; }
@@ -857,7 +866,7 @@ try {
   .kidsw .kw-s { display: none; }
   /* 360 寬的 Android（附錄第 116 點）：「22團」標題不換行、不被截斷，切換鈕縮短成「切換」、選單變窄 */
   @media (max-width: 379px) {
-    header.top h1 { flex-shrink: 0; overflow: visible; text-overflow: clip; }
+    header.top .row:has(.kidsw) h1 { flex-shrink: 0; overflow: visible; text-overflow: clip; }
     .kidsw { gap: 4px; min-width: 0; }
     .kidsw .kw-l { display: none; }
     .kidsw .kw-s { display: inline; }
@@ -889,7 +898,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-07i';
+const APP_VERSION = '2026-12-07j';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1104,7 +1113,7 @@ const STATUS_ORDER = { '已完成待頒發': 0, '進行中': 1, '已頒發': 2, 
 /** 某個活動報名表的網址（附錄第 92 點）：可以貼到 LINE 群組，點開直接到那個活動 */
 const eventUrl = (id) => (IN_GAS ? (gasBase ? gasBase + '#event=' + encodeURIComponent(id) : '') : location.origin + location.pathname.replace(/web\/?[^/]*$/, '') + 'web/#event=' + encodeURIComponent(id));
 /** 官網文字的建議內容（和 gas/Logic.js 的 OFFICIAL_DEFAULT_TEXT（defaultOfficial().text） 一樣，npm test 檢查；附錄第 113 點）：只在後台「填入建議文字」用 */
-const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","subtitle":"從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
+const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","heroSub":"孩子可以先來玩幾次，喜歡再決定入團。","subtitle":"從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
 /** 官網資訊四欄的建議文字（和 Logic.defaultOfficial().info 一樣；附錄第 115 點） */
 const OFFICIAL_SUGGEST_INFO = {"contact":"請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。"};
 /**
@@ -1394,6 +1403,12 @@ function helloHtml() {
   const n = String(me.nickname || '').trim();
   return n ? `<span class="hello" id="hello" title="${esc(n)}">${esc(n)}，您好</span>` : '';
 }
+/** 標題列的字：「22 團」加上後面的名稱（放不下時只縮後面那一段，附錄第 119 點） */
+function setTitle(sub) {
+  const h = document.getElementById('title');
+  h.textContent = '22 團';
+  if (sub) { const s = document.createElement('span'); s.className = 'tsub'; s.textContent = ' ' + sub; h.appendChild(s); }
+}
 function setHeader(html) { document.getElementById('headerRight').innerHTML = helloHtml() + (html || ''); }
 function scrollTop() { window.scrollTo(0, 0); }
 function toast(text) {
@@ -1661,7 +1676,7 @@ let infoSeq = 0;
 function infoChrome(cur) {
   if (state.me && state.mode !== 'admin') {
     const c = (state.me.cubs || []).find((x) => x.cubId === state.cubId);
-    document.getElementById('title').textContent = '22 團' + (c ? ' ' + secFull(c.section || '小狼') : '');
+    setTitle(c ? secFull(c.section || '小狼') : '');
     renderParentHeader();
     const tabs = PARENT_TABS();
     setTabs(tabs, tabs.some((t) => t[0] === cur) ? cur : '', (v) => { state.mode = 'parent'; state.view = v; renderParent(true); });
@@ -2745,7 +2760,7 @@ const mySecs = () => [...new Set(((state.me && state.me.cubs) || []).map((c) => 
 async function renderParent(keep) {
   // 標題寫目前孩子的分團（附錄第 73 點①⑰）
   const cur = (state.me.cubs || []).find((c) => c.cubId === state.cubId);
-  document.getElementById('title').textContent = '22 團' + (cur ? ' ' + secFull(cur.section || '小狼') : '');
+  setTitle(cur ? secFull(cur.section || '小狼') : '');
   renderParentHeader();
   // 舊的分頁名稱（徽章、集點）對應到「進度」裡的切換
   if (state.view === 'badges' || state.view === 'attendance') { state.seg = state.view; state.view = 'progress'; }
@@ -3018,8 +3033,8 @@ function redCardHtml(h, id) {
   }
   return `<div class="redcard" id="${id}" data-have="${have}"><div class="rc-title">紅章集點卡</div>
     <div class="rc-row">${cells}<div class="rc goal"><span class="dot">綠</span><small>集滿換<br>綠章</small></div></div>
-    <p class="rc-msg">${have ? `已經有 ${have} 枚，再 <b>${need - have}</b> 枚紅章就換到綠章 1 枚。` : h.totals.red ? '剛換到綠章，新的一張卡開始了。' : `集滿 ${need} 枚紅章，就換到綠章 1 枚。`}</p>
-    <p class="sub16">準時來團集會、服裝整齊、全程參與，服務員點名後就會發一枚出席紅章。</p></div>`;
+    <p class="rc-msg">${have ? `已經有 ${have} 枚，再 <b>${need - have}</b> 枚紅章就換到綠章 1 枚。` : h.totals.red ? '上一張卡已換成綠章，新的一張開始了。' : `集滿 ${need} 枚紅章，就換到綠章 1 枚。`}</p>
+    <p class="sub16">出席、成績、特殊活動的紅章都算，集滿 ${need} 枚換 1 枚綠章。準時來團集會、服裝整齊、全程參與，服務員點名後就會發一枚出席紅章。</p></div>`;
 }
 function honorCardHtml(d) {
   const h = d.honor;
@@ -3182,7 +3197,7 @@ function viewHome(d) {
     <section class="card"><h2>${K('進行中', '正在挑戰的')}</h2>
       ${challenging.length ? challenging.map(pendCard).join('') : '<p class="muted">目前沒有進行中的級別。</p>'}</section>
     <section class="card"><h2>${K('已取得', '已經拿到的')}</h2>
-      ${got.length ? got.map(unitCard).join('') : `<p class="muted">${K('尚無紀錄。', '還沒有拿到章，一起加油。')}</p>`}</section>
+      ${got.length ? got.map(unitCard).join('') : `<p class="muted">${K('還沒有拿到章。', '還沒有拿到章，一起加油。')}</p>`}</section>
     ${honorCardHtml(d)}
     ${historyHtml(d.history)}
     ${notStarted.length ? (IN_GAS ? `<section class="card"><details><summary class="fold">還沒開始的${esc(BL())}（${notStarted.length} 個）▾</summary>
@@ -3355,7 +3370,7 @@ async function renderMine() {
       ${lineTipHtml()}${homeTipHtml()}
     </section>
     ${me.role || me.cubs.length ? `<section class="card" id="dlEntry"><h2>下載專區</h2><p class="muted small" style="margin-top:0">團的表單與文件，只給團員與家長。</p><button class="btn alt" id="dlGo">打開下載專區</button></section>` : ''}
-    <section class="card"><h2>${staffApplicant ? '我的申請' : me.isScoutSelf ? '綁定的本人資料' : me.consentAudience && !me.cubs.some((c) => c.relation !== '本人') ? '我的團員資料' : '綁定的孩子'}</h2>
+    <section class="card"><h2>${staffApplicant ? '已送出的申請' : me.isScoutSelf ? '綁定的本人資料' : me.consentAudience && !me.cubs.some((c) => c.relation !== '本人') ? '我的團員資料' : '綁定的孩子'}</h2>
       ${staffApplicant ? '' : me.cubs.length ? me.cubs.map((c) => `
         <div class="unit" style="padding:14px">
           <div class="name">${esc(c.name)} <span class="pill st-未開始">${esc(secFull(c.section || '小狼'))}</span>${c.relation === '本人' ? ' <span class="pill st-進行中">本人</span>' : ''}</div>
@@ -3451,7 +3466,7 @@ async function renderMine() {
     if (consent && !fd.get('agree')) return msg(out, '請先勾選同意個資說明。');
     await api('requestChildren', { childNames: kids, childSections: childSecsOf($('#fr')), consentVersion: consent ? consent.version : undefined });
     state.me = await api('me');
-    toast('已送出申請，等待團長審核');
+    toast('申請已送出，審核中');
     if (state.mode === 'admin') return goAdmin('mine');
     renderParent(true);
   });
@@ -3771,7 +3786,7 @@ function renderAdmin() {
   // 目前在哪裡：全團或某個分團（顏色＋切換鈕；附錄第 91 點）
   const ctxName = all ? '全團' : secFull(sec), ctxIcon = '';
   document.documentElement.style.setProperty('--ctx', CTX_COLOR[all ? '全團' : sec || '小狼'] || '#1f4e9c');
-  document.getElementById('title').textContent = isWide() ? `22 團 ${ctxName}後台` : '22 團';
+  setTitle(isWide() ? `${ctxName}後台` : '');
   const canSwitch = isTopAdmin() || secs.length > 1;
   const chip = `<button type="button" class="ctx-chip ${canSwitch ? '' : 'static'}" id="secBtn" aria-label="${canSwitch ? '切換全團或分團' : '目前的分團'}">${esc(ctxName)}${canSwitch ? ' <span class="dd">▾</span>' : ''}</button>`;
   const hasKids = (state.me.cubs || []).length > 0 || (state.me.requests || []).some((x) => x.status === '待審核'); // 沒有孩子的管理員不用「家長畫面」（附錄第 88 點）
@@ -4331,7 +4346,7 @@ const ADMIN_PAGES = {
     const o = d.official;
     const site = webRoot();
     const box = (group, key, label, on) => `<label class="check" style="margin:4px 16px 4px 0"><input type="checkbox" data-grp="${group}" data-key="${esc(key)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
-    const TEXT = [['tagline', '首頁大標題（例如團的口號）', 40, 1], ['subtitle', '「加入我們」五個分團上面的一句話', 120, 1], ['join', '「加入我們」的說明與常見問題', 3000, 8], ['footer', '頁尾的一句話（例如集會地點）', 200, 1], ['accountHelp', '帳號問題的聯絡方式（家長忘記密碼、等待審核時看到；例如「請私訊 22 團 LINE 官方帳號，或在團集會時找團長」）', 300, 2]];
+    const TEXT = [['tagline', '首頁大標題（例如團的口號）', 40, 1], ['heroSub', '首頁大標題下面的一句話（沒填就用「孩子可以先來玩幾次，喜歡再決定入團。」）', 60, 1], ['subtitle', '「加入我們」五個分團上面的一句話（這段文字會出現在「加入我們」頁上方）', 120, 1], ['join', '「加入我們」的說明與常見問題', 3000, 8], ['footer', '頁尾的一句話（例如集會地點）', 200, 1], ['accountHelp', '帳號問題的聯絡方式（家長忘記密碼、等待審核時看到；例如「請私訊 22 團 LINE 官方帳號，或在團集會時找團長」）', 300, 2]];
     const LIST = { gallery: { name: '活動花絮', date: true, url: 'FB 相簿或貼文網址' }, downloads: { name: '下載專區', date: false, url: '雲端硬碟檔案網址（要設成「知道連結的人可檢視」）' } };
     const rowHtml = (kind, x) => `<div class="list-row orow" data-kind="${kind}" style="display:grid;gap:6px">
         <input data-f="title" maxlength="60" placeholder="名稱" value="${esc(x.title || '')}">
@@ -4659,7 +4674,7 @@ const ADMIN_PAGES = {
         $('#next').onclick = () => { if (!squadCubs().length) return alert('這個小隊沒有團員。'); if (!st.items.size) return alert('請至少選一個項目。'); st.step = 2; st.result = ''; render(); };
       } else {
         const drawCubs = () => {
-          $('#cubs').innerHTML = squadCubs().map((c) => `<label class="check"><input type="checkbox" data-cub="${esc(c.cubId)}" ${st.cubs.has(c.cubId) ? 'checked' : ''}>${esc(c.name)} <span class="s">${esc([c.squad, attended.has(c.cubId) ? '今天有來' : ''].filter(Boolean).join('・'))}</span></label>`).join('') || '<p class="muted">沒有團員。</p>';
+          $('#cubs').innerHTML = squadCubs().map((c) => `<label class="check"><input type="checkbox" data-cub="${esc(c.cubId)}" ${st.cubs.has(c.cubId) ? 'checked' : ''}>${esc(c.name)} <span class="s">${esc([c.squad, attended.has(c.cubId) ? '今天有來' : ''].filter(Boolean).join('・'))}</span></label>`).join('') || '<p class="muted">這裡還沒有團員。</p>';
           $$('#cubs input').forEach((cb) => { cb.onchange = () => { cb.checked ? st.cubs.add(cb.dataset.cub) : st.cubs.delete(cb.dataset.cub); drawSum(); }; });
           drawSum();
         };
@@ -5054,8 +5069,8 @@ const ADMIN_PAGES = {
     $app.innerHTML = `${backBtn()}<section class="card"><h2>${d.year} 年度續團確認</h2>
       <p class="muted small">年底勾選${esc(secFull(d.section))}每位團員、團長與服務員明年要不要續團。續團的名單，就是總團辦理三項登記（團、服務員、童軍登記）的名單；已經登記的不能改成不續團。</p>
       <div class="row-flex"><button class="btn ghost small" id="prevY">← ${d.year - 1}</button><button class="btn ghost small" id="nextY">${d.year + 1} →</button><button class="btn ghost small" id="allYes">全部設為續團</button></div>
-      <h3>團員（${scouts.length}）</h3>${scouts.map(row).join('') || '<p class="muted">沒有在團的團員。</p>'}
-      <h3>團長與服務員（${staff.length}）</h3>${staff.map(row).join('') || '<p class="muted">沒有。</p>'}
+      <h3>團員（${scouts.length}）</h3>${scouts.map(row).join('') || '<p class="muted">目前沒有在團的團員。</p>'}
+      <h3>團長與服務員（${staff.length}）</h3>${staff.map(row).join('') || '<p class="muted">這裡還沒有人。</p>'}
       <button class="btn" id="save">儲存續團確認</button><div class="out" id="rout"></div></section>`;
     wireBack();
     const orig = Object.assign({}, pick);
