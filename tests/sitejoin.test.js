@@ -45,17 +45,18 @@ test('官網分團頁：麵包屑回加入我們、有「回加入我們」與�
   assert.match(read('units'), /回加入我們/);
 });
 
-test('官網進程與技能章：先選分團；稚齡、小狼有內容，其他分團有「整理中」', () => {
+test('官網進程與技能章：先選分團；稚齡、小狼有內容，童軍以上直接顯示童軍總會的內容', () => {
   const idx = read('progress');
   ['beaver', 'cub', 'scout', 'venture', 'rover'].forEach((s) => assert.match(idx, new RegExp(`href="\\.\\./progress/${s}/"`)));
   assert.doesNotMatch(read('progress/cub'), /data-wip/);
   assert.doesNotMatch(read('progress/beaver'), /id="catWip"/);
-  ['scout', 'venture', 'rover'].forEach((s) => { const h = read('progress/' + s); assert.match(h, /data-wip="1"/); assert.match(h, /id="catWip" hidden><h2>整理中<\/h2>/); });
+  ['scout', 'venture', 'rover'].forEach((s) => { const h = read('progress/' + s); assert.match(h, /data-wip="1"/); assert.match(h, /id="catWip" hidden><h2>內容準備中<\/h2>/); assert.match(h, /以下是中華民國童軍總會公布的內容。/); });
+  assert.doesNotMatch(idx, /整理中/, '選分團的卡片不再寫整理中');
   assert.match(read('progress/venture'), /data-pg="童軍"/, '行義的章圖用童軍的');
   assert.match(read('progress/cub'), /id="catGroups"/, '技能章有分類篩選');
   const js = fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site.js'), 'utf8');
   assert.match(js, /post\('unitImages'\)/, '團長上傳的章圖也用在官網');
-  assert.match(js, /data\.verified !== true/, '團長按「核對完成」後才顯示');
+  assert.match(js, /box\.dataset\.wip === '1' && !\(data\.units \|\| \[\]\)\.length/, '有資料就顯示，沒有資料才是準備中（附錄第 120 點）');
 });
 
 test('系統：訪客的進程與章查詢頁、分團頁都搬到官網，只剩轉址', () => {

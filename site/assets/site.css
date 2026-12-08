@@ -316,3 +316,37 @@ header :focus-visible { outline-color: var(--head-ink); }
 .hero :focus-visible { outline-color: var(--hero-ink); }
 footer :focus-visible { outline-color: var(--foot-ink); }
 .join :focus-visible { outline-color: var(--join-ink); }
+
+/* 附錄第 120 點：首頁大圖區縮小、月曆、首頁連結的小字 */
+.hero { padding: 24px 0 0; }
+.hero h1 { font-size: 30px; margin: 0 0 6px; }
+.hero p { font-size: 18px; margin: 0 0 12px; }
+.hero .cta { margin: 0; }
+.mtn { height: 36px; margin-top: 16px; }
+html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
+@media (max-width: 699px) { .hero h1 { font-size: 28px; } }
+.links a small { display: block; font-size: 16px; font-weight: 400; color: var(--muted); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mcal-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
+.mcal-nav b { font-size: 20px; }
+.mcal-nav button { font: inherit; font-size: 24px; line-height: 1; min-width: 48px; min-height: 48px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--btn-radius); cursor: pointer; }
+.mcal-nav button:disabled { color: var(--muted); opacity: .45; cursor: default; }
+.mcal-t { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.mcal-t th { font-size: 16px; font-weight: 600; color: var(--muted); padding: 4px 0; text-align: center; }
+.mcal-t td { text-align: center; padding: 3px 0; position: relative; }
+.mcal-t td span { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 17px; }
+/* 全團＝實心圈；分團＝該分團顏色的空心圈（同一天最多三圈，由外到內）；今天＝灰色虛線空心圈 */
+.mcal-t td.on span { font-weight: 700; box-shadow: inset 0 0 0 3px var(--r1, transparent), inset 0 0 0 6px var(--r2, transparent), inset 0 0 0 9px var(--r3, transparent); }
+.mcal-t td.on.all span { background: var(--brand); color: #fff; box-shadow: none; }
+.mcal-t td.today span { outline: 2px dashed var(--muted); outline-offset: 2px; }
+.r1-beaver { --r1: var(--u-beaver); } .r1-cub { --r1: var(--u-cub); } .r1-scout { --r1: var(--u-scout); } .r1-venture { --r1: var(--u-venture); } .r1-rover { --r1: var(--u-rover); }
+.r2-beaver { --r2: var(--u-beaver); } .r2-cub { --r2: var(--u-cub); } .r2-scout { --r2: var(--u-scout); } .r2-venture { --r2: var(--u-venture); } .r2-rover { --r2: var(--u-rover); }
+.r3-beaver { --r3: var(--u-beaver); } .r3-cub { --r3: var(--u-cub); } .r3-scout { --r3: var(--u-scout); } .r3-venture { --r3: var(--u-venture); } .r3-rover { --r3: var(--u-rover); }
+.mcal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; font-size: 16px; color: var(--ink); }
+.mcal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mcal-legend .lg { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--r1, transparent); }
+.mcal-legend .lg.all { background: var(--brand); }
+.mcal-legend .lg.today { outline: 2px dashed var(--muted); outline-offset: -2px; }
+.mcal-list { margin-top: 10px; border-top: 1px solid var(--line); }
+#calTbd h2 { font-size: 20px; margin: 16px 0 4px; }
+#calAll { margin-top: 12px; }

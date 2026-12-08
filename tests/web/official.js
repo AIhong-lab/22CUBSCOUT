@@ -102,13 +102,14 @@ const SHOT = process.env.SHOT_DIR;
   assert.ok(await page.evaluate(() => !!localStorage.getItem('site:cat:小狼')));
   // 行義和童軍同一套，童軍的內容還沒核對：顯示「整理中」（附錄第 117 點）；章叫「專科章」
   await page.goto(BASE + 'progress/venture/');
-  await page.locator('#catWip').waitFor();
-  assert.equal(await page.locator('#catalog').isHidden(), true);
+  await page.locator('#catBody details.lv').first().waitFor(); // 直接顯示童軍總會公布的內容（附錄第 120 點）
+  assert.equal(await page.locator('#catWip').isHidden(), true);
+  assert.equal(await page.locator('#catVerify').innerText(), '以下是中華民國童軍總會公布的內容。');
   assert.equal((await page.locator('#catTabs a[data-v=badges]').textContent()).trim(), '專科章');
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-progress-venture-wip-pc.png'), fullPage: false });
   // 羅浮沒有章，也還在整理
   await page.goto(BASE + 'progress/rover/');
-  await page.locator('#catWip').waitFor();
+  await page.locator('#catBody details.lv').first().waitFor();
   assert.equal(await page.locator('#catTabs a').count(), 1);
   // 「關於」還是範本：顯示準備中（預設已有團介紹，先存成範本，附錄第 110 點）
   assert.equal(call(O, 'siteContentSave', { about: '【請填寫：團的介紹】', activity: '', fb: '' }).ok, true);
@@ -217,6 +218,8 @@ const SHOT = process.env.SHOT_DIR;
     ({ context, page } = await ctxOf({ width: 390, height: 844 }));
     await page.goto(BASE + 'calendar/');
     // 第一次打開：直接列出全部團群，不用先選（附錄第 114 點）
+    await page.locator('#calMonth .mcal-t').waitFor(); // 月曆（附錄第 120 點）；清單收在「用清單看全部」
+    await page.locator('#calAll summary').click();
     const tbl = page.locator('#calList table.cal');
     await tbl.waitFor();
     assert.equal(await page.locator('#calAsk').count(), 0);
@@ -239,6 +242,7 @@ const SHOT = process.env.SHOT_DIR;
     if (SHOT) await page.screenshot({ path: path.join(SHOT, 'official-calendar-cub-phone.png'), fullPage: true });
     // 第二次打開：記得上次選的；可以換成全部
     await page.reload();
+    await page.locator('#calAll summary').click();
     await tbl.waitFor();
     assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '幼童軍');
     await page.locator('#calFilter button', { hasText: '全部團群' }).click();

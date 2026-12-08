@@ -102,10 +102,11 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
     await page.locator('#catTabs a[data-v=badges]').click();
     await page.locator('#catBody details.badge').first().waitFor();
     await shot('site-beaver-badges');
-    // 童軍：整理中
+    // 童軍：直接顯示童軍總會公布的內容（附錄第 120 點）
     await page.goto(BASE + 'progress/scout/');
-    await page.locator('#catWip').waitFor();
-    await shot('site-scout-wip', false);
+    await page.locator('#catBody details.lv').first().waitFor();
+    assert.equal(await page.locator('#catWip').isHidden(), true);
+    await shot('site-scout', false);
 
     // ④ 系統訪客首頁：兩個大按鈕；「我是新家長，先看看」到官網的加入我們
     await page.goto(PAGE);

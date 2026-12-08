@@ -206,6 +206,8 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
   await page.locator('#regContact:not([hidden])').waitFor();
   assert.match(await page.locator('#newFamily').innerText(), /先帶孩子來體驗[\s\S]*請私訊測試用 LINE 官方帳號/);
   await page.goto(BASE + 'calendar/');
+  await page.locator('#calMonth .mcal-t').waitFor();
+  await page.locator('#calAll summary').click();
   const tbl = page.locator('#calList table.cal');
   await tbl.waitFor();
   const trs = await tbl.locator('tbody tr').allInnerTexts();
