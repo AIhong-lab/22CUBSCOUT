@@ -152,8 +152,10 @@ async function open(env, run) {
     await fresh();
     await page.goto('about:blank'); await page.goto(PAGE + '#scout/progress');
     await page.waitForURL(/progress\/scout\/$/); // 轉到官網（附錄第 108 點）
-    await page.locator('#catWip:not([hidden])').waitFor(); // 核對完成前是「整理中」（附錄第 117 點）
-    assert.equal(await page.locator('#catalog').isHidden(), true);
+    // 核對完成前也直接顯示童軍總會公布的內容，上面有一行說明（附錄第 120 點）
+    await page.locator('#catBody details.lv').first().waitFor();
+    assert.equal(await page.locator('#catWip').isHidden(), true);
+    assert.equal(await page.locator('#catVerify').isVisible(), true);
     await fresh();
     await login(made.username, made.password);
     await page.locator('#allGrid').waitFor();

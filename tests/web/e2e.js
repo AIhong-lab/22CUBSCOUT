@@ -135,11 +135,12 @@ function seed(env) {
     // 童軍、行義、羅浮：團長按「核對完成」之前是「整理中」（附錄第 117 點）
     await page.goto('about:blank'); await page.goto(PAGE + '#venture/progress');
     await page.waitForURL(/pages\.test\/progress\/venture\/$/);
-    await page.locator('#catWip').waitFor();
-    assert.ok(await page.locator('#catalog').isHidden(), '整理中的分團不顯示內容');
+    // 附錄第 120 點：童軍以上直接顯示童軍總會公布的內容
+    await page.locator('#catBody details.lv').first().waitFor();
+    assert.ok(await page.locator('#catWip').isHidden(), '有資料就顯示內容');
     await page.goto('about:blank'); await page.goto(PAGE + '#rover/badges');
     await page.waitForURL(/progress\/rover\/#badges$/);
-    await page.locator('#catWip').waitFor();
+    await page.locator('#catBody details.lv').first().waitFor();
     await page.goto('about:blank'); await page.goto(PAGE + '#home');
     await page.locator('#homeQuick').waitFor();
   }

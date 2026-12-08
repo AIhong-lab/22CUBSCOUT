@@ -43,20 +43,20 @@ test('系統文字：登入頁、訪客首頁、等待審核、空白時的說�
   assert.equal(web.split('歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。').length - 1, 2);
 });
 
-test('官網：副標、加入的四個步驟、歡迎新家長、花絮空白、主標換行', () => {
+test('官網：副標、加入的四個步驟、第一次來體驗（在加入我們）、花絮空白、主標換行', () => {
   const home = site(''), join = site('join');
   assert.match(home, /<p id="heroSub">孩子可以先來玩幾次，喜歡再決定入團。<\/p>/);
-  assert.match(home, /<section id="welcome"><h2>歡迎新家長<\/h2>/);
-  WELCOME_CARDS.forEach(([t]) => assert.ok(home.includes(`<h3>${t}</h3>`), t));
-  assert.equal(home.split('草稿，待團長確認。').length - 1, 2, '兩張草稿小卡都有標示');
-  assert.match(home, /<div class="card wcard" id="wFee" hidden><h3>費用與時間<\/h3>/, '費用與時間預設不出現');
-  assert.match(siteJs, /shownInfo\(o, \['fee', 'time'\]\)/);
+  // 附錄第 120 點：給來體驗的家長看的兩張卡不放首頁，搬到「加入我們」
+  assert.ok(!home.includes('id="welcome"') && !home.includes('wcard'), '首頁沒有歡迎新家長');
+  assert.match(join, /<section id="welcome"><h2>第一次來體驗<\/h2>/);
+  WELCOME_CARDS.forEach(([t]) => assert.ok(join.includes(`<h3>${t}</h3>`), t));
+  assert.equal(join.split('<div class="card wcard">').length - 1, 2);
   ['先聊聊</b>：留個訊息告訴我們孩子幾歲，我們會幫您找適合的分團。', '來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。',
     '線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。', '正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。'].forEach((t) => assert.ok(join.includes(t), t));
   assert.match(join, /id="joinSignup" href="\.\.\/web\/#signup">註冊新帳號<\/a><a class="btn s" id="joinLogin" href="\.\.\/web\/#login">登入<\/a>/, '登入、註冊拆成兩顆');
   assert.ok(siteJs.includes('花絮整理中，下次活動後會放上來。'));
   assert.match(siteCss, /\.hero h1 \{ text-wrap: balance; \}/);
-  assert.match(siteCss, /@media \(max-width: 699px\) \{ \.hero h1 \{ font-size: 32px; \} \}/);
+  assert.match(siteCss, /@media \(max-width: 699px\) \{ \.hero h1 \{ font-size: 28px; \} \}/, '首頁大圖區縮小（附錄第 120 點）');
   assert.match(siteJs, /`<h2>\$\{esc\(head\)\}<\/h2>`/, '長文字的小標是真正的 h2');
 });
 

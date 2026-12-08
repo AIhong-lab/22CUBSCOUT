@@ -89,7 +89,7 @@ test('官網：網址設定與系統一致、每頁有 CSP、不放外部資源'
     assert.match(h, /http-equiv="Content-Security-Policy"/, f);
     assert.ok(!/noindex/.test(h), f + ' 官網要讓 Google 收錄');
     assert.ok(!/<script>(?!\s*<\/script>)/.test(h), f + ' 不放內嵌程式');
-    assert.ok(!/(src|href)="(https?:)?\/\//.test(h.replace(/href="https:\/\/www\.facebook\.com[^"]*"/g, '')), f + ' 不載入外部資源');
+    assert.ok(!/(src|href)="(https?:)?\/\//.test(h.replace(/href="https:\/\/www\.facebook\.com[^"]*"/g, '').replace(/<a class="btn p" href="https:\/\/www\.scout\.org\.tw\/autopage\/70\/466" rel="noopener">/g, '')), f + ' 不載入外部資源');
   });
   const out = require('child_process').execFileSync(process.execPath, [path.join(root, 'tools', 'site-build.js'), '--check'], { encoding: 'utf8' });
   assert.match(out, /一致/);
