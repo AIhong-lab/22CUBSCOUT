@@ -521,15 +521,20 @@ try {
   /* 鍵盤焦點框：淺色底用深綠（黃色在白底上看不清楚），深色標題列用黃色 */
   :focus-visible { outline: 3px solid #1e3d26; outline-offset: 2px; }
   header.top :focus-visible, .btn:not(.alt):not(.ghost):not(.danger):focus-visible { outline-color: var(--accent); }
+  /* 手機的底部頁籤雖然寫在標題列裡，但它是白底，要用深綠框 */
+  @media (max-width: 759px) { header.top nav.tabs :focus-visible { outline-color: #1e3d26; } }
 
   /* ── 標題列：「22」小圓章＋「22 團」，右邊是稱呼（訪客是「回官網」） ── */
   header.top, body.admin header.top { background: var(--pri); color: #fff; border-bottom: 0; }
   header.top .row { min-height: 60px; }
   /* 標題列：圓章固定，後面的標題文字放不下時先縮（…），稱呼用掉其餘空間，真的放不下才 …（附錄第 119 點） */
-  header.top h1 { display: block; flex: 0 1000 auto; min-width: 34px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 34px; color: #fff; font-size: 20px; font-weight: 700; letter-spacing: .5px; }
-  header.top h1::before { content: '22'; display: inline-grid; vertical-align: top; margin-right: 8px; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--pri); font-size: 16px; font-weight: 700; letter-spacing: 0; line-height: 1; }
+  /* 「22 團」一定留著（min-width＝圓章＋這三個字）；後面的分團名稱（.tsub）放不下時整段換到第二行、被固定的高度藏起來（不會只露半個字）；稱呼有上限，超過才 … */
+  header.top h1 { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; height: 34px; flex: 0 1000 auto; min-width: calc(42px + 2.9em); overflow: hidden; white-space: nowrap; line-height: 34px; color: #fff; font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+  header.top h1 .tsub { flex: none; margin-left: .3em; }
+  header.top h1::before { content: '22'; flex: none; display: grid; margin-right: 8px; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--pri); font-size: 16px; font-weight: 700; letter-spacing: 0; line-height: 1; }
   #headerRight { gap: 8px; min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; }
   .hello { color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  @media (max-width: 759px) { .hello { max-width: 12.5em; } }
   @media (min-width: 760px) { .hello { font-size: 18px; max-width: 320px; } }
   .to-site { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; }
   header.top select { min-height: 44px; border: 0; border-radius: 12px; background: #fff; color: var(--text); font-weight: 600; }
@@ -1398,6 +1403,12 @@ function helloHtml() {
   const n = String(me.nickname || '').trim();
   return n ? `<span class="hello" id="hello" title="${esc(n)}">${esc(n)}，您好</span>` : '';
 }
+/** 標題列的字：「22 團」加上後面的名稱（放不下時只縮後面那一段，附錄第 119 點） */
+function setTitle(sub) {
+  const h = document.getElementById('title');
+  h.textContent = '22 團';
+  if (sub) { const s = document.createElement('span'); s.className = 'tsub'; s.textContent = ' ' + sub; h.appendChild(s); }
+}
 function setHeader(html) { document.getElementById('headerRight').innerHTML = helloHtml() + (html || ''); }
 function scrollTop() { window.scrollTo(0, 0); }
 function toast(text) {
@@ -1665,7 +1676,7 @@ let infoSeq = 0;
 function infoChrome(cur) {
   if (state.me && state.mode !== 'admin') {
     const c = (state.me.cubs || []).find((x) => x.cubId === state.cubId);
-    document.getElementById('title').textContent = '22 團' + (c ? ' ' + secFull(c.section || '小狼') : '');
+    setTitle(c ? secFull(c.section || '小狼') : '');
     renderParentHeader();
     const tabs = PARENT_TABS();
     setTabs(tabs, tabs.some((t) => t[0] === cur) ? cur : '', (v) => { state.mode = 'parent'; state.view = v; renderParent(true); });
@@ -2749,7 +2760,7 @@ const mySecs = () => [...new Set(((state.me && state.me.cubs) || []).map((c) => 
 async function renderParent(keep) {
   // 標題寫目前孩子的分團（附錄第 73 點①⑰）
   const cur = (state.me.cubs || []).find((c) => c.cubId === state.cubId);
-  document.getElementById('title').textContent = '22 團' + (cur ? ' ' + secFull(cur.section || '小狼') : '');
+  setTitle(cur ? secFull(cur.section || '小狼') : '');
   renderParentHeader();
   // 舊的分頁名稱（徽章、集點）對應到「進度」裡的切換
   if (state.view === 'badges' || state.view === 'attendance') { state.seg = state.view; state.view = 'progress'; }
@@ -3775,7 +3786,7 @@ function renderAdmin() {
   // 目前在哪裡：全團或某個分團（顏色＋切換鈕；附錄第 91 點）
   const ctxName = all ? '全團' : secFull(sec), ctxIcon = '';
   document.documentElement.style.setProperty('--ctx', CTX_COLOR[all ? '全團' : sec || '小狼'] || '#1f4e9c');
-  document.getElementById('title').textContent = isWide() ? `22 團 ${ctxName}後台` : '22 團';
+  setTitle(isWide() ? `${ctxName}後台` : '');
   const canSwitch = isTopAdmin() || secs.length > 1;
   const chip = `<button type="button" class="ctx-chip ${canSwitch ? '' : 'static'}" id="secBtn" aria-label="${canSwitch ? '切換全團或分團' : '目前的分團'}">${esc(ctxName)}${canSwitch ? ' <span class="dd">▾</span>' : ''}</button>`;
   const hasKids = (state.me.cubs || []).length > 0 || (state.me.requests || []).some((x) => x.status === '待審核'); // 沒有孩子的管理員不用「家長畫面」（附錄第 88 點）

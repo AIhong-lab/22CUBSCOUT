@@ -21,7 +21,7 @@ html[data-theme="B"] {
 html[data-theme="C"] {
   --bg: #fafaf7; --surface: #fff; --ink: #222; --muted: #555; --line: #ddd;
   --head-bg: #1b2a4a; --head-ink: #fff; --nav-ink: #e6e9f0;
-  --accent: #b48a3c; --accent-ink: #fff; --brand: #1b2a4a;
+  --accent: #b48a3c; --accent-ink: #14213d; --brand: #1b2a4a;
   --hero-bg: #1b2a4a; --hero-ink: #fff; --mtn: transparent;
   --join-bg: #fff; --join-ink: #1b2a4a; --foot-bg: #11203b; --foot-ink: #cfd6e4;
   --radius: 0; --btn-radius: 0; --heading-font: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
@@ -231,16 +231,25 @@ ul.note { padding-left: 2em; }
 .footinfo-i { display: block; }
 .tag.tbd { border-color: #b45309; color: #92400e; background: #fff7ed; font-weight: 700; }
 @media print {
-  @page { size: A4; margin: 14mm; }
-  body { background: #fff; font-size: 20px; }
-  .a4 h1 { font-size: 40px; }
-  .a4 .url { font-size: 22px; }
-  .a4steps li { margin-bottom: 10px; }
+  /* A4 一張印完（附錄第 119 點）：最小的字 16px＝12pt，不可以小於 11pt；改這裡要跑 tests/web/review119.js */
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff; font-size: 18px; line-height: 1.5; }
+  .a4 h1 { font-size: 36px; margin: 2px 0 6px; }
+  .a4 header p { margin: 0 0 4px; }
+  .a4 header .team { font-size: 16px; }
+  .a4grid { margin: 6px 0; gap: 16px; flex-wrap: nowrap; }
+  .a4grid p { margin: 0 0 6px; }
+  .a4 .url { font-size: 20px; }
+  .a4steps { margin: 6px 0 8px; }
+  .a4steps li { margin-bottom: 7px; }
+  .a4 .a4note { margin: 4px 0; }
+  .a4 .small, .a4 .qr figcaption { font-size: 16px; }
   header.top, footer, .skip, .noprint { display: none !important; }
   .wrap { max-width: none; padding: 0; }
   .a4 { border: 0; padding: 0; }
-  .a4 .qr img { width: 70mm; height: 70mm; }
-  .a4 .ask { border-color: #999; }
+  .a4 .qr img { width: 54mm; height: 54mm; }
+  .a4 .ask { border-color: #999; margin: 8px 0; padding: 8px 12px; }
+  .a4 .ask p { margin: 0 0 56px; }
 }
 
 /* ───── 附錄第 117 點：進程與技能章（章圖、分類篩選）、分團放在「加入我們」底下 ───── */
@@ -293,6 +302,17 @@ nav#nav a { min-height: 44px; display: flex; align-items: center; }
 details.sub summary { min-height: 44px; display: flex; align-items: center; }
 /* 文字裡的連結：上下墊高不影響行距，可點範圍變大 */
 main a:not([class]), footer a:not([class]), .crumb a, #closed a { padding: 12px 6px; margin: 0 -6px; }
+/* 上面那條不可以蓋到一排排的按鈕（左右會疊在一起），這裡改回按鈕自己的間距 */
+main .chips a { padding: 6px 14px; margin: 0; }
+main .cattabs a { padding: 8px 20px; }
+/* 表格裡的分團連結：一行一個，每個至少 44 高，上下不重疊 */
+.agel { display: flex; align-items: center; gap: 6px; }
+a.tl { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; white-space: nowrap; }
 details.row summary { min-height: 44px; align-items: center; }
 :focus-visible { outline: 3px solid #1e3d26; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
-header :focus-visible, .hero :focus-visible, footer :focus-visible, .join :focus-visible { outline-color: currentColor; box-shadow: none; }
+/* 有底色的區塊：外框用那一區的文字色（不能用按鈕自己的字色，「登入」的字和標題列同色，框會看不到） */
+header :focus-visible, .hero :focus-visible, footer :focus-visible, .join :focus-visible { box-shadow: none; }
+header :focus-visible { outline-color: var(--head-ink); }
+.hero :focus-visible { outline-color: var(--hero-ink); }
+footer :focus-visible { outline-color: var(--foot-ink); }
+.join :focus-visible { outline-color: var(--join-ink); }

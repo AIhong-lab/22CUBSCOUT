@@ -83,7 +83,7 @@ test('附錄第 119 點：稱呼不設寬度上限、官網副標可改、大圖
   assert.equal(Logic.OFFICIAL_TEXT.heroSub, 60);
   assert.equal(Logic.defaultOfficial().text.heroSub, '孩子可以先來玩幾次，喜歡再決定入團。');
   assert.equal(Logic.normalizeOfficial({ text: { heroSub: '歡迎來玩' } }, false).text.heroSub, '歡迎來玩');
-  assert.ok(js.includes("$('#heroSub') && t.heroSub"), '官網會套用後台填的副標');
+  assert.ok(js.includes("hs.textContent = t.heroSub || hs.dataset.d"), '官網會套用後台填的副標；沒填時寫回頁面原本的句子（實際行為在 tests/web/review119.js 量）');
   assert.ok(css.includes('--hero-bg: linear-gradient(#3f7a4d, #2f5d3a)'), '外觀 A 的大圖區上端調深');
   assert.ok(web.includes('input:not([type]), input[type=url], input[type=text]'), '沒寫 type 與網址輸入框也有樣式');
   assert.ok(web.includes('上一張卡已換成綠章，新的一張開始了。') && web.includes('出席、成績、特殊活動的紅章都算'));
