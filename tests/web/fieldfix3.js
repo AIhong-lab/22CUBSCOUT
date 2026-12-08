@@ -112,7 +112,7 @@ const PAGE = BASE + 'web/';
   await page.locator('nav.tabs button[data-v=mine]').click();
   await page.getByText('服務員（審核中）').waitFor();
   const mine = await text();
-  assert.match(mine, /我的申請/);
+  assert.match(mine, /已送出的申請/);
   assert.ok(!/新增孩子/.test(mine), '純服務員申請不顯示新增孩子');
   assert.equal(await page.locator('#plineCard').count(), 0, '不顯示連結 LINE');
   // 審核中帳號點公佈欄、活動：標題列不會出現 undefined，仍是家長分頁

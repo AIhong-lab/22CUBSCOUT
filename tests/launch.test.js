@@ -19,7 +19,7 @@ test('註冊教學：網頁版與 A4 版都有，截圖都在、只用虛構資�
   const imgs = [...html.matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1]);
   assert.ok(imgs.length >= 8);
   imgs.forEach((f) => assert.ok(fs.existsSync(path.join(ROOT, 'site/join/register/img', f)), '截圖要存在：' + f));
-  ['註冊新帳號', '等待團長審核', '綁定', '報名', '忘記密碼', 'web/#signup', 'join/register/print/'].forEach((t) => assert.ok(html.includes(t), '網頁版要有：' + t));
+  ['註冊新帳號', '審核中', '綁定', '報名', '忘記密碼', 'web/#signup', 'join/register/print/'].forEach((t) => assert.ok(html.includes(t), '網頁版要有：' + t));
   assert.ok(!/style="|<script>/.test(html), '官網不能用內嵌 style 或 script');
   const a4 = fs.readFileSync(path.join(ROOT, 'site/join/register/print/index.html'), 'utf8');
   assert.ok(a4.includes('assets/qr-web.svg') && a4.includes(SITE_URL + 'web/') && a4.includes('data-print'));

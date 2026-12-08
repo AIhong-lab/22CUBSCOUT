@@ -104,6 +104,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     $('#content').hidden = off;
     const t = o.text || {};
     if ($('#tagline') && t.tagline) $('#tagline').textContent = t.tagline;
+    if ($('#heroSub') && t.heroSub) $('#heroSub').textContent = t.heroSub;
     if ($('#subtitle') && t.subtitle) $('#subtitle').textContent = t.subtitle;
     // 頁尾：有自己的文字就用；沒有時，「加入我們」真的有聯絡方式才寫「請見加入我們」，否則不寫（附錄第 106 點）
     const ft = $('#footerText');

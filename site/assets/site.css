@@ -5,7 +5,7 @@
   --bg: #f6f0e2; --surface: #fff; --ink: #2a2a22; --muted: #5d5a4e; --line: #e5dcc6;
   --head-bg: #2f5d3a; --head-ink: #fff; --nav-ink: #f1ead6;
   --accent: #e8c66a; --accent-ink: #2f5d3a; --brand: #2f5d3a;
-  --hero-bg: linear-gradient(#5d9b6b, #2f5d3a); --hero-ink: #fff; --mtn: #1e3d26;
+  --hero-bg: linear-gradient(#3f7a4d, #2f5d3a); --hero-ink: #fff; --mtn: #1e3d26;
   --join-bg: #6b4f2a; --join-ink: #fff; --foot-bg: #22412a; --foot-ink: #d8e6d6;
   --radius: 16px; --btn-radius: 999px; --heading-font: inherit;
   --u-beaver: #d97706; --u-cub: #1f4e9c; --u-scout: #15803d; --u-venture: #7c3aed; --u-rover: #be123c;
@@ -286,3 +286,13 @@ figure.photo[data-photo="home-hero"] img { border-radius: 0; max-height: 60vh; o
 .chips button, .chips a { min-height: 44px; display: inline-flex; align-items: center; }
 nav#nav a { min-height: 44px; display: flex; align-items: center; }
 :root { --u-beaver: #b45309; }
+/* 附錄第 119 點：官網所有可點的東西至少 44×44；鍵盤焦點框在淺色與深色底都看得到 */
+.brand { min-height: 44px; }
+.login { min-height: 44px; display: inline-flex; align-items: center; }
+.more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; }
+details.sub summary { min-height: 44px; display: flex; align-items: center; }
+/* 文字裡的連結：上下墊高不影響行距，可點範圍變大 */
+main a:not([class]), footer a:not([class]), .crumb a, #closed a { padding: 12px 6px; margin: 0 -6px; }
+details.row summary { min-height: 44px; align-items: center; }
+:focus-visible { outline: 3px solid #1e3d26; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+header :focus-visible, .hero :focus-visible, footer :focus-visible, .join :focus-visible { outline-color: currentColor; box-shadow: none; }
