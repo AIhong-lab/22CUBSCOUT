@@ -105,15 +105,14 @@ test('官網設定：帳號問題的聯絡方式是獨立欄位、沒有建議�
   assert.equal(Logic.normalizeOfficial({ text: { accountHelp: 'x'.repeat(301) } }, true).errors.length, 1);
 });
 
-test('官網：「關於 22 團」併入「關於我們」、加入我們有年齡對照、白話小詞典', () => {
+test('官網：「關於我們」是團的介紹（附錄第 117 點）、加入我們有年齡對照、白話小詞典', () => {
   const read = (p) => fs.readFileSync(path.join(ROOT, 'site', p, 'index.html'), 'utf8');
   const about = read('about');
-  assert.match(about, /http-equiv="refresh" content="0; url=\.\.\/units\/"/);
-  assert.doesNotMatch(about, /aboutText/);
+  assert.doesNotMatch(about, /http-equiv="refresh"/, 'about/ 是真的頁面，不再轉到 units/');
+  assert.match(about, /id="aboutText"/);
+  assert.match(about, /id="activityCard"/);
   const units = read('units');
-  assert.match(units, /id="aboutText"/);
-  assert.match(units, /id="activityCard"/);
-  assert.doesNotMatch(read(''), /href="about\/"/, '首頁不再連到舊網址');
+  assert.doesNotMatch(units, /id="aboutText"/, '五個分團總覽不放團介紹');
   const join = read('join');
   assert.match(join, /id="ageGuide"/);
   assert.match(join, /孩子幾歲，該去哪個分團/);

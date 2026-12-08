@@ -86,8 +86,8 @@ const SHOT = process.env.SHOT_DIR;
   assert.ok(!(await tabsOf()).includes('login'));
   await page.locator('nav.tabs button[data-v=progress]').click();
   await page.locator('#pseg').waitFor();
-  // 第 14 項：分頁與切換列用同一套說法（幼童軍家長是活潑版「闖關」）
-  assert.equal((await page.locator('nav.tabs button[data-v=progress]').innerText()).trim(), '闖關');
+  // 第 14 項：分頁與切換列用同一套說法（附錄第 118 點：分頁統一叫「孩子的進度」，切換列仍是活潑版「闖關」）
+  assert.equal((await page.locator('nav.tabs button[data-v=progress]').innerText()).trim(), '孩子的進度');
   assert.match(await page.locator('#pseg').innerText(), /闖關/);
   // 第 11 項：出席格子只放圖示與日期，下方有圖例
   await page.locator('#pseg button', { hasText: '出席' }).click();
@@ -124,7 +124,7 @@ const SHOT = process.env.SHOT_DIR;
   const nc = await page.locator('#noticeCard').innerText();
   assert.ok(!/另有/.test(nc), '童軍家長看不到幼童軍的公告，就不提：' + nc);
   // 童軍不是活潑版：分頁叫「進程」
-  assert.equal((await page.locator('nav.tabs button[data-v=progress]').innerText()).trim(), '進程');
+  assert.equal((await page.locator('nav.tabs button[data-v=progress]').innerText()).trim(), '孩子的進度');
   // 幼童軍家長首頁直接列出這則公告
   await fresh();
   await login('wolfmom', 'wolfmompass1');

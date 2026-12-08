@@ -58,7 +58,7 @@ header.top { background: var(--head-bg); color: var(--head-ink); position: stick
 nav#nav { display: none; width: 100%; flex-direction: column; order: 3; }
 body.nav-open nav#nav { display: flex; }
 nav#nav a { color: var(--nav-ink); text-decoration: none; font-size: 18px; padding: 10px 4px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-nav#nav a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
+nav#nav a[aria-current="page"], nav#nav a[aria-current="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
 .login { padding: 8px 16px; font-size: 17px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
 @media (min-width: 1080px) {
   .bar { flex-wrap: nowrap; }
@@ -242,3 +242,47 @@ ul.note { padding-left: 2em; }
   .a4 .qr img { width: 70mm; height: 70mm; }
   .a4 .ask { border-color: #999; }
 }
+
+/* ───── 附錄第 117 點：進程與技能章（章圖、分類篩選）、分團放在「加入我們」底下 ───── */
+.bic { display: inline-flex; width: 40px; height: 40px; flex: none; align-items: center; justify-content: center; align-self: center; }
+.bic svg, .bic img { width: 100%; height: 100%; object-fit: contain; }
+.bic.mono { border: 2px solid var(--line); font-weight: 700; color: var(--muted); font-size: 18px; }
+.bic.big { width: 96px; height: 96px; }
+.bic.big.mono { font-size: 36px; }
+details.lv > summary { align-items: center; }
+.bdetail { display: flex; gap: 16px; align-items: flex-start; }
+.bdetail > div { flex: 1; min-width: 0; }
+.bdetail .bname { margin: 0 0 6px; font-size: 21px; }
+@media (max-width: 520px) { .bdetail { flex-direction: column; } }
+#catGroups { margin-top: 4px; }
+.crumb { font-size: 16px; color: var(--muted); }
+.crumb a { color: var(--brand); }
+.backjoin { margin: 8px 0 0; }
+#units .lead { margin: 0 0 12px; font-size: 18px; }
+#units .more { margin: 12px 0 0; }
+.pickunit { margin: 12px 0; }
+
+/* ═════ 親切版（SPEC 附錄第 118 點） ═════ */
+.hero h1 { text-wrap: balance; }
+@media (max-width: 699px) { .hero h1 { font-size: 32px; } }
+#heroSub { margin: 0 auto 4px; max-width: 30em; text-wrap: balance; }
+/* 歡迎新家長：三張小卡（費用與時間沒勾顯示時只有兩張） */
+#welcome .three { display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 800px) { #welcome .three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+.wcard h3 { margin: 0 0 8px; font-size: 20px; color: var(--brand); }
+.wcard p { margin: 0 0 6px; }
+.wcard dl.faq { margin: 0; }
+/* 長文字裡的小標：真正的 h2 */
+.text h2 { font-size: 22px; margin: 22px 0 8px; }
+.text h2:first-child { margin-top: 0; }
+/* 照片版位：沒有圖時不會產生這一塊；載入失敗時 site.js 會藏起來 */
+figure.photo { margin: 0 auto; max-width: 1200px; padding: 0 16px; }
+figure.photo img { display: block; width: 100%; height: auto; border-radius: var(--radius); }
+figure.photo[data-photo="home-hero"] { max-width: none; padding: 0; }
+figure.photo[data-photo="home-hero"] img { border-radius: 0; max-height: 60vh; object-fit: cover; }
+.stack > figure.photo { padding: 0; }
+/* 可點的東西至少 44px 高、文字對比至少 4.5:1（附錄第 118 點） */
+.menu { min-height: 44px; }
+.chips button, .chips a { min-height: 44px; display: inline-flex; align-items: center; }
+nav#nav a { min-height: 44px; display: flex; align-items: center; }
+:root { --u-beaver: #b45309; }

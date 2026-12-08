@@ -78,7 +78,7 @@ const PAGE = 'https://pages.test/web/';
   // ═════ 首頁的活動報名卡片（附錄第 82 點）：訪客也看得到；按「報名」先登入，登入後直接打開報名表 ═════
   await page.evaluate(() => { siteData = null; renderHome(); });
   await page.locator('#evCard').waitFor();
-  assert.match(await page.locator('#evCard').innerText(), /冬季露營[\s\S]*報名中[\s\S]*家長 600 元；其他 1000 元[\s\S]*剩 2 位[\s\S]*報名要先登入/);
+  assert.match(await page.locator('#evCard').innerText(), /冬季露營[\s\S]*報名中[\s\S]*家長 600 元；其他 1000 元[\s\S]*剩 2 位[\s\S]*報名前請先登入/);
   await noHScroll('首頁活動卡片');
   await page.locator('#evCard [data-evgo]').click();
   await page.getByText('登入後會直接打開報名表').waitFor();

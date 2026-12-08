@@ -48,13 +48,15 @@ const PAGE = 'https://pages.test/web/';
     await page.click('button[type=submit]');
   };
 
-  // ═════ 公開：稚齡頁 → 進程查詢（四級）→ 技能章查詢（三類） ═════
+  // ═════ 公開：舊網址 #beaver 轉到官網的稚齡童軍介紹 → 看這個分團的技能章（附錄第 108、117 點） ═════
   await page.goto(PAGE + '#beaver');
-  await page.getByText('22 團稚齡童軍　進程與技能章').waitFor();
-  assert.match(await text(), /地球級[\s\S]*星星級[\s\S]*月亮級[\s\S]*太陽級/);
-  await page.locator('button[data-go=progress]').click();
-  // 進程與章在官網（附錄第 108 點）
-  await page.waitForURL(/pages\.test\/progress\/beaver\/$/);
+  await page.waitForURL(/pages\.test\/units\/beaver\/$/);
+  await page.locator('#unitProg').click();
+  await page.waitForURL(/pages\.test\/progress\/beaver\/#badges$/);
+  await page.locator('#catBody details.badge').first().waitFor();
+  assert.deepEqual(await page.locator('#catGroups button').allInnerTexts(), ['全部', '服務類', '運動類', '技巧類'], '稚齡的分類');
+  await page.locator('#catTabs a[data-v=progress]').click();
+  await page.locator('#catTabs a[data-v=progress][aria-current=true]').waitFor();
   await page.locator('#catBody details.lv').first().waitFor();
   assert.equal(await page.locator('#catBody details.lv').count(), 4);
   assert.match(await page.locator('#catBody details.lv').first().innerText(), /地球級[\s\S]*6 項[\s\S]*能背誦稚齡童軍諾言及規律/);
@@ -82,7 +84,8 @@ const PAGE = 'https://pages.test/web/';
   assert.match(await text(), /終點：太陽級/);
   await shot('map');
   await page.locator('#pseg button[data-seg=badges]').click();
-  await page.getByText('運動類').first().waitFor();
+  await page.locator('#allBadges').waitFor(); // 還沒開始的章連到官網（附錄第 117 點）
+  assert.match(await page.locator('#allBadgesGo').getAttribute('href'), /\/progress\/beaver\/#badges$/);
   assert.doesNotMatch(await text(), /期限/);
   await page.locator('nav.tabs button[data-v=mine]').click();
   await page.getByRole('button', { name: '登出' }).first().click();

@@ -77,7 +77,9 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('#pseg button[data-seg=badges]').click();
   await page.waitForFunction(() => /章的取得紀錄/.test(document.querySelector('#app').innerText));
   const t = await text();
-  assert.ok(/技能類/.test(t) && /興趣類/.test(t), '要有童軍的分類');
+  // 家長畫面只列開始做的章（附錄第 117 點），所以直接檢查童軍用的分類清單
+  const gs = await page.evaluate(() => badgeGroupsOf('童軍'));
+  assert.ok(gs.includes('技能類') && gs.includes('興趣類') && !gs.includes('技巧類'), '要有童軍的分類：' + gs.join('、'));
   assert.ok(!/其他 已取得/.test(t.replace(/\s+/g, ' ')), '不應該有「其他」');
   assert.ok(!/技巧類/.test(t), '不是幼童軍的分類');
 
@@ -119,7 +121,7 @@ const PAGE = 'https://pages.test/web/';
   await login(made.username, made.password);
   // 登入就在全團總覽（附錄第 91 點）；手機標題列只有一顆切換鈕
   await page.locator('#allGrid').waitFor();
-  assert.equal(await page.locator('#title').innerText(), '22團');
+  assert.equal(await page.locator('#title').innerText(), '22 團');
   assert.match(await page.locator('#secBtn').innerText(), /全團/);
   assert.equal(await page.locator('#toPublic').count(), 0, '手機上「公開網站」收在「更多」');
   const navAll = await page.locator('nav.tabs button').evaluateAll((bs) => bs.map((b) => b.dataset.v));

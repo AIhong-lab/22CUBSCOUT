@@ -39,12 +39,13 @@ const { loadGas } = require('../gas-mock.js');
 
   // 首頁：用 google.script.run 取得資料，沒有任何 fetch
   await open({ hash: '', parameter: {} });
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   await page.locator('#noticeCard').waitFor();
+  await page.locator('#calFold > summary').click(); // 訪客首頁的月曆預設收合（附錄第 118 點）
   await page.locator('#calCard .cal-grid').waitFor();
   assert.equal(fetches, 0, '由 GAS 提供時不用 fetch');
   assert.equal(calls, 0, '開首頁不用再向後端要資料（公佈欄、月曆、項目、章圖都已內嵌）');
-  assert.match(await page.locator('#noticeCard').innerText(), /目前沒有公告/);
+  assert.match(await page.locator('#noticeCard').innerText(), /目前沒有新公告/);
   // 登入進後台
   await page.locator('nav.tabs button[data-v=login]').click();
   await page.fill('input[name=username]', 'leader01'); await page.fill('input[name=password]', 'leaderpass1');

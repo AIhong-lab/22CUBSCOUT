@@ -161,11 +161,11 @@ test('C：審核時間的說法一致（等待畫面、註冊教學、A4、公�
   const print = fs.readFileSync(path.join(ROOT, 'site/join/register/print/index.html'), 'utf8');
   assert.ok(reg.includes(S) && print.includes(S));
   for (const f of ['1220-line.md', '1220-speech.md', '1227-reminder.md']) assert.ok(fs.readFileSync(path.join(ROOT, 'docs/announce', f), 'utf8').includes(S), f);
-  // 10：還沒入團的家長；11：請假在首頁「請假／出席 ›」
+  // 10：還沒入團的家長；11：請假在首頁「下次集會」卡的「我要請假」（附錄第 118 點）
   assert.match(reg, /id="newFamily"[\s\S]*先帶孩子來體驗/);
   assert.match(reg, /同時給已經在團和剛要加入的家長看/);
   assert.match(print, /還沒入團的家長：請先帶孩子來體驗團集會/);
-  assert.match(reg, /請假／出席 ›/);
+  assert.match(reg, /我要請假/);
 });
 
 test('D：家長先註冊、核准時建立團員，之後匯入名單不會重複建檔', () => {

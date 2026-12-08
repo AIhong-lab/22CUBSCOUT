@@ -93,11 +93,11 @@ function seed(env) {
 
   // ═════ 公開首頁與兩個查詢頁（不用登入） ═════
   await page.goto(PAGE);
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   assert.equal(new URL(page.url()).hash, '#home', '沒登入時打開網站是首頁（團部入口）');
-  assert.equal(await page.locator('#secCards [data-sec]').count(), 5, '五個分團卡片');
+  assert.equal(await page.locator('[data-sec]').count(), 0, '首頁不放五個分團卡片（附錄第 117 點，太佔空間；分團介紹在官網）');
   await page.locator('#noticeCard').waitFor();
-  assert.match(await page.locator('#noticeCard').innerText(), /公佈欄[\s\S]*目前沒有公告/, '沒有公告時公佈欄也要看得到');
+  assert.match(await page.locator('#noticeCard').innerText(), /公佈欄[\s\S]*目前沒有新公告/, '沒有公告時公佈欄也要看得到');
   assert.equal(await page.locator('nav.tabs button').first().getAttribute('data-v'), 'home', '導覽列第一個是首頁');
   assert.match(await page.locator('nav.tabs button').first().innerText(), /首頁/);
   // 資安（附錄第 59 點）：網頁不能連到 Google 後端以外的網站、不能載入外部圖片
@@ -109,55 +109,41 @@ function seed(env) {
   // 按標題「22團幼童軍」回首頁
   await tab('notices'); await page.locator('#infoBack, #noticeCard').first().waitFor();
   await page.click('#title');
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   assert.equal(new URL(page.url()).hash, '#home', '按標題回首頁');
   // 手機：分頁固定在螢幕下方（SPEC 附錄第 44 點），不會跟著內容捲走
   const vh = page.viewportSize().height;
   const nbb = await page.locator('nav.tabs').boundingBox();
   assert.ok(nbb.y > vh - 110 && nbb.y + nbb.height <= vh + 1, '手機分頁在螢幕下方：' + JSON.stringify(nbb));
   await tab('home');
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
   await shot('00-home'); await noHScroll('公開首頁');
-  // 分團頁（附錄第 73 點③）：小狼頁有進程與技能章介紹
-  await page.locator('#secCards [data-sec=小狼]').click();
-  await page.getByText('什麼是「進程」？').waitFor();
-  const hp = await text();
-  assert.match(hp, /什麼是「技能章」？[\s\S]*3 類 26 個/);
-  assert.match(hp, /家長、團長、服務員都從這裡登入[\s\S]*直接進入管理員後台/);
-  assert.equal(new URL(page.url()).hash, '#cub');
-  await shot('00c-cub'); await noHScroll('小狼頁');
-  // 童軍、行義共用一套進程（附錄第 80 點）：#venture/progress 顯示同一套六級；羅浮沒有章
+  // 分團頁、進程與章查詢頁都搬到官網（附錄第 108、117 點）：舊網址轉到官網對應頁；GAS 版沒有官網路徑，顯示「請到官網查看」
+  await page.goto('about:blank'); await page.goto(PAGE + '#cub');
   if (IN_GAS) {
-    await page.goto('about:blank'); await page.goto(PAGE + '#venture/progress');
-    await page.getByText('童軍、行義童軍進程').first().waitFor();
-    assert.equal(await page.locator('.map .stage').count(), 6);
-    await page.goto('about:blank'); await page.goto(PAGE + '#rover/badges');
-    await page.getByText('羅浮童軍沒有技能章').waitFor();
-    await page.goto('about:blank'); await page.goto(PAGE + '#scout/badges');
-    await page.getByText('童軍、行義童軍專科章').first().waitFor();
-    assert.match(await text(), /共 95 個專科章/);
-    await page.goto('about:blank'); await page.goto(PAGE + '#scout/progress');
-    await page.locator('.stage').first().waitFor();
-    await page.locator('#secTabs [data-ps=小狼]').click();
-    await page.locator('.stage').first().waitFor();
-    assert.equal(new URL(page.url()).hash, '#progress');
+    await page.locator('#goOfficial').waitFor();
+    assert.match(await page.locator('#goOfficial').innerText(), /幼童軍介紹[\s\S]*請到官網查看/);
+    await page.locator('#goHome').click();
+    await page.locator('#homeQuick').waitFor();
+    await tab('progress');
+    await page.locator('#goOfficial').waitFor();
+    assert.match(await page.locator('#goOfficial').innerText(), /進程與技能章[\s\S]*請到官網查看/);
+    assert.equal(await page.locator('nav.tabs button[data-v=badges]').count(), 0, '進程、章合成一個分頁');
   } else {
-    // GitHub 版：舊網址都轉到官網的分團進程頁（附錄第 108 點）
+    await page.waitForURL(/pages\.test\/units\/cub\/$/);
+    await page.locator('#unitProg').waitFor();
+    // 童軍、行義、羅浮：團長按「核對完成」之前是「整理中」（附錄第 117 點）
     await page.goto('about:blank'); await page.goto(PAGE + '#venture/progress');
     await page.waitForURL(/pages\.test\/progress\/venture\/$/);
-    await page.locator('#catBody details.lv').first().waitFor();
-    assert.equal(await page.locator('#catBody details.lv').count(), 6, '行義和童軍同一套六級');
+    await page.locator('#catWip').waitFor();
+    assert.ok(await page.locator('#catalog').isHidden(), '整理中的分團不顯示內容');
     await page.goto('about:blank'); await page.goto(PAGE + '#rover/badges');
     await page.waitForURL(/progress\/rover\/#badges$/);
-    await page.locator('#catBody details.lv').first().waitFor();
-    assert.equal(await page.locator('#catTabs a[data-v=badges]').count(), 0, '羅浮沒有章的分頁');
-    assert.equal(await page.locator('#catBody details.lv').count(), 3, '羅浮三個階段');
-    await page.goto('about:blank'); await page.goto(PAGE + '#scout/badges');
-    await page.locator('#catBody details.badge').first().waitFor();
-    assert.match(await page.locator('#catBody').innerText(), /共 95 個專科章/);
+    await page.locator('#catWip').waitFor();
+    await page.goto('about:blank'); await page.goto(PAGE + '#home');
+    await page.locator('#homeQuick').waitFor();
   }
-  await page.goto('about:blank'); await page.goto(PAGE + '#home');
-  await page.locator('#secCards').waitFor();
+  if (IN_GAS) { await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#homeQuick').waitFor(); }
   // 公佈欄是導覽列上的一個分頁（附錄第 55 點）
   await tab('notices');
   await page.locator('#noticeCard, #infoBack').first().waitFor();
@@ -167,54 +153,15 @@ function seed(env) {
   assert.ok(lastPub.x + lastPub.width <= 391, '五個分頁在手機上放得下：' + JSON.stringify(lastPub));
   await shot('00n-notices-tab');
   await tab('home');
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
 
-  if (IN_GAS) {
-    await tab('progress');
-    await page.locator('.stage').first().waitFor();
-    assert.equal(new URL(page.url()).hash, '#progress', '進程查詢有自己的網址');
-    assert.equal(await page.locator('.stage').count(), 5, '剛入團＋四級');
-    assert.equal(await page.locator('.stage').first().getAttribute('data-unit'), '剛入團');
-    assert.equal(await page.locator('.badge').count(), 0, '進程頁不混入技能章');
-    assert.match(await page.locator('#lvPanel').innerText(), /剛入團項目（5 項）[\s\S]*背誦與了解諾言規律/);
-    // 本團細項：收合在官方項目下面，點開才看到細項與通過標準
-    const sub = page.locator('#lvPanel details.sub').first();
-    assert.match(await sub.locator('summary').innerText(), /本團細項 4 條/);
-    assert.ok(!(await sub.locator('li').first().isVisible()), '預設收合');
-    await sub.locator('summary').click();
-    assert.match(await sub.innerText(), /能完整背出諾言[\s\S]*通過標準：不看稿背誦＋口述舉例[\s\S]*生活應用：/);
-    await shot('00a1-details'); await noHScroll('細項展開');
-    await page.locator('.stage[data-unit=豹]').click();
-    assert.match(await page.locator('#lvPanel').innerText(), /豹級項目（26 項）[\s\S]*晉級條件：參與鹿級/);
-    await page.fill('#q', '結繩');
-    assert.match(await page.locator('#hits').innerText(), /找到 6 項/);
-    await shot('00a-progress'); await noHScroll('進程查詢');
-
-    await tab('badges');
-    await page.locator('.badge').first().waitFor();
-    assert.equal(new URL(page.url()).hash, '#badges', '技能章查詢有自己的網址');
-    assert.equal(await page.locator('.badge').count(), 26);
-    assert.equal(await page.locator('.stage').count(), 0, '技能章頁不混入進程');
-    await page.fill('#q', '游泳');
-    assert.match(await page.locator('#hits').innerText(), /找到 2 項/);
-    await page.locator('.badge[data-unit=音樂]').click();
-    assert.match(await page.locator('.sheet').innerText(), /合格標準（3 項）[\s\S]*五線譜/);
-    await shot('00b-badges');
-    await page.locator('.sheet [data-close]').click();
-    assert.ok(!/測試小狼/.test(await page.content()), '公開頁不含任何孩子的資料');
-
-    // 分享的網址直接打開對應頁
-    await page.goto(PAGE + '#badges');
-    await page.locator('.badge').first().waitFor();
-  } else {
-    // 公開的進程與章在官網（附錄第 108 點）：導覽列「進程與章」打開官網的幼童軍頁
+  if (!IN_GAS) {
+    // 導覽列「進程與章」打開官網的「進程與技能章」：先選分團（附錄第 117 點）
     assert.equal((await page.locator('nav.tabs button[data-v=progress]').innerText()).trim(), '進程與章');
     assert.equal(await page.locator('nav.tabs button[data-v=badges]').count(), 0, '進程、章合成一個分頁');
     await tab('progress');
-    await page.waitForURL(/pages\.test\/progress\/scout\/$/); // 上次看的是童軍（和原本的查詢頁一樣記得分團）
-    await page.locator('#catBody details.lv').first().waitFor();
-    // 上方的分團列換到幼童軍
-    await page.locator('.unitnav a[data-unit=小狼]').click();
+    await page.waitForURL(/pages\.test\/progress\/$/);
+    await page.locator('.pickunit a.u-cub').click();
     await page.waitForURL(/pages\.test\/progress\/cub\/$/);
     const lv = page.locator('#catBody details.lv');
     await lv.first().waitFor();
@@ -223,6 +170,7 @@ function seed(env) {
     assert.equal(await lv.first().evaluate((d) => d.open), true, '第一級預設展開');
     assert.match(await lv.first().innerText(), /剛入團[\s\S]*5 項[\s\S]*背誦與了解諾言規律/);
     assert.equal(await page.locator('#catBody details.badge').count(), 0, '進程頁不混入技能章');
+    assert.ok(await page.locator('#catGroups').isHidden(), '進程頁沒有分類篩選');
     // 本團細項：收合在官方項目下面，點開才看到細項與通過標準
     const sub = lv.first().locator('details.sub').first();
     assert.match(await sub.locator('summary').innerText(), /本團細項 4 條/);
@@ -235,22 +183,34 @@ function seed(env) {
     await page.fill('#catQ', '結繩');
     assert.match(await page.locator('#catCount').innerText(), /找到 \d+ 項/);
     assert.ok(await page.locator('#catBody mark').count() > 0, '關鍵字標出來');
+    // 技能章：分類篩選、搜尋、點開看章圖與合格標準
     await page.locator('#catTabs a[data-v=badges]').click();
     await page.fill('#catQ', '');
     await page.locator('#catBody details.badge').first().waitFor();
     assert.equal(new URL(page.url()).hash, '#badges', '技能章有自己的網址');
     assert.equal(await page.locator('#catBody details.badge').count(), 26);
     assert.equal(await page.locator('#catBody details.lv:not(.badge)').count(), 0, '技能章頁不混入進程');
+    assert.equal(await page.locator('#catBody details.badge > summary .bic svg').count(), 26, '每個章都有圖示');
+    assert.deepEqual(await page.locator('#catGroups button').allInnerTexts(), ['全部', '服務類', '健身類', '技巧類']);
+    await page.locator('#catGroups button[data-g=服務類]').click();
+    assert.equal(await page.locator('#catBody details.badge').count(), 8, '服務類 8 個');
+    assert.equal(await page.locator('#catGroups button[data-g=服務類]').getAttribute('aria-pressed'), 'true');
+    await page.locator('#catGroups button[data-g=""]').click();
+    await page.fill('#catQ', '游泳');
+    assert.match(await page.locator('#catCount').innerText(), /找到 1 個技能章/);
+    await page.fill('#catQ', '');
     await page.locator('#catBody details.badge[data-unit-name=音樂] > summary').click();
-    assert.match(await page.locator('#catBody details.badge[data-unit-name=音樂]').innerText(), /3 項[\s\S]*五線譜/);
-    await shot('00b-badges');
+    const music = page.locator('#catBody details.badge[data-unit-name=音樂]');
+    assert.match(await music.innerText(), /音樂技能章[\s\S]*合格標準[\s\S]*五線譜/);
+    assert.equal(await music.locator('.bdetail .bic.big svg').count(), 1, '點開有大的章圖');
+    await shot('00b-badges'); await noHScroll('官網技能章');
     assert.ok(!/測試小狼/.test(await page.content()), '公開頁不含任何孩子的資料');
     // 分享的舊網址直接打開官網對應頁
     await page.goto(PAGE + '#badges');
     await page.waitForURL(/progress\/cub\/#badges$/);
     await page.locator('#catBody details.badge').first().waitFor();
     await page.goto(PAGE + '#home');
-    await page.locator('#secCards').waitFor();
+    await page.locator('#homeQuick').waitFor();
   }
   await tab('login');
 
@@ -293,8 +253,13 @@ function seed(env) {
   const home = await text();
   assert.match(home, /測試小狼甲/); assert.match(home, /2025\/3\/1/); assert.match(home, /1 年 8 個月/); assert.match(home, /目前級別：羚羊級/);
   assert.match(home, /恭喜你完成羚羊進程/);
-  const order = ['下一步挑戰', '\n正在挑戰的\n', '\n已經拿到的\n', '還沒開始的'].map((t) => home.indexOf(t));
+  const order = ['下一步挑戰', '\n正在挑戰的\n', '\n已經拿到的\n', '還沒開始'].map((t) => home.indexOf(t));
   assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), '首頁區塊順序');
+  // 還沒開始的章不在系統裡一個一個列，改連到官網看全部技能章與合格標準（附錄第 117 點）
+  if (!IN_GAS) {
+    assert.match(await page.locator('#allBadges').innerText(), /還有 \d+ 個技能章還沒開始。[\s\S]*看全部技能章與合格標準 ›/);
+    assert.match(await page.locator('#allBadgesGo').getAttribute('href'), /\/progress\/cub\/#badges$/);
+  }
   assert.match(home, /項目已全部完成，等待團長評核頒發/, '環保章待頒發文字');
   assert.ok(!/可晉級/.test(home));
   assert.ok(home.indexOf('嚮導') > home.indexOf('已經拿到的'), '已頒發的嚮導章在已經拿到的');
@@ -349,9 +314,16 @@ function seed(env) {
   await seg('badges');
   await page.getByText('我的徽章收藏冊').waitFor();
   const b = await text();
-  assert.ok(b.indexOf('服務類') < b.indexOf('健身類') && b.indexOf('健身類') < b.indexOf('技巧類'));
-  assert.match(b, /已取得 1／8 個/);
-  assert.equal(await page.locator('.badge').count(), 26);
+  const gi = ['服務類', '健身類', '技巧類'].map((g) => b.indexOf(g)).filter((x) => x >= 0);
+  assert.ok(gi.length && gi.every((v, i) => i === 0 || v > gi[i - 1]), '分類依序');
+  assert.match(b, /已取得 1／8 個/, '分類的總數仍是全部的章');
+  // 只列開始做的章，其他的連到官網（附錄第 117 點）；GAS 版照舊全部列
+  if (IN_GAS) assert.equal(await page.locator('.badge').count(), 26);
+  else {
+    const n = await page.locator('.badge').count();
+    assert.ok(n >= 2 && n < 26, '只列開始做的章：' + n);
+    assert.match(await page.locator('#allBadges').innerText(), new RegExp(`還有 ${26 - n} 個技能章還沒開始。[\\s\\S]*看全部技能章與合格標準 ›`));
+  }
   assert.match(await page.locator('.badge[data-unit=嚮導]').getAttribute('class'), /got/);
   assert.match(await page.locator('.badge[data-unit=環保]').getAttribute('class'), /pending/);
   await shot('06-badges'); await noHScroll('徽章');
@@ -384,7 +356,7 @@ function seed(env) {
   assert.match(await page.locator('#fr .msg.err').innerText(), /請先勾選同意/);
   await page.check('#fr input[name=agree]');
   await page.locator('#fr button[type=submit]').click();
-  await page.getByText('等待團長審核').first().waitFor();
+  await page.getByText('審核中').first().waitFor();
   assert.ok(env.rows('註冊申請').some((r) => r[3] === '測試小狼己' && r[5] === '待審核'));
   await tab('mine');
   await page.getByText('綁定的孩子').waitFor();
@@ -557,7 +529,7 @@ function seed(env) {
   await page.getByText('前往頒章').click();
   await page.fill('input[name=occasion]', '11 月團集會');
   await page.click('form#f button[type=submit]');
-  await page.getByText('目前沒有待頒章的團員', { exact: false }).waitFor();
+  await page.getByText('現在沒有等頒章的團員', { exact: false }).waitFor();
   assert.ok(env.rows('頒章紀錄').some((r) => r[1] === '環保' && r[3] === '11 月團集會'));
 
   // 進程總覽
@@ -694,28 +666,22 @@ function seed(env) {
   assert.ok((await page.locator('nav.tabs').boundingBox()).y < hb.height, '導覽列在頂部');
   if (IN_GAS) {
     await tab('progress');
-    await page.locator('.stage').first().waitFor();
-    const tops = await page.locator('.stage').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    assert.equal(new Set(tops).size, 1, '寬螢幕四級排成一列');
-    await shot('21-desktop-progress'); await noHScroll('寬螢幕進程查詢');
-    await page.locator('#lvPanel details.sub').first().locator('summary').click();
-    await tab('badges'); await page.locator('.badge').first().waitFor();
-    await page.locator('.badge').first().click();
-    const sh = await page.locator('.sheet').boundingBox();
-    assert.ok(sh.y > 20, '寬螢幕彈出視窗置中，不是貼底');
-    await shot('22-desktop-badges');
+    await page.locator('#goOfficial').waitFor(); // GAS 版沒有官網路徑（附錄第 117 點）
+    await page.locator('#goHome').click(); await page.locator('#homeQuick').waitFor();
   } else {
-    // 官網的進程頁在寬螢幕（附錄第 108 點）
+    // 官網的進程頁在寬螢幕（附錄第 108、117 點）：先到分團選單
     await tab('progress');
+    await page.waitForURL(/progress\/$/);
+    await page.locator('.pickunit a.u-cub').click();
     await page.waitForURL(/progress\/cub\/$/);
     await page.locator('#catBody details.lv').first().waitFor();
     await shot('21-desktop-progress'); await noHScroll('寬螢幕官網進程');
-    await page.goto(PAGE + '#home'); await page.locator('#secCards').waitFor();
+    await page.goto(PAGE + '#home'); await page.locator('#homeQuick').waitFor();
   }
 
   // ═════ 新的註冊方式：家長自己註冊 → 等待審核 → 團長核准 → 家長看到孩子 ═════
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#secCards').waitFor();
+  await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#homeQuick').waitFor();
   await tab('login');
   await page.click('#signup');
   await page.getByText('同時是家長和服務員').waitFor();
@@ -745,13 +711,13 @@ function seed(env) {
   await page.getByText('註冊 3／3').waitFor();
   await page.check('input[name=agree]');
   await page.click('form#f button[type=submit]');
-  await page.getByText('申請已送出，等待團長審核').waitFor();
-  assert.match(await text(), /測試小狼戊[\s\S]*等待團長審核/);
+  await page.getByText('申請已送出，謝謝您').waitFor();
+  assert.match(await text(), /測試小狼戊[\s\S]*審核中/);
   await shot('32-signup-waiting');
   assert.equal(env.rows('註冊申請').filter((r) => r[5] === '待審核' && r[1] === env.rows('帳號').find((x) => x[1] === 'mom_new')[0]).length, 1, '空白的第二格不送出');
 
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#secCards').waitFor();
+  await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#homeQuick').waitFor();
   await tab('login');
   await page.fill('input[name=username]', 'leader01'); await page.fill('input[name=password]', 'leaderpass2');
   await page.click('button[type=submit]');
@@ -880,7 +846,7 @@ function seed(env) {
 
   // 管理員從後台打開公開頁面（公開查詢頁）時，導覽列回到上方，不是左側選單
   await sideTab('pub');
-  await page.getByText('什麼是「進程」？').waitFor();
+  await page.locator('#homeQuick').waitFor(); // 公開網站＝系統首頁；分團介紹、進程與章在官網（附錄第 117 點）
   const pubNav = await page.locator('nav.tabs').boundingBox();
   assert.ok(pubNav.height < 120 && pubNav.width > 400, '公開頁面的導覽列是橫的：' + JSON.stringify(pubNav));
   await page.locator('#title').click();
@@ -900,7 +866,7 @@ function seed(env) {
   await page.locator('.sheet [data-close]').click();
 
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#secCards').waitFor();
+  await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#homeQuick').waitFor();
   await tab('login');
   await page.fill('input[name=username]', 'mom_new'); await page.fill('input[name=password]', 'mompass12');
   await page.click('button[type=submit]');
@@ -946,15 +912,16 @@ function seed(env) {
 
   // LINE 圖文選單連到的三個公開頁面與首頁月曆（附錄第 49 點）
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  await page.goto('about:blank'); await page.goto(PAGE + '#cub'); await page.locator('#calCard .cal-grid').waitFor(); // 小狼的集會在小狼頁（首頁只有全團）
-  assert.match(await page.locator('#calCard').innerText(), /幼童軍行事曆[\s\S]*年 \d+ 月/);
+  await page.goto('about:blank'); await page.goto(PAGE + '#calendar'); await page.locator('#calCard .cal-grid').waitFor(); // 分團頁搬到官網後，各分團的集會在「活動時間」（附錄第 117 點）
+  assert.match(await page.locator('#calCard').innerText(), /年 \d+ 月/);
   assert.ok(await page.locator('#calCard .d.today').count() === 1, '月曆標出今天');
   for (let i = 0; i < 3 && !(await page.locator('#calCard').innerText()).includes('12/6 團集會'); i++) await page.locator('#calCard [data-cal]').last().click();
   assert.match(await page.locator('#calCard').innerText(), /12\/6（日）[\s\S]*12\/6 團集會/, '月曆下方列出當月集會');
   assert.match(await page.locator('#calCard').innerText(), /12\/5（六）[\s\S]*報名截止：冬季露營[\s\S]*12\/6（日）[\s\S]*12\/6 團集會[\s\S]*12\/12（六）[\s\S]*冬季露營（12\/12～12\/13）/, '月曆列出活動與報名截止');
   assert.ok(await page.locator('#calCard .d.ev').count() === 2 && await page.locator('#calCard .d.regend').count() === 1, '月曆標出活動日與截止日');
+  await shot('50-home-calendar'); await noHScroll('月曆');
+  await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#homeQuick').waitFor();
   assert.ok(await page.locator('#homeLinks [data-info=events]').count() === 1);
-  await shot('50-home-calendar'); await noHScroll('首頁月曆');
   await page.locator('#homeLinks [data-info=about]').click();
   await page.getByText('民國 53 年').first().waitFor(); // 預設是整理好的 22 團介紹（附錄第 110 點）
   assert.ok(!/【(請填寫|這是範本)/.test(await text()), '訪客看不到範本字樣（附錄第 102 點）');
@@ -974,13 +941,13 @@ function seed(env) {
   await page.goto('about:blank'); await page.goto(PAGE + '#notices'); await page.locator('#noticeCard').waitFor();
   assert.match(await page.locator('#noticeCard').innerText(), /12 月團集會通知/);
   await page.locator('#infoBack').click();
-  await page.locator('#secCards').waitFor();
+  await page.locator('#homeQuick').waitFor();
 
   // 沒登入也看得到公告：小狼的公告在小狼頁，首頁（團部入口）只放全團公告
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.goto('about:blank'); await page.goto(PAGE); await page.locator('#noticeCard').waitFor();
   assert.doesNotMatch(await page.locator('#noticeCard').innerText(), /12 月團集會通知/, '首頁不放分團公告');
-  await page.goto('about:blank'); await page.goto(PAGE + '#cub'); await page.locator('#noticeCard').waitFor();
+  await page.goto('about:blank'); await page.goto(PAGE + '#notices'); await page.locator('#noticeCard').waitFor(); // 分團公告在公佈欄（分團頁在官網）
   assert.match(await page.locator('#noticeCard').innerText(), /12 月團集會通知/);
   await shot('46-public-notice'); await noHScroll('公開首頁公告');
 

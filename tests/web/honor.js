@@ -63,6 +63,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal(await page.evaluate(() => document.body.classList.contains('kid')), true, '幼童軍家長畫面是童趣模式');
   assert.match(await page.locator('#app').innerText(), /下一步挑戰/);
   assert.match(await page.locator('#honorCard').innerText(), /累計紅章 0 枚/);
+  // 紅章集點卡（附錄第 118 點）：五格加一格目標，還沒有紅章時全部是空格
+  assert.equal(await page.locator('#redCard .rc').count(), 6);
+  assert.equal(await page.locator('#redCard .rc.on').count(), 0);
+  assert.match(await page.locator('#redCard').innerText(), /集滿 5 枚紅章，就換到綠章 1 枚/);
   await s.noHScroll('家長首頁'); await s.minFont('家長首頁');
   // 成績紅章：只填科數
   await page.locator('#hGrade').click();
@@ -118,7 +122,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // 成績：達標 5 科、出席 1 次 → 發 1 枚
   assert.match(await page.locator('.hreq').innerText(), /出席 1 次、已發 0 枚 → 這次最多可發 1 枚/);
   await page.locator('.hreq [data-hok]').click();
-  await page.getByText('目前沒有等待審核的申請').waitFor();
+  await page.getByText('榮譽章申請都審完了，辛苦了！').waitFor();
   assert.deepEqual(env.rows('榮譽章紀錄').map((x) => [x[2], x[4], x[8]]).sort(), [['成績', 1, '已核發'], ['特殊表現', 2, '已核發']]);
   // 點名頁：出席紅章
   await page.evaluate((id) => goAdmin('roll', { meetingId: id }), mids[1]);
@@ -167,6 +171,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await s.login('mom01', 'mom01pass12');
   await page.locator('#honorCard').waitFor();
   assert.match(await page.locator('#honorCard').innerText(), /累計紅章 6 枚/);
+  // 6 枚紅章：5 枚換成綠章，卡上剩 1 枚，還差 4 枚
+  assert.equal(await page.locator('#redCard .rc.on').count(), 1);
+  assert.match(await page.locator('#redCard').innerText(), /再 4 枚紅章就換到綠章 1 枚/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, '集點卡不會把畫面撐寬');
   await shot(page, 'honor-parent-desktop');
   assert.deepEqual(s.errors, []);
   await s.close();

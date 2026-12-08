@@ -30,6 +30,24 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   const unitName = (t) => (t === '全團' ? '全團' : FULL[t] || t || '');
   /** 段落文字：跳脫後換行 */
   const para = (t) => String(t || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  /**
+   * 長文字（關於我們、集會時間、加入說明；附錄第 118 點）：一段的第一行很短、後面還有內容時，第一行當小標（真正的 h2）；
+   * 太長的段落在句號切開，每段大約不超過四行，手機上比較好讀。內容照樣先跳脫。
+   */
+  const isHead = (line, more) => more && line.length <= 16 && !/[。，；：:,.]$/.test(line);
+  const chunks = (t) => {
+    if (t.length <= 72) return [t];
+    const out = []; let cur = '';
+    t.split(/(?<=[。！？])/).forEach((x) => { if (cur && (cur + x).length > 72) { out.push(cur); cur = x; } else cur += x; });
+    if (cur) out.push(cur);
+    return out;
+  };
+  const rich = (t) => String(t || '').split(/\n{2,}/).map((p) => {
+    const lines = p.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) return '';
+    const head = isHead(lines[0], lines.length > 1) ? lines.shift() : '';
+    return (head ? `<h2>${esc(head)}</h2>` : '') + lines.map((l) => chunks(l).map((c) => `<p>${esc(c)}</p>`).join('')).join('');
+  }).join('');
   /** 還是範本、或還有【請填寫】的文字：訪客看到「準備中」 */
   const isDraft = (t) => !String(t || '').trim() || /【(這是範本|請填寫)/.test(String(t));
   /** 官網資訊四欄（附錄第 115 點）：只拿有勾「在官網顯示」、有內容、不是範本的；沒有就不顯示（不寫「準備中」） */
@@ -98,6 +116,13 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   }
 
   const empty = (t) => `<p class="muted">${esc(t)}</p>`;
+  /** 空白時的說明（附錄第 118 點；和系統同一句） */
+  const NO_NOTICE = '目前沒有新公告。有消息，團長會第一時間貼在這裡。';
+  const NO_EVENT = '最近沒有要報名的活動，下次集會見！';
+  // 照片版位（附錄第 118 點）：圖載入失敗時整塊藏起來
+  const hidePhoto = (img) => { const f = img && img.closest && img.closest('figure.photo'); if (f) f.hidden = true; };
+  document.addEventListener('error', (e) => hidePhoto(e.target), true);
+  $$('figure.photo img').forEach((img) => { if (img.complete && !img.naturalWidth) hidePhoto(img); });
   const tag = (t) => `<span class="tag">${esc(unitName(t))}</span>`;
   /** 某個分團看得到的：全團＋該分團（活動可以複選） */
   const forUnit = (targets, u) => !u || [].concat(targets || []).some((t) => t === '全團' || t === u);
@@ -118,7 +143,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       const open = e.state === '報名中';
       return `<div class="event"><div><b>${esc(e.title)}</b><p>${when}・${esc(e.state)}${open && e.regEnd ? `，報名到 ${md(e.regEnd)}` : ''}${e.capacity && typeof e.left === 'number' ? `・剩 ${e.left} 位` : ''}</p>
         <p class="muted">對象：${(e.targets || []).map(unitName).map(esc).join('、') || '全團'}</p></div>
-        ${view ? '' : `<a class="btn ${open ? 'p' : 's'}" href="${esc(sys('event=' + encodeURIComponent(e.id)))}">${open ? '登入後報名' : '看活動'}</a>`}</div>`;
+        ${view ? '' : `<a class="btn ${open ? 'p' : 's'}" href="${esc(sys('event=' + encodeURIComponent(e.id)))}">${open ? '登入來報名' : '看活動'}</a>`}</div>`;
     }).join('');
   }
   // ═════ 團長的行事曆試算表（附錄第 109 點）：日期、團群、地點 ═════
@@ -182,26 +207,29 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       const mine = pick && pick !== 'all' ? cal.filter((x) => x.groups.indexOf(pick) >= 0) : cal;
       set('#homeCal', (sheetRows(mine.slice(0, 5)) || empty('近期沒有排定的活動。')) + (pick && pick !== 'all' ? `<p class="muted">只列出${esc(FULL[pick] || pick)}的活動，到完整行事曆可以換團群。</p>` : ''));
     } else set('#homeCal', calRows(meetings.slice(0, 5)) || empty('近期沒有排定的集會。'));
-    set('#homeNews', newsRows(notices.slice(0, 5)) || empty('目前沒有公告。'));
-    set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty('目前沒有開放報名的活動。')) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名要先登入團部系統。</p>' : ''));
+    set('#homeNews', newsRows(notices.slice(0, 5)) || empty(NO_NOTICE));
+    set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty(NO_EVENT)) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名前請先登入團部系統。第一次來？先註冊一個帳號，大約 3 分鐘。</p>' : ''));
     // 分團頁
     const u = document.body.dataset.unit;
     if (u) {
       set('#unitCal', (cal ? sheetRows(cal.filter((x) => x.groups.indexOf(u) >= 0).slice(0, 6)) : calRows(meetings.filter((m) => forUnit(m.target, u)).slice(0, 6))) || empty('近期沒有排定的集會。'));
-      set('#unitNews', newsRows(notices.filter((n) => forUnit(n.target, u)).slice(0, 6), true) || empty('目前沒有公告。'));
+      set('#unitNews', newsRows(notices.filter((n) => forUnit(n.target, u)).slice(0, 6), true) || empty(NO_NOTICE));
     }
     // 行事曆、公佈欄
     const calDraw = (v) => set('#calList', calRows(meetings.filter((m) => !v || m.target === v)) || empty('沒有排定的集會。'));
     if ($('#calList') && cal) drawSheetCal(cal, o);
     else if ($('#calList')) { chips($('#calFilter'), o, calDraw); calDraw(''); }
-    const newsDraw = (v) => set('#newsList', newsRows(notices.filter((n) => !v || n.target === v), true) || empty('目前沒有公告。'));
+    const newsDraw = (v) => set('#newsList', newsRows(notices.filter((n) => !v || n.target === v), true) || empty(NO_NOTICE));
     if ($('#newsList')) { chips($('#newsFilter'), o, newsDraw); newsDraw(''); }
-    set('#eventList', eventRows(events) || empty('目前沒有活動。'));
+    set('#eventList', eventRows(events) || empty(NO_EVENT));
     // 關於、加入
-    set('#aboutText', isDraft(d.about) ? empty('這一頁的內容團長還在準備中。') : para(d.about));
-    if ($('#activityCard') && d.activity) { $('#activityCard').hidden = false; set('#activityText', para(d.activity)); }
+    set('#aboutText', isDraft(d.about) ? empty('這一頁的內容團長還在準備中。') : rich(d.about));
+    if ($('#activityCard') && d.activity) { $('#activityCard').hidden = false; set('#activityText', rich(d.activity)); }
     const t = (o && o.text) || {};
-    if ($('#joinMore') && !isDraft(t.join)) { $('#joinMore').hidden = false; set('#joinText', para(t.join)); }
+    if ($('#joinMore') && !isDraft(t.join)) { $('#joinMore').hidden = false; set('#joinText', rich(t.join)); }
+    // 首頁「歡迎新家長」的「費用與時間」（附錄第 118 點）：照官網設定有勾顯示的收費、集會時間；都沒勾就整張不出現
+    const wf = $('#wFee'), feeInfo = shownInfo(o, ['fee', 'time']);
+    if (wf) { set('#wFeeList', feeInfo.map(([k, label, text]) => `<dt>${esc(label)}</dt><dd data-info="${k}">${esc(text)}</dd>`).join('')); wf.hidden = !feeInfo.length; }
     // 聯絡與集會資訊（附錄第 115 點）：只放有勾顯示的；一項都沒有、也沒有 FB 網址時整張卡不出現
     const info = shownInfo(o);
     if ($('#infoCard')) {
@@ -214,7 +242,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     if (rc) { rc.innerHTML = contact ? `<p><b>聯絡方式</b></p>${para(contact[2])}` : ''; rc.hidden = !contact; }
     // 花絮、下載
     const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-    set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('還沒有整理好的花絮。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));
+    set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('花絮整理中，下次活動後會放上來。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));
   }
 
   // ═════ 各分團的進程與章（附錄第 108 點）：讀公開 API catalog，畫出每一級、每一項與每一個章；可以搜尋 ═════
@@ -248,8 +276,30 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     return groups.map((g) => { const start = n + 1; n += g.items.length;
       return `${named ? `<h3 class="grp">${mk(g.name)}</h3>` : ''}<ol class="items" start="${start}">${g.items.map((it) => `<li>${mk(it.text)}${subHtml(it, mk)}</li>`).join('')}</ol>`; }).join('');
   }
+  // ───── 章的圖示（和團部系統 web/index.html 的 triBadge 同一個樣子）：三角形＋分類顏色＋章名第一個字；團長上傳的章圖優先 ─────
+  const FLEUR = '<g fill="#FFD84D" transform="translate(50 36)"><path d="M0-8C3-5 3-1 0 3C-3-1-3-5 0-8Z"/><path d="M-1 1C-4-4-9-2-7 2C-5 0-3 1-1 3Z"/><path d="M1 1C4-4 9-2 7 2C5 0 3 1 1 3Z"/><rect x="-5" y="3" width="10" height="2.2" rx="1.1"/></g>';
+  const BADGE_COLOR = { 健身類: '#0B8A3E', 運動類: '#0B8A3E', 服務類: '#E3101B', 技巧類: '#1360B5', 技能類: '#1360B5', 興趣類: '#8A4FBF' };
+  const triBadge = (color, ch) => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 7L95 86H5Z" fill="#F5C21B" stroke="#F5C21B" stroke-width="10" stroke-linejoin="round"/><path d="M50 15L87 81H13Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>${FLEUR}<text x="50" y="64" font-size="25" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${esc(ch)}</text></svg>`;
+  /** 公開章圖（unitImages）：鍵小狼「類別|名稱」，其他分團「分團|類別|名稱」 */
+  let imgs = null;
+  try { const c = JSON.parse(ls.get('site:img') || 'null'); if (c && Date.now() - c.at < CACHE_MS) imgs = c.data; } catch (e) { imgs = null; }
+  const okImg = (src) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(String(src || ''));
+  function iconHtml(u, pg, big) {
+    const key = (pg === '小狼' ? '' : pg + '|') + u.category + '|' + u.unit;
+    const src = imgs && imgs[key];
+    const cls = 'bic' + (big ? ' big' : '');
+    if (okImg(src)) return `<span class="${cls} img"><img src="${src}" alt=""></span>`;
+    if (u.category !== '技能章') return '';
+    return BADGE_COLOR[u.group] ? `<span class="${cls}">${triBadge(BADGE_COLOR[u.group], String(u.unit).slice(0, 1))}</span>` : `<span class="${cls} mono">${esc(String(u.unit).slice(0, 1))}</span>`;
+  }
+  let catGroup = '';
   function drawCatalog(data) {
-    const box = $('#catalog'), body = $('#catBody');
+    const box = $('#catalog'), body = $('#catBody'), pg = box.dataset.pg || box.dataset.sec;
+    // 還沒整理好的分團：團長按「核對完成」之前顯示「整理中」（附錄第 117 點）
+    const wip = box.dataset.wip === '1' && data.verified !== true;
+    box.hidden = wip;
+    if ($('#catWip')) $('#catWip').hidden = !wip;
+    if (wip) return;
     const label = data.badgeLabel || box.dataset.badge || '技能章';
     const levels = (data.levels || []).map((l) => data.units.find((u) => u.category === '進程' && u.unit === l)).filter(Boolean);
     const badges = data.units.filter((u) => u.category === '技能章');
@@ -257,32 +307,45 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const view = location.hash === '#badges' && hasBadges ? 'badges' : 'progress';
     $$('#catTabs a').forEach((a) => { a.setAttribute('aria-current', String(a.dataset.v === view)); a.hidden = a.dataset.v === 'badges' && !hasBadges; });
     $('#catVerify').hidden = data.verified !== false;
+    const qi = $('#catQ');
+    qi.placeholder = view === 'badges' ? `搜尋${label}名稱或內容` : (box.dataset.ph || (box.dataset.ph = qi.placeholder));
+    // 分類（服務類、健身類、技巧類）：只有技能章頁有
+    const groups = (data.badgeGroups || []).slice();
+    badges.forEach((u) => { if (u.group && groups.indexOf(u.group) < 0) groups.push(u.group); });
+    const gb = $('#catGroups');
+    gb.hidden = view !== 'badges' || !groups.length;
+    if (view === 'badges' && groups.length) {
+      if (catGroup && groups.indexOf(catGroup) < 0) catGroup = '';
+      gb.innerHTML = [['', '全部']].concat(groups.map((g) => [g, g])).map(([v, t]) => `<button type="button" data-g="${esc(v)}" aria-pressed="${v === catGroup}">${esc(t)}</button>`).join('');
+      $$('button', gb).forEach((b) => { b.onclick = () => { catGroup = b.dataset.g; drawCatalog(data); }; });
+    }
     if (!levels.length && !badges.length) { body.innerHTML = empty('這個分團的進程內容還在整理中，預定陸續上線。'); return; }
-    const q = $('#catQ').value.trim();
-    if (q) {
-      // 搜尋：進程與章一起找（級別或章名、大項、項目、本團細項）
-      const mk = (t) => esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`);
-      const hits = [];
-      levels.concat(hasBadges ? badges : []).forEach((u) => u.items.forEach((it) => {
-        if ((u.unit + it.section + it.text).includes(q) || (it.details || []).some((g) => (g.group + (g.subs || []).join('') + g.standard + g.life).includes(q))) hits.push({ u, it });
-      }));
-      body.innerHTML = `<p class="muted" id="catCount">找到 ${hits.length} 項</p>` + (hits.length ? `<ul class="hits">${hits.map(({ u, it }) => `<li><span class="tag">${u.category === '進程' ? esc(lvName(u.unit)) : esc(u.unit) + esc(label)}${it.section && it.section !== '－' ? '・' + mk(it.section) : ''}</span> ${mk(it.text)}${subHtml(it, mk)}</li>`).join('')}</ul>` : empty('找不到符合的項目，換個關鍵字試試。'));
+    const q = qi.value.trim();
+    const mk = q ? (t) => esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`) : (t) => esc(t);
+    if (view === 'progress') {
+      if (q) {
+        // 搜尋進程：級別、大項、項目、本團細項
+        const hits = [];
+        levels.forEach((u) => u.items.forEach((it) => {
+          if ((u.unit + it.section + it.text).includes(q) || (it.details || []).some((g) => (g.group + (g.subs || []).join('') + g.standard + g.life).includes(q))) hits.push({ u, it });
+        }));
+        body.innerHTML = `<p class="muted" id="catCount">找到 ${hits.length} 項</p>` + (hits.length ? `<ul class="hits">${hits.map(({ u, it }) => `<li><span class="tag">${esc(lvName(u.unit))}${it.section && it.section !== '－' ? '・' + mk(it.section) : ''}</span> ${mk(it.text)}${subHtml(it, mk)}</li>`).join('')}</ul>` : empty('找不到符合的項目，換個關鍵字試試。'));
+        return;
+      }
+      body.innerHTML = `<p class="muted">共 ${levels.length} 級，點一級展開項目。</p>` + levels.map((u, i) => `<details class="lv"${i === 0 ? ' open' : ''} data-unit-name="${esc(u.unit)}"><summary>${iconHtml(u, pg)}<b>${esc(lvName(u.unit))}</b><small>${u.items.length} 項</small></summary>
+        ${u.desc ? `<p>${esc(u.desc)}</p>` : ''}${u.rule ? `<p class="rule"><b>晉級條件：</b>${esc(u.rule)}</p>` : ''}${itemsHtml(u, mk)}</details>`).join('');
       return;
     }
-    const plain = (t) => esc(t);
-    if (view === 'progress') {
-      body.innerHTML = `<p class="muted">共 ${levels.length} 級，點一級展開項目。</p>` + levels.map((u, i) => `<details class="lv"${i === 0 ? ' open' : ''} data-unit-name="${esc(u.unit)}"><summary><b>${esc(lvName(u.unit))}</b><small>${u.items.length} 項</small></summary>
-        ${u.desc ? `<p>${esc(u.desc)}</p>` : ''}${u.rule ? `<p class="rule"><b>晉級條件：</b>${esc(u.rule)}</p>` : ''}${itemsHtml(u, plain)}</details>`).join('');
-    } else {
-      const groups = (data.badgeGroups || []).slice();
-      badges.forEach((u) => { if (u.group && groups.indexOf(u.group) < 0) groups.push(u.group); });
-      const other = badges.filter((u) => !u.group);
-      body.innerHTML = `<p class="muted">共 ${badges.length} 個${esc(label)}，點一個章展開合格標準。</p>` + groups.concat(other.length ? [''] : []).map((g) => {
-        const list = g ? badges.filter((u) => u.group === g) : other;
-        if (!list.length) return '';
-        return `<h2 class="bgrp">${esc(g || '其他')}<small>${list.length} 個</small></h2>` + list.map((u) => `<details class="lv badge" data-unit-name="${esc(u.unit)}"><summary><b>${esc(u.unit)}</b><small>${u.items.length} 項</small></summary>${u.desc ? `<p>${esc(u.desc)}</p>` : ''}${itemsHtml(u, plain)}</details>`).join('');
-      }).join('');
-    }
+    // 技能章：依分類篩選、依名稱或內容搜尋；點一個章展開章圖與合格標準
+    const match = (u) => !q || (u.unit + (u.desc || '') + u.items.map((it) => it.text).join('')).includes(q);
+    const list = badges.filter((u) => (!catGroup || u.group === catGroup) && match(u));
+    const order = groups.concat(list.some((u) => !u.group) ? [''] : []);
+    body.innerHTML = `<p class="muted" id="catCount">${q || catGroup ? `找到 ${list.length} 個${esc(label)}` : `共 ${badges.length} 個${esc(label)}`}，點一個章看合格標準。</p>` + (list.length ? order.map((g) => {
+      const part = list.filter((u) => (u.group || '') === g);
+      if (!part.length) return '';
+      return `<h2 class="bgrp">${esc(g || '其他')}<small>${part.length} 個</small></h2><div class="blist">` + part.map((u) => `<details class="lv badge" data-unit-name="${esc(u.unit)}"${q && part.length === 1 && list.length === 1 ? ' open' : ''}><summary>${iconHtml(u, pg)}<b>${mk(u.unit)}</b><small>${esc(g || '')}${g ? '・' : ''}${u.items.length} 項</small></summary>
+        <div class="bdetail">${iconHtml(u, pg, true)}<div><h3 class="bname">${esc(u.unit)}${esc(label)}</h3>${u.desc ? `<p>${mk(u.desc)}</p>` : ''}<p class="std"><b>合格標準</b></p>${itemsHtml(u, mk)}</div></div></details>`).join('') + '</div>';
+    }).join('') : empty(`找不到符合的${label}，換個關鍵字或分類試試。`));
   }
   function startCatalog() {
     const box = $('#catalog');
@@ -294,6 +357,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     window.addEventListener('hashchange', redraw);
     redraw();
     fresh.then((d) => { data = d; redraw(); }).catch(() => { if (!data) $('#catBody').innerHTML = empty('暫時讀不到資料，請稍後重新整理。'); });
+    // 章圖（團長上傳的）：讀到後重畫
+    post('unitImages').then((d) => { imgs = (d && d.images) || {}; ls.set('site:img', JSON.stringify({ at: Date.now(), data: imgs })); redraw(); }).catch(() => {});
   }
 
   function fail() {
