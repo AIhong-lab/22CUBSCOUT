@@ -53,6 +53,9 @@ env.drive.calFiles = { [GID]: { mime: 'application/vnd.google-apps.spreadsheet',
     assert.equal(call('meetingSave', { _sec: '小狼', lines: dAll + ' 測試全團活動', target: '全團' }).ok, true);
     const pub = env.api({ action: 'siteInfo' }).meetings;
     assert.deepEqual(pub.map((x) => x.target).sort(), ['全團', '小狼'], JSON.stringify(pub));
+    // 服務員內部的會議不放在給家長看的行事曆（附錄第 121 點）
+    const dStaff = pick(3);
+    assert.equal(call('meetingSave', { _sec: '小狼', lines: dStaff + ' 測試服務員例行會議', target: '全團' }).ok, true);
     for (const w of [390, 1280]) {
       const { context, page } = await ctxOf({ width: w, height: 900 });
       await page.goto(BASE);
@@ -81,6 +84,10 @@ env.drive.calFiles = { [GID]: { mime: 'application/vnd.google-apps.spreadsheet',
       assert.ok(a.size >= 36, '日期圈夠大 ' + a.size);
       assert.match(await page.locator('#homeCal .mcal-legend').innerText(), /全團/);
       assert.match(await page.locator('#homeCal .mcal-list').innerText(), /測試全團活動/);
+      await goTo(dStaff);
+      assert.ok(!/服務員例行會議/.test(await page.locator('#homeCal').innerText()), '首頁行事曆沒有服務員會議');
+      if (dStaff.slice(0, 7) !== dAll.slice(0, 7) || dStaff.slice(0, 7) !== dCub.slice(0, 7)) { /* 跨月時那一天可能和別的活動不同月，下面只檢查同月的情況 */ }
+      else assert.ok(!(await cell(page, '#homeCal', +dStaff.slice(8))).cls.includes('on'), '服務員會議那天沒有圈');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= w, '沒有橫向捲動');
       // 換月的按鈕至少 44×44
       const nb = await page.locator('#homeCal button[data-m="1"]').boundingBox();
@@ -90,10 +97,16 @@ env.drive.calFiles = { [GID]: { mime: 'application/vnd.google-apps.spreadsheet',
       await page.goto(BASE + 'join/');
       await page.locator('#welcome').waitFor();
       assert.equal(await page.locator('#welcome .wcard').count(), 2);
+      // 加入步驟第 1 步：沒有任何聯絡方式時不指向不存在的卡片
+      assert.equal(await page.locator('#infoCard').isHidden(), true);
+      assert.equal(await page.locator('#joinHow').innerText(), '先和我們聯絡');
+      assert.match(await page.locator('#ageGuide').innerText(), /8 歲、11～12 歲、14～15 歲、17～18 歲/);
       assert.match(await page.locator('#welcome h2').innerText(), /第一次來體驗/);
       // 完整行事曆頁也是月曆
       await page.goto(BASE + 'calendar/');
       await page.locator('#calMonth .mcal-t').waitFor();
+      assert.equal(await page.locator('#calMonth').getAttribute('data-ym'), today.slice(0, 7), '一打開是這個月');
+      assert.ok(!/服務員例行會議/.test(await page.locator('main').innerText()), '行事曆頁沒有服務員會議');
       assert.equal(await page.locator('#calAll').getAttribute('open'), null, '清單預設收著');
       await context.close();
     }
@@ -106,7 +119,16 @@ env.drive.calFiles = { [GID]: { mime: 'application/vnd.google-apps.spreadsheet',
     const { context, page } = await ctxOf({ width: 390, height: 900 });
     await page.goto(BASE + 'calendar/');
     await page.locator('#calMonth .mcal-t').waitFor();
-    assert.equal(await page.locator('#calMonth').getAttribute('data-ym'), '2027-01', '從第一筆活動的月份開始');
+    // 一打開是這個月（附錄第 121 點）；這個月沒有活動時，提示下一場在哪個月，按一下就過去
+    const today2 = env.api({ action: 'siteInfo' }).today;
+    assert.equal(await page.locator('#calMonth').getAttribute('data-ym'), today2.slice(0, 7), '一打開是這個月');
+    if (today2 < '2027-01') {
+      assert.match(await page.locator('#calMonth .mcal-next').innerText(), /下一場在 2027 年 1 月/);
+      const jb = await page.locator('#calMonth .mcal-next button').boundingBox();
+      assert.ok(jb.height >= 44 && jb.width >= 44, '「看 1 月」按鈕 ' + JSON.stringify(jb));
+      await page.locator('#calMonth .mcal-next button').click();
+    }
+    assert.equal(await page.locator('#calMonth').getAttribute('data-ym'), '2027-01');
     const d1 = await cell(page, '#calMonth', 1), d16 = await cell(page, '#calMonth', 16), d2 = await cell(page, '#calMonth', 2);
     assert.ok(d1.filled && /\ball\b/.test(d1.cls), '1/1 全團是實心圈 ' + JSON.stringify(d1));
     assert.ok(!d16.filled && /r1-cub/.test(d16.cls), '1/16 幼童軍是空心圈 ' + JSON.stringify(d16));
@@ -135,6 +157,46 @@ env.drive.calFiles = { [GID]: { mime: 'application/vnd.google-apps.spreadsheet',
     await page.locator('#catBody details.lv').first().waitFor();
     await shot(page, 'r120-scout-390');
     await context.close();
+  }
+
+  // ═════ 四、審查後修正（附錄第 121 點）：進程總頁每張卡有一句說明、有 FB 時加入步驟指到聯絡卡、進程頁等太久有說明 ═════
+  {
+    const { context, page } = await ctxOf({ width: 390, height: 900 });
+    await page.goto(BASE + 'progress/');
+    await page.locator('.pickunit').waitFor();
+    const cards = await page.locator('.pickunit a.unit p').allInnerTexts();
+    assert.equal(cards.length, 5);
+    assert.match(cards.join('|'), /地球、星星、月亮、太陽[\s\S]*羚羊、狼、鹿、豹[\s\S]*初級、中級、高級[\s\S]*獅級、長城、國花[\s\S]*見習羅浮/);
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.pickunit a.unit p')].every((x) => parseFloat(getComputedStyle(x).fontSize) >= 16)), true, '卡片說明不小於 16px');
+    // 詞典：章的叫法、行義的年齡
+    await page.goto(BASE + 'join/glossary/');
+    const g = await page.locator('main').innerText();
+    assert.match(g, /稚齡童軍、幼童軍叫「技能章」，童軍、行義童軍叫「專科章」/);
+    assert.match(g, /14 到 18 歲/);
+    // 有 FB 網址時：第 1 步指到「聯絡與集會資訊」
+    assert.equal(call('siteContentSave', { fb: 'https://www.facebook.com/example-test-page' }).ok, true);
+    await page.goto(BASE + 'join/');
+    await page.locator('#infoCard:not([hidden])').waitFor();
+    assert.match(await page.locator('#joinHow').innerText(), /聯絡與集會資訊.*FB 粉絲專頁可以私訊/);
+    await context.close();
+    // 進程頁第一次打開、後端回得慢：5 秒後有說明和「再試一次」；資料到了就換成內容
+    const slow = await ctxOf({ width: 390, height: 900 });
+    await slow.page.route(GAS, async (rt) => {
+      const body = rt.request().postData() || '';
+      if (/"action":"catalog"/.test(body)) await new Promise((r) => setTimeout(r, 7000));
+      rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: env.ctx.doPost({ parameter: {}, postData: { contents: body } }).t }).catch(() => {});
+    });
+    await slow.page.goto(BASE + 'progress/cub/');
+    await slow.page.locator('#catSlow').waitFor({ timeout: 6500 });
+    const rb = await slow.page.locator('#catRetry').boundingBox();
+    assert.ok(rb.height >= 44, '「再試一次」按鈕 ' + JSON.stringify(rb));
+    await slow.page.locator('#catBody details.lv').first().waitFor({ timeout: 8000 });
+    assert.equal(await slow.page.locator('#catSlow').count(), 0, '資料到了說明就不見');
+    // 第二次打開（暫存過期也先顯示）：不用等
+    await slow.page.evaluate(() => { const k = 'site:cat:小狼', c = JSON.parse(localStorage.getItem(k)); c.at = 0; localStorage.setItem(k, JSON.stringify(c)); });
+    await slow.page.reload();
+    await slow.page.locator('#catBody details.lv').first().waitFor({ timeout: 2000 });
+    await slow.context.close();
   }
 
   await browser.close();

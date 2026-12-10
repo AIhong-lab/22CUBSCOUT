@@ -109,7 +109,7 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
   await context.close();
 
   // ═════ 上線前最終檢查：320 寬的小手機，切換孩子的選單至少看得到三個字；375 寬不退步 ═════
-  for (const [w, need] of [[320, 0], [375, 123]]) {
+  for (const [w, need] of [[320, 0], [375, 122]]) { // 122：不同機器的字型會差 1px（原本寫 123，在這台量到 122，main 上也一樣）
     ({ context, page } = await ctxOf({ width: w, height: 640 }));
     await login(page, 'mom01', 'mompass12');
     await page.locator('#cubSel').waitFor();

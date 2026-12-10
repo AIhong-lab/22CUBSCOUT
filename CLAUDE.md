@@ -137,6 +137,8 @@
 
 - **官網首頁再整理（SPEC 附錄第 120 點，2026-12-08，只改官網、後端不變）**：首頁沒有「歡迎新家長」（`#welcome` 搬到 `join/`，標題「第一次來體驗」；`#wFee` 已拿掉）；大圖區縮小（樣式在 site.css 最後「附錄第 120 點」區塊）。行事曆是月曆：`site.js` 的 `mountMonth(el, entries, today, opt)`（`sheetEntries`／`meetEntries` 轉成 `{start, end, groups, row}`，groups 空的＝全團）——**今天＝灰色虛線空心圈、分團＝該分團顏色的空心圈（類別 `r1-代號`～`r3-代號`）、全團＝實心圈（`.on.all`）**，下面 `.mcal-legend`、`.mcal-list`；行事曆頁 `#calMonth`、`#calTbd`（日期未定）、`#calAll`（「用清單看全部」，裡面才是原本的 `#calList table.cal`，**測試要先點開**）。首頁「下載專區」連到 `web/#downloads`。**童軍、行義、羅浮的官網進程頁直接顯示依童軍總會原文匯入的內容**：`data-wip` 只在 `catalog.units` 是空的時才顯示 `#catWip`（「內容準備中」＋`SCOUT_STD_URL` 連結），`#catVerify` 的文字是「以下是中華民國童軍總會公布的內容。」；不要再寫「整理中」。測試 `tests/web/sitehome.js`。
 
+- **外部審查後的官網修正（SPEC 附錄第 121 點，2026-12-10，只改官網）**：`mountMonth` 一打開是這個月，這個月沒活動時有 `.mcal-next button[data-ym]`；`forFamily`（名稱或團群含「服務員」的列官網不顯示）；進程頁 `#catSlow`／`#catRetry`，`loadCatalog` 暫存過期也先顯示；加入頁 `#joinHow`（有聯絡資訊才指到 `#infoCard`）；`UNITS[].prog.card`（進程總頁每張卡的一句說明，**不寫數量**）。**外部審查文件引用的文字要先和程式、正式站對過再改**，那份有不少是網站上沒有的字。
+
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。
