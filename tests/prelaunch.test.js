@@ -229,16 +229,36 @@ test('13：官網行事曆重複的列合併、未定的列標清楚', () => {
   assert.ok(!('labels' in park));
 });
 
-test('12：加入我們的年齡交界怎麼選、詞典有榮譽章、升團、行義、羅浮；草稿有標示，官網不放個人姓名', () => {
+test('12：加入我們的年齡交界怎麼選、詞典有榮譽章、升團、行義、羅浮；草稿標示已拿掉，官網不放個人姓名', () => {
   const join = fs.readFileSync(path.join(ROOT, 'site/join/index.html'), 'utf8');
   const glo = fs.readFileSync(path.join(ROOT, 'site/join/glossary/index.html'), 'utf8');
   assert.match(join, /年齡交界[\s\S]*先看年級[\s\S]*再看孩子/);
   for (const t of ['榮譽章', '升團', '行義童軍', '羅浮童軍', '體驗', '服務員', '團集會', '小隊', '綁定']) assert.match(glo, new RegExp(`<dt>${t}`), t);
-  assert.match(glo, /草稿，待團長確認/);
-  assert.match(join, /草稿，待團長確認/);
+  // 團長已確認內容（2026-12-10），草稿標示已拿掉
+  assert.doesNotMatch(glo, /草稿，待團長確認/);
+  assert.doesNotMatch(join, /草稿，待團長確認/);
   for (const f of [join, glo]) assert.doesNotMatch(f, /Rick/);
   assert.match(join, /id="infoCard" hidden/);
   assert.doesNotMatch(join, /contactText/);
+});
+
+test('官網產生的網頁都沒有「草稿，待團長確認」標示（團長已確認內容，2026-12-10）；產生程式與樣式也沒有 .draft', () => {
+  const files = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const f = path.join(d, e.name);
+    if (e.isDirectory()) walk(f); else if (/\.(html|js|css)$/.test(e.name)) files.push(f);
+  });
+  walk(path.join(ROOT, 'site'));
+  assert.ok(files.filter((f) => f.endsWith('index.html')).length > 10, '找不到官網網頁');
+  for (const f of files) {
+    const s = fs.readFileSync(f, 'utf8');
+    const rel = path.relative(ROOT, f);
+    assert.doesNotMatch(s, /草稿[，,、\s]*待(團長)?確認/, rel);
+    assert.doesNotMatch(s, /class="[^"]*\bdraft\b/, rel);
+  }
+  const build = fs.readFileSync(path.join(ROOT, 'tools/site-build.js'), 'utf8');
+  assert.doesNotMatch(build, /草稿[，,、\s]*待/);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'site/assets/site.css'), 'utf8'), /\.draft\b/);
 });
 
 test('M1（附錄第 116 點）：分團團長的帳號清單只看得到本分團的孩子與本分團的身分', () => {
