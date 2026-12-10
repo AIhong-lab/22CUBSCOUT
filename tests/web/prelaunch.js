@@ -108,6 +108,75 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
   assert.match(await page.locator('#lineTip').innerText(), /用預設瀏覽器開啟/);
   await context.close();
 
+  // ═════ 上線前最終檢查：320 寬的小手機，切換孩子的選單至少看得到三個字；375 寬不退步 ═════
+  for (const [w, need] of [[320, 0], [375, 123]]) {
+    ({ context, page } = await ctxOf({ width: w, height: 640 }));
+    await login(page, 'mom01', 'mompass12');
+    await page.locator('#cubSel').waitFor();
+    await page.waitForTimeout(300);
+    const k = await page.evaluate(() => {
+      const s = document.getElementById('cubSel'); const cs = getComputedStyle(s); const h = document.getElementById('title');
+      return { text: s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), fs: parseFloat(cs.fontSize), h: s.getBoundingClientRect().height, right: s.getBoundingClientRect().right,
+        tsw: h.scrollWidth, tcw: h.clientWidth, th: h.getBoundingClientRect().height, sw: document.documentElement.scrollWidth, name: s.labels[0] ? s.labels[0].textContent : '' };
+    });
+    // 選單裡放字的空間：三個字＋「…」＋右邊的箭頭（箭頭約 24px）
+    assert.ok(k.text >= Math.max(need, k.fs * 4 + 24), w + ' 寬：選單至少放得下三個字 ' + JSON.stringify(k));
+    assert.ok(k.h >= 44, w + ' 寬：選單高度至少 44 ' + JSON.stringify(k));
+    assert.ok(k.right <= w && k.sw <= w, w + ' 寬：沒有橫向捲動、選單沒有超出畫面 ' + JSON.stringify(k));
+    assert.ok(k.tsw <= k.tcw + 1 && k.th < 40, w + ' 寬：標題沒有被截斷、只有一行 ' + JSON.stringify(k));
+    assert.match(k.name, /切換/, '選單仍然有標籤（給報讀軟體）');
+    if (SHOT) await page.screenshot({ path: path.join(SHOT, 'final-kidswitch-' + w + '.png'), clip: { x: 0, y: 0, width: w, height: 90 } });
+    await context.close();
+  }
+
+  // ═════ 上線前最終檢查：綁定碼註冊第 2 步先檢查帳號有沒有人用；邀請碼說明指到登入頁最下面的「我有綁定碼」 ═════
+  {
+    assert.ok(!html.includes('註冊新帳號 → 我有綁定碼'), '邀請碼說明不再寫「註冊新帳號 → 我有綁定碼」');
+    assert.equal(html.split('登入 → 登入頁最下面的『我有綁定碼』').length - 1, 2, '畫面說明與複製給對方的訊息都改了');
+    const cub = call(O, 'cubList', { _sec: '小狼' }).cubs.find((c) => c.name === '測試小狼甲');
+    const code = call(O, 'cubNewCode', { _sec: '小狼', cubId: cub.cubId });
+    assert.ok(code.code, JSON.stringify(code));
+    ({ context, page } = await ctxOf({ width: 390, height: 844 }));
+    const sent = [];
+    page.on('request', (rq) => { if (rq.url() === GAS && rq.method() === 'POST') { try { sent.push(JSON.parse(rq.postData()).action); } catch (e) { /* 不是 JSON */ } } });
+    await page.goto(PAGE + '#login');
+    await page.locator('#loginCard').waitFor();
+    // 「我有綁定碼」在登入頁下面的卡片，不在「註冊新帳號」流程裡
+    const codeBtn = page.locator('#app button', { hasText: '我有綁定碼' });
+    assert.equal(await codeBtn.count(), 1, '登入頁有「我有綁定碼」');
+    await codeBtn.click();
+    await page.locator('input[name=code]').waitFor();
+    assert.match(await page.locator('#f button[type=submit]').innerText(), /下一步：設定帳號/);
+    assert.doesNotMatch(await page.locator('#app').innerText(), /setup/);
+    await page.fill('input[name=code]', code.code); await page.fill('input[name=childName]', '測試小狼甲');
+    await page.click('#f button[type=submit]');
+    await page.locator('input[name=nickname]').waitFor();
+    assert.equal(await page.locator('input[name=nickname]').getAttribute('maxlength'), '30');
+    // 已經有人用的帳號：停在第 2 步、帳號欄標紅，不會走到個資說明
+    await page.fill('input[name=username]', 'mom01'); await page.fill('input[name=password]', 'newpass123'); await page.fill('input[name=password2]', 'newpass123'); await page.fill('input[name=nickname]', '測試爸爸');
+    await page.click('#f button[type=submit]');
+    await page.locator('#f .out .msg, #f .out').filter({ hasText: /./ }).first().waitFor();
+    assert.match(await page.locator('#app h2').first().innerText(), /註冊 2／3/, '帳號重複時停在第 2 步');
+    assert.equal(await page.locator('#u').getAttribute('aria-invalid'), 'true');
+    assert.ok(sent.includes('usernameCheck'), '第 2 步有先問帳號 ' + sent.join());
+    // 換一個沒人用的帳號就往下
+    await page.fill('input[name=username]', 'dad_final01');
+    await page.click('#f button[type=submit]');
+    await page.waitForFunction(() => /註冊 3／3/.test(document.querySelector('#app h2').textContent));
+    // 限速（available: null）不擋：直接讓後端回 null，仍然走到第 3 步
+    await page.locator('#back').click();
+    await page.locator('input[name=nickname]').waitFor();
+    await page.route(GAS, (rt) => {
+      let a = ''; try { a = JSON.parse(rt.request().postData()).action; } catch (e) { /* 不是 JSON */ }
+      if (a === 'usernameCheck') return rt.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, available: null }) });
+      return rt.fallback();
+    });
+    await page.fill('input[name=username]', 'mom01'); await page.fill('input[name=password]', 'newpass123'); await page.fill('input[name=password2]', 'newpass123');
+    await page.click('#f button[type=submit]');
+    await page.waitForFunction(() => /註冊 3／3/.test(document.querySelector('#app h2').textContent));
+    await context.close();
+  }
+
   // ═════ 附錄第 116 點：360 寬 Android 的頁首、「還有 X」在孩子卡正下方 ═════
   ({ context, page } = await ctxOf({ width: 360, height: 780 }));
   await login(page, 'mom01', 'mompass12');

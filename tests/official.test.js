@@ -95,6 +95,31 @@ test('官網：網址設定與系統一致、每頁有 CSP、不放外部資源'
   assert.match(out, /一致/);
 });
 
+test('官網：site.css、site.js 的連結帶內容雜湊的版本參數（改了檔案，訪客才不會拿到舊的快取）', () => {
+  const root = path.join(__dirname, '..');
+  const ver = (name) => require('crypto').createHash('sha256').update(fs.readFileSync(path.join(root, 'site', 'assets', name))).digest('hex').slice(0, 8);
+  const pages = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (e.name === 'index.html') pages.push(f); });
+  walk(path.join(root, 'site'));
+  pages.forEach((f) => {
+    const h = fs.readFileSync(f, 'utf8');
+    const css = h.match(/href="(?:\.\.\/)*assets\/site\.css([^"]*)"/g) || [], js = h.match(/src="(?:\.\.\/)*assets\/site\.js([^"]*)"/g) || [];
+    assert.equal(css.length, 1, f); assert.equal(js.length, 1, f);
+    assert.ok(css[0].endsWith('site.css?v=' + ver('site.css') + '"'), f + ' ' + css[0]);
+    assert.ok(js[0].endsWith('site.js?v=' + ver('site.js') + '"'), f + ' ' + js[0]);
+  });
+  // 系統網頁的分享預覽：有 og 標籤、維持 noindex，網址跟著官網的設定走
+  const web = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8');
+  const { SITE_URL } = require('../tools/site-build.js');
+  assert.match(web, /<meta name="robots" content="noindex">/);
+  assert.match(web, /<meta name="description" content="[^"]+">/);
+  assert.match(web, /<meta property="og:title" content="[^"]+">/);
+  assert.match(web, /<meta property="og:description" content="[^"]+">/);
+  assert.ok(web.includes(`<meta property="og:image" content="${SITE_URL}web/icons/icon-512.png">`));
+  assert.ok(web.includes(`<meta property="og:url" content="${SITE_URL}web/">`));
+  assert.ok(fs.existsSync(path.join(root, 'web', 'icons', 'icon-512.png')));
+});
+
 test('官網：每個分團有自己的進程與章頁（附錄第 108 點），分團頁連過去、不再連到系統的查詢頁', () => {
   const { UNITS, pages, render } = require('../tools/site-build.js');
   const all = pages();
