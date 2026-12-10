@@ -63,7 +63,7 @@ const REG_STEPS = [
 ];
 
 /**
- * 孩子幾歲該去哪個分團（附錄第 114 點，草稿，待團長確認）。依 UNITS 的年齡；
+ * 孩子幾歲該去哪個分團（附錄第 114 點；內容已由團長確認，2026-12-10）。依 UNITS 的年齡；
  * 交界的年齡兩個分團都可以，依年級與孩子的狀況由團長建議。
  */
 const AGE_GUIDE = [
@@ -78,7 +78,7 @@ const AGE_GUIDE = [
   ['19～26 歲', '大學以上', ['羅浮']],
 ];
 
-/** 白話小詞典（附錄第 114、115 點，草稿，待 Rick 確認；網頁上只寫「待團長確認」，官網不放個人姓名）：家長常聽到、但不一定懂的詞 */
+/** 白話小詞典（附錄第 114、115 點；內容已由團長確認，2026-12-10；官網不放個人姓名）：家長常聽到、但不一定懂的詞 */
 const GLOSSARY = [
   ['團集會', '各分團固定的聚會，平常在樹屋舉行，內容有遊戲、技能練習、小隊活動。大活動（露營、健行）另外公告時間與地點。'],
   ['分團', '22 團依年齡分成稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，各分團有自己的團長與服務員。'],
@@ -123,7 +123,7 @@ function photoProblem() {
   return Object.keys(PHOTO_SLOTS).map((k) => { const f = photoFile(k); return f && fs.statSync(path.join(PHOTO_DIR, f)).size > PHOTO_SLOTS[k].max * 1024 ? `site/assets/photos/${f} 超過 ${PHOTO_SLOTS[k].max}KB，請縮小後再放` : ''; }).filter(Boolean).join('；');
 }
 
-/** 「歡迎新家長」小卡（附錄第 118 點；草稿，待 Rick 確認。網頁上只寫「待團長確認」，官網不放個人姓名） */
+/** 「歡迎新家長」小卡（附錄第 118 點；內容已由團長確認，2026-12-10；官網不放個人姓名） */
 /** 中華民國童軍總會「進程標準」頁：童軍以上的進程與專科章以這裡為準（附錄第 120 點） */
 const SCOUT_STD_URL = 'https://www.scout.org.tw/autopage/70/466';
 const WELCOME_CARDS = [
@@ -162,13 +162,12 @@ ${photo(r, 'home-hero')}
 ${photo(r, 'join')}
 <section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">從 5 歲到 26 歲，五個分團陪孩子一路成長。</p>${unitCards(r)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
 <section id="welcome"><h2>第一次來體驗</h2><div class="three">
-${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p><p class="draft">草稿，待團長確認。</p></div>`).join('\n')}
+${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p></div>`).join('\n')}
 </div></section>
 <section class="card" id="ageGuide"><h2>孩子幾歲，該去哪個分團？</h2>
 <table class="tbl"><thead><tr><th>年齡</th><th>大約年級</th><th>分團</th></tr></thead><tbody>${AGE_GUIDE.map(([a, g, secs]) => `<tr><td>${a}</td><td>${g}</td><td>${secs.map((x) => UNITS.find((u) => u.sec === x)).map((u, i) => `<span class="agel">${i ? '<span>或</span>' : ''}<a class="tl" href="${r}units/${u.slug}/">${u.name}</a></span>`).join('')}</td></tr>`).join('')}</tbody></table>
 <p class="note">年齡交界（例如 8 歲、11～12 歲）兩個分團都可以。怎麼選：</p>
-<ul class="note"><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul>
-<p class="draft">草稿，待團長確認。</p></section>
+<ul class="note"><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
 <li><b>先聊聊</b>：留個訊息告訴我們孩子幾歲，我們會幫您找適合的分團。</li>
 <li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。</li>
@@ -211,7 +210,6 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
     { id: 'glossary', dir: 'join/glossary', title: '白話小詞典', desc: TEAM_NAME + '家長常聽到的童軍用語：團集會、小隊、進程（闖關）、技能章、綁定、服務員等。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>白話小詞典</h1>
 <p>剛加入的家長常聽到這些詞，這裡用白話解釋。還有不懂的，歡迎在團集會時問服務員。</p>
-<p class="draft">草稿，待團長確認。</p>
 <dl class="faq" id="glossary">${GLOSSARY.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>
 <p class="cta"><a class="btn s" href="${r}join/">回加入我們</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a></p></section></div>` },
     // 五個分團（附錄第 117 點）：分團只出現在「加入我們」底下，導覽列亮「加入我們」

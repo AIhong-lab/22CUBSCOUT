@@ -223,8 +223,7 @@ details.lv[open] > summary::before { content: "－"; }
 .a4 .small { font-size: 16px; color: #333; }
 .a4 .ask { border: 1px solid var(--line); padding: 10px 14px; margin: 12px 0; text-align: left; }
 .a4 .ask p { margin: 0 0 16px; }
-/* 附錄第 115 點：草稿標記、A4 的兩句提醒、加入我們的聯絡與集會資訊 */
-.draft { display: inline-block; margin: 8px 0 0; padding: 2px 10px; border: 1px solid #b45309; color: #92400e; font-size: 16px; }
+/* 附錄第 115 點：A4 的兩句提醒、加入我們的聯絡與集會資訊 */
 ul.note { padding-left: 2em; }
 .a4 .a4note { margin: 6px 0; }
 #infoList dd { white-space: pre-line; }
