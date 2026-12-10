@@ -349,3 +349,7 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
 .mcal-list { margin-top: 10px; border-top: 1px solid var(--line); }
 #calTbd h2 { font-size: 20px; margin: 16px 0 4px; }
 #calAll { margin-top: 12px; }
+
+/* 附錄第 121 點：這個月沒有活動時，提示下一場在哪個月 */
+.mcal-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 0; }
+.mcal-next .btn { min-height: 44px; }

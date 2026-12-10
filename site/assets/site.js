@@ -172,9 +172,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     opt = opt || {};
     const dated = entries.filter((e) => e.start).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
     const first = today.slice(0, 7);
-    // 從「今天以後第一筆活動」的月份開始；都沒有就是這個月
-    const next = dated.find((e) => (e.end || e.start) >= today);
-    let ym = next && next.start.slice(0, 7) > first ? next.start.slice(0, 7) : first;
+    // 一打開是這個月（附錄第 121 點）；這個月之後沒有活動時，下面提示下一場在哪個月
+    let ym = first;
     const shift = (v, n) => { const d = new Date(Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1 + n, 1)); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1); };
     const show = () => {
       const y = +ym.slice(0, 4), m = +ym.slice(5, 7);
@@ -212,15 +211,23 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       const rows = [];
       for (let i = 0; i < cells.length; i += 7) rows.push('<tr>' + cells.slice(i, i + 7).join('') + '</tr>');
       const list = opt.max ? inMonth.slice(0, opt.max) : inMonth;
+      const later = inMonth.length ? null : dated.find((e) => e.start > to);
+      const jump = later ? `<p class="mcal-next">下一場在 ${+later.start.slice(0, 4)} 年 ${+later.start.slice(5, 7)} 月。<button type="button" class="btn s" data-ym="${later.start.slice(0, 7)}">看 ${+later.start.slice(5, 7)} 月</button></p>` : '';
       el.dataset.ym = ym;
       el.innerHTML = `<div class="mcal"><div class="mcal-nav"><button type="button" data-m="-1" aria-label="上個月"${ym <= first ? ' disabled' : ''}>‹</button><b aria-live="polite">${y} 年 ${m} 月</b><button type="button" data-m="1" aria-label="下個月">›</button></div>
 <table class="mcal-t"><thead><tr>${WEEK.map((w) => `<th scope="col">${w}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
 <p class="mcal-legend" aria-hidden="true">${ym === first ? '<span><i class="lg today"></i>今天</span>' : ''}${used.all ? '<span><i class="lg all"></i>全團</span>' : ''}${UNITS.filter((u) => used.secs[u[0]]).map((u) => `<span><i class="lg r1-${u[2]}"></i>${esc(u[1])}</span>`).join('')}</p>
-<div class="mcal-list">${list.map((e) => e.row).join('') || empty(opt.none || '這個月沒有排定的活動。')}${opt.max && inMonth.length > list.length ? `<p class="muted">這個月還有 ${inMonth.length - list.length} 筆，請看完整行事曆。</p>` : ''}</div></div>`;
+<div class="mcal-list">${list.map((e) => e.row).join('') || empty(opt.none || '這個月沒有排定的活動。') + jump}${opt.max && inMonth.length > list.length ? `<p class="muted">這個月還有 ${inMonth.length - list.length} 筆，請看完整行事曆。</p>` : ''}</div></div>`;
     };
-    el.onclick = (ev) => { const b = ev.target.closest('button[data-m]'); if (!b || b.disabled) return; ym = shift(ym, +b.dataset.m); show(); const nb = el.querySelector(`button[data-m="${b.dataset.m}"]`); if (nb && !nb.disabled) nb.focus(); };
+    el.onclick = (ev) => {
+      const j = ev.target.closest('button[data-ym]');
+      if (j) { ym = j.dataset.ym; show(); const h = el.querySelector('.mcal-nav b'); if (h) { h.tabIndex = -1; h.focus(); } return; }
+      const b = ev.target.closest('button[data-m]'); if (!b || b.disabled) return; ym = shift(ym, +b.dataset.m); show(); const nb = el.querySelector(`button[data-m="${b.dataset.m}"]`); if (nb && !nb.disabled) nb.focus();
+    };
     show();
   }
+  /** 服務員內部的會議不放在給家長看的行事曆（附錄第 121 點）：名稱或團群寫「服務員」的列不顯示 */
+  const forFamily = (x) => !/服務員/.test(String(x.name || '') + String(x.group || ''));
   const sheetEntries = (list) => list.map((x) => ({ start: dateTbd(x) ? '' : x.date, end: x.end || x.date, groups: x.group === '全團' || (x.groups || []).length >= UNITS.length ? [] : (x.groups || []), row: sheetRows([x]) }));
   const meetEntries = (list) => list.map((m) => ({ start: m.date, end: m.date, groups: m.target && m.target !== '全團' ? [m.target] : [], row: calRows([m]) }));
 
@@ -265,7 +272,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const o = d.official;
     applyConfig(o, d);
     const today = d.today || new Date().toISOString().slice(0, 10);
-    const meetings = d.meetings.filter((m) => m.date >= today && shownUnit(o, m.target));
+    const meetings = d.meetings.filter((m) => m.date >= today && shownUnit(o, m.target) && forFamily(m));
     const notices = d.notices.filter((n) => shownUnit(o, n.target));
     const events = d.events.filter((e) => shownUnit(o, e.targets));
     const set = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
@@ -274,7 +281,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     if (fbA) { if (fb) { fbA.href = fb; fbA.rel = 'noopener'; } else fbA.hidden = true; }
 
     // 行事曆：有設定團長的行事曆試算表就用它（只有日期、團群、地點，附錄第 109 點）；沒有就用系統裡的集會
-    const cal = d.calendar && d.calendar.ok ? d.calendar.items.filter((x) => (x.end || x.date || x.sort) >= today && shownUnit(o, x.groups.length ? x.groups : ['全團'])) : null;
+    const cal = d.calendar && d.calendar.ok ? d.calendar.items.filter((x) => (x.end || x.date || x.sort) >= today && shownUnit(o, x.groups.length ? x.groups : ['全團']) && forFamily(x)) : null;
     const pick = ls.get('site:calSec'); // 使用者選的團群（'all'＝全部）
     // 首頁
     if (cal) {
@@ -318,6 +325,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       set('#infoList', info.map(([k, label, text]) => `<dt>${esc(label)}</dt><dd data-info="${k}">${esc(text)}</dd>`).join(''));
       set('#infoFb', fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : '');
       $('#infoCard').hidden = !info.length && !fb;
+      // 加入步驟第 1 步：有聯絡方式時直接說去哪裡找（附錄第 121 點）
+      if ($('#joinHow') && (info.length || fb)) set('#joinHow', '用這一頁最下面「<a href="#infoCard">聯絡與集會資訊</a>」的方式找我們' + (fb ? '（FB 粉絲專頁可以私訊）' : ''));
     }
     // 註冊教學「還沒入團的家長」：有勾顯示的聯絡方式才帶出來
     const rc = $('#regContact'), contact = shownInfo(o, ['contact'])[0];
@@ -340,7 +349,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       ls.set(key, JSON.stringify({ at: Date.now(), data }));
       return data;
     });
-    return { cached: c && Date.now() - c.at < CACHE_MS ? c.data : null, fresh };
+    // 暫存過期也先拿來畫（背景會換成新的），家長不用對著「載入中」等後端醒來（附錄第 121 點）
+    return { cached: c && c.data ? c.data : null, fresh };
   }
   /** 本團細項（只有幼童軍有）：收合在項目下面 */
   function subHtml(it, mk) {
@@ -438,7 +448,11 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     $('#catQ').oninput = redraw;
     window.addEventListener('hashchange', redraw);
     redraw();
-    fresh.then((d) => { data = d; redraw(); }).catch(() => { if (!data) $('#catBody').innerHTML = empty('暫時讀不到資料，請稍後重新整理。'); });
+    // 第一次打開要等後端回應：超過 5 秒先說明，讀不到時給「再試一次」（附錄第 121 點）
+    const retry = '<p><button type="button" class="btn s" id="catRetry">再試一次</button></p>';
+    const slow = setTimeout(() => { if (!data && $('#catBody')) $('#catBody').insertAdjacentHTML('beforeend', '<p class="muted" id="catSlow">資料還在路上，第一次打開會比較久。如果一直沒有出現，請按「再試一次」。</p>' + retry); }, 5000);
+    box.addEventListener('click', (ev) => { if (ev.target.closest('#catRetry')) location.reload(); });
+    fresh.then((d) => { clearTimeout(slow); data = d; redraw(); }).catch(() => { clearTimeout(slow); if (!data) $('#catBody').innerHTML = empty('暫時讀不到資料。') + retry; });
     // 章圖（團長上傳的）：讀到後重畫
     post('unitImages').then((d) => { imgs = (d && d.images) || {}; ls.set('site:img', JSON.stringify({ at: Date.now(), data: imgs })); redraw(); }).catch(() => {});
   }
