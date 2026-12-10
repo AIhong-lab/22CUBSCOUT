@@ -10,6 +10,15 @@ const TEAM_NAME = '臺北市22團崇善文教基金會童軍團';
 const SITE_URL = 'https://aihong-lab.github.io/22CUBSCOUT/';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+
+/** 共用樣式與程式的版本參數：檔案內容雜湊的前 8 碼。內容沒變就不變（建置結果固定）；改了 site.css／site.js 後
+ *  每一頁的連結跟著換，訪客的瀏覽器才不會拿舊的快取檔配新的頁面。改完這兩個檔要重新 npm run build。 */
+const ASSET_VER = {};
+function assetVer(name) {
+  if (!ASSET_VER[name]) ASSET_VER[name] = crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'site', 'assets', name))).digest('hex').slice(0, 8);
+  return ASSET_VER[name];
+}
 
 const OUT = path.join(__dirname, '..', 'site');
 
@@ -281,8 +290,8 @@ function render(p) {
 <meta property="og:description" content="${p.desc}">
 <meta property="og:url" content="${SITE_URL}${p.dir ? p.dir + '/' : ''}">
 <meta property="og:image" content="${SITE_URL}web/icons/icon-512.png">
-${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css">
-<script src="${r}assets/site.js"></script>
+${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css?v=${assetVer('site.css')}">
+<script src="${r}assets/site.js?v=${assetVer('site.js')}"></script>
 </head>
 <body data-page="${p.id}" data-root="${r}"${p.unit ? ` data-unit="${p.unit}"` : ''}>
 <a class="skip" href="#main">跳到主要內容</a>

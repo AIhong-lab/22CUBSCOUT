@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<!-- 分享到 LINE、FB 時的預覽（完整網址由 tools/move-site.js 搬家時一起換）；維持 noindex，不給搜尋引擎收錄 -->
+<meta name="description" content="22 團團部系統：家長查看孩子的進程、出席與活動報名，服務員點名與簽核。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="臺北市22團崇善文教基金會童軍團｜團部系統">
+<meta property="og:description" content="22 團團部系統：家長查看孩子的進程、出席與活動報名，服務員點名與簽核。">
+<meta property="og:image" content="https://aihong-lab.github.io/22CUBSCOUT/web/icons/icon-512.png">
+<meta property="og:url" content="https://aihong-lab.github.io/22CUBSCOUT/web/">
 <!-- 資安（SPEC 附錄第 59 點）：只允許連到 Google 的後端、不載入任何外部程式或圖片，表單不會被送到別的網站。由 GAS 提供時建置會拿掉這一行 -->
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2f5d3a">
@@ -520,7 +527,9 @@ try {
   a { color: var(--pri); }
   /* 鍵盤焦點框：淺色底用深綠（黃色在白底上看不清楚），深色標題列用黃色 */
   :focus-visible { outline: 3px solid #1e3d26; outline-offset: 2px; }
-  header.top :focus-visible, .btn:not(.alt):not(.ghost):not(.danger):focus-visible { outline-color: var(--accent); }
+  header.top :focus-visible { outline-color: var(--accent); }
+  /* 綠色主按鈕：外框一樣用深綠（黃色在米色、白色底上對比不到 2:1），和按鈕之間多一圈白色才分得開 */
+  .btn:not(.alt):not(.ghost):not(.danger):focus-visible { box-shadow: 0 0 0 2px #fff; }
   /* 手機的底部頁籤雖然寫在標題列裡，但它是白底，要用深綠框 */
   @media (max-width: 759px) { header.top nav.tabs :focus-visible { outline-color: #1e3d26; } }
 
@@ -872,6 +881,11 @@ try {
     .kidsw .kw-s { display: inline; }
     .kidsw select { max-width: 34vw; min-width: 0; padding-left: 6px; padding-right: 22px; text-overflow: ellipsis; }
     #headerRight { min-width: 0; flex-shrink: 1; }
+  }
+  /* 320 寬的小手機：連「切換」兩個字也收起來（畫面上看不到，報讀軟體仍讀得到），空間全給選單，孩子的名字至少看得到三個字 */
+  @media (max-width: 339px) {
+    .kidsw .kw-s { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .kidsw select, header.top .kidsw select { max-width: 44vw; }
   }
   /* 家長畫面連到官網看全部的章 */
   #allBadges .btn { margin-top: 0; }
@@ -2399,8 +2413,8 @@ function renderRegister1(prev = {}) {
         <input id="c" name="code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(prev.code || '')}" required>
         <label for="n">孩子的姓名</label>
         <input id="n" name="childName" type="text" autocomplete="off" value="${esc(prev.childName || '')}">
-        <p class="muted small">系統第一次架設時，團長用 setup 產生的「團長邀請碼」也在這裡輸入，孩子姓名留空。</p>
-        <button class="btn" type="submit">下一步：看個資說明</button>
+        <p class="muted small">如果拿到的是團長給的「邀請碼」（服務員、團長用），也在這裡輸入，孩子的姓名不用填。</p>
+        <button class="btn" type="submit">下一步：設定帳號</button>
         <div class="out"></div>
       </form>
       <button class="linkbtn" id="back">← 回登入</button>
@@ -2428,7 +2442,7 @@ function renderRegister2(ctx) {
         <label for="p">密碼（至少 8 個字）</label><input id="p" name="password" type="password" autocomplete="new-password" required>
         <label for="p2">再輸入一次密碼</label><input id="p2" name="password2" type="password" autocomplete="new-password" required>
         <label for="nk">${isAdmin ? '你的稱呼' : '你的稱呼（孩子姓名＋稱呼，例如「王小明媽媽」）'}</label>
-        <input id="nk" name="nickname" type="text" value="${esc(ctx.nickname || '')}" placeholder="${isAdmin ? '例如：陳服務員' : esc('例如：' + ctx.childName + '媽媽')}" required>
+        <input id="nk" name="nickname" type="text" maxlength="30" value="${esc(ctx.nickname || '')}" placeholder="${isAdmin ? '例如：陳服務員' : esc('例如：' + ctx.childName + '媽媽')}" required>
         ${rememberHtml(false)}
         <button class="btn" type="submit">${isAdmin ? '完成註冊' : '下一步：閱讀個資說明'}</button>
         <div class="out"></div>
@@ -2438,6 +2452,9 @@ function renderRegister2(ctx) {
   $('#back').onclick = () => renderRegister1(ctx);
   bindForm($('#f'), async (fd, out) => {
     if (badAccountFields($('#f'), out, fd)) return;
+    // 先問帳號有沒有人用（和「註冊新帳號」一樣），不要等到看完個資說明才被退回來
+    const uc = await api('usernameCheck', { username: fd.get('username').trim() });
+    if (uc.available === false) return bad(out, uc.message, $('#u')); // null＝暫時不能先檢查（限速），送出時後端會再確認，照常往下一步
     const next = Object.assign({}, ctx, { username: fd.get('username').trim(), password: fd.get('password'), nickname: fd.get('nickname').trim(), remember: !!fd.get('remember') });
     if (isAdmin) return doRegister(next);
     renderRegister3(next);
@@ -3361,7 +3378,7 @@ async function renderMine() {
       <div class="list-row"><span class="grow">稱呼</span><b>${esc(me.nickname)}</b></div>
       <div class="list-row"><span class="grow">身分</span><b>${esc(me.isOwner ? '最高管理員' : me.isCentral ? '總團' : me.role ? (secFull(me.section || '小狼') + ' ' + (me.title || me.role)) : me.isScoutSelf ? '童軍本人帳號（僅檢視自己）' : me.consentAudience ? '羅浮童軍本人' : staffApplicant ? '服務員（審核中）' : '家長')}</b></div>
       <details><summary class="fold">修改稱呼</summary>
-        <form id="fn"><input name="nickname" type="text" value="${esc(me.nickname)}" required><button class="btn" type="submit">儲存</button><div class="out"></div></form></details>
+        <form id="fn"><input name="nickname" type="text" maxlength="30" value="${esc(me.nickname)}" required><button class="btn" type="submit">儲存</button><div class="out"></div></form></details>
       <details><summary class="fold">修改密碼</summary>
         <form id="fp"><label>目前的密碼</label><input name="oldPassword" type="password" autocomplete="current-password" required>
           <label>新密碼（至少 8 個字）</label><input name="newPassword" type="password" autocomplete="new-password" required>
@@ -3387,7 +3404,7 @@ async function renderMine() {
             <select name="cubId">${eligible.map((c) => `<option value="${esc(c.cubId)}">${esc(c.name)}（${esc(secFull(c.section))}）</option>`).join('')}</select>
             <label>孩子登入帳號（英數字，至少 4 碼）</label><input name="username" type="text" autocomplete="off" required>
             <label>初始密碼（至少 8 碼）</label><input name="password" type="password" autocomplete="new-password" required>
-            <label>顯示稱呼（留空則用孩子姓名）</label><input name="nickname" type="text">
+            <label>顯示稱呼（留空則用孩子姓名）</label><input name="nickname" type="text" maxlength="30">
             <button class="btn green" type="submit">建立本人帳號</button><div class="out"></div>
           </form></details>`;
   blockIncompleteConsent(consent, $('#fr')); // 新增孩子要同意個資說明；範本還沒填完就先不能送（附錄第 96 點）
@@ -5480,14 +5497,14 @@ const ADMIN_PAGES = {
       <p class="muted small">同一個人可以在不同分團各有一個身分。${st.isOwner ? '' : '你可以設定服務員；總團、團長只有 admin 能指定。'}</p>
       ${bySec.map(([sec, list]) => `<h3>${esc(secFull(sec))}</h3>${list.map((x) => `<div class="list-row"><span class="grow"><span class="t">${esc(x.name)}</span> <span class="pill ${x.role === '服務員' ? 'st-進行中' : 'st-已頒發'}">${esc(roleName(x.role, x.section))}</span>${x.title && x.title !== x.role && x.title !== roleName(x.role, x.section) ? ' ' + esc(x.title) : ''}${x.owner ? ' <span class="pill st-未開始">admin</span>' : ''}${x.lineLinked ? ' <span class="s">LINE</span>' : ''}<br><span class="s">帳號 ${esc(x.username)}</span></span>
         ${x.owner && !st.isOwner ? '' : `<button class="btn ghost small" data-sf="${esc(x.accountId)}" data-k="${esc(x.key)}">管理</button>`}</div>`).join('')}`).join('') || '<p class="muted">還沒有任何身分。</p>'}</section>
-      <section class="card"><h2>產生邀請碼</h2><p class="muted small">邀請碼已指定分團與身分，對方到網站「登入 → 註冊新帳號 → 我有綁定碼」輸入就生效。</p>
+      <section class="card"><h2>產生邀請碼</h2><p class="muted small">邀請碼已指定分團與身分，對方到網站「登入 → 登入頁最下面的『我有綁定碼』」輸入就生效。</p>
         <form id="fi">${fields({})}<button class="btn" type="submit">產生邀請碼</button><div class="out"></div></form><div id="invOut"></div></section>
       <section class="card"><h2>指定身分給已註冊的帳號</h2><input type="search" id="q" placeholder="搜尋帳號、稱呼或孩子姓名"><div id="cands"></div></section>`;
     wireBack();
     bindForm($('#fi'), async (fd) => {
       const r = await api('inviteCreate', { role: fd.get('role'), section: fd.get('section'), title: fd.get('title'), name: fd.get('name') });
       const who = fd.get('role') === '總團' ? '總團' : secFull(fd.get('section')) + '／' + roleName(fd.get('role'), fd.get('section'));
-      const msg = `邀請您加入 22 團網站（${who}）：\n請到網站按「登入 → 註冊新帳號 → 我有綁定碼」，輸入：${r.code}\n（${fmtTime(r.expiresAt)} 前有效）`;
+      const msg = `邀請您加入 22 團網站（${who}）：\n請到網站按「登入 → 登入頁最下面的『我有綁定碼』」，輸入：${r.code}\n（${fmtTime(r.expiresAt)} 前有效）`;
       $('#invOut').innerHTML = `<div class="codebox">${esc(r.code)}</div><pre class="copytext">${esc(msg)}</pre><button class="btn alt" id="cpi">複製，用 LINE 傳給對方</button>`;
       $('#cpi').onclick = () => copyText(msg);
     });

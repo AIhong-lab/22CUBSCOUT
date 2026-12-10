@@ -227,6 +227,26 @@ const buttonContrast = () => {
     await wide.context.close();
   });
 
+  // ═════ 三之二、綠色主按鈕的焦點框（上線前最終檢查）：登入頁、訪客首頁用 Tab 走過，白底、米色底上都要看得到 ═════
+  await section('三之二 綠色主按鈕焦點框', async () => {
+    for (const hash of ['#login', '#home']) {
+      const { context, page } = await ctxOf({ width: 390, height: 844 });
+      await page.goto(PAGE + hash);
+      await page.locator(hash === '#login' ? '#f button[type=submit]' : '#homeQuick button').first().waitFor();
+      await page.waitForTimeout(300);
+      await page.evaluate(() => { document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0); });
+      const seen = await tabWalk(page, 30, () => true);
+      const main = seen.filter((f) => /\bbtn\b/.test(f.cls) && !/\b(alt|ghost|danger)\b/.test(f.cls) && !f.inHeader);
+      if (hash === '#login') assert.ok(main.length >= 1, hash + '：Tab 走得到綠色主按鈕 ' + JSON.stringify(seen.map((f) => f.who)));
+      // 輸入框的焦點是邊框變色加一圈底色（不是 outline），不在這裡量
+      const weak = seen.filter((f) => !/^(INPUT|SELECT|TEXTAREA):/.test(f.who) && (f.style === 'none' || f.width < 2 || f.ratio < 3));
+      assert.deepEqual(weak, [], hash + '：每個按鈕與連結（含綠色主按鈕）焦點框和底色對比至少 3:1');
+      assert.deepEqual(main.filter((f) => f.ratio < 3), [], hash + '：綠色主按鈕的焦點框');
+      if (hash === '#login') { await page.locator('#f button[type=submit]').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await shot(page, 'final-btn-focus'); }
+      await context.close();
+    }
+  });
+
   // ═════ 四、很長的稱呼：標題至少留著「22 團」，稱呼變成 …；五個字的稱呼完整顯示 ═════
   const titleInfo = () => {
     const h1 = document.getElementById('title'); const he = document.getElementById('hello');
