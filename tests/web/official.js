@@ -223,7 +223,8 @@ const SHOT = process.env.SHOT_DIR;
     const tbl = page.locator('#calList table.cal');
     await tbl.waitFor();
     assert.equal(await page.locator('#calAsk').count(), 0);
-    assert.equal(await tbl.locator('tbody tr').count(), 5);
+    assert.equal(await tbl.locator('tbody tr').count(), 4); // 五列裡團群寫「服務員」的那一列不放在官網（附錄第 121 點）
+    assert.ok(!/服務員/.test(await tbl.innerText()));
     assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '全部團群');
     const opts = await page.locator('#calFilter button').allInnerTexts();
     assert.ok(opts.includes('幼童軍') && opts[0] === '全部團群', opts.join(','));
@@ -246,9 +247,12 @@ const SHOT = process.env.SHOT_DIR;
     await tbl.waitFor();
     assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '幼童軍');
     await page.locator('#calFilter button', { hasText: '全部團群' }).click();
-    assert.equal(await tbl.locator('tbody tr').count(), 5);
+    assert.equal(await tbl.locator('tbody tr').count(), 4);
     // 首頁：近期行事曆是試算表的；活動報名只能看、沒有報名按鈕
     await page.goto(BASE);
+    // 一打開是這個月（附錄第 121 點）；這個月沒有活動時按「看 ○ 月」到下一場
+    await page.locator('#homeCal .mcal-t').waitFor();
+    if (await page.locator('#homeCal .mcal-next button').count()) await page.locator('#homeCal .mcal-next button').click();
     await page.locator('#homeCal .row').first().waitFor();
     assert.match(await page.locator('#homeCal').innerText(), /七星山/);
     await page.locator('#homeEvents .event').first().waitFor();

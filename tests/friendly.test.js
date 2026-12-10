@@ -51,7 +51,7 @@ test('官網：副標、加入的四個步驟、第一次來體驗（在加入�
   assert.match(join, /<section id="welcome"><h2>第一次來體驗<\/h2>/);
   WELCOME_CARDS.forEach(([t]) => assert.ok(join.includes(`<h3>${t}</h3>`), t));
   assert.equal(join.split('<div class="card wcard">').length - 1, 2);
-  ['先聊聊</b>：留個訊息告訴我們孩子幾歲，我們會幫您找適合的分團。', '來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。',
+  ['先聊聊</b>：<span id="joinHow">先和我們聯絡</span>，告訴我們孩子幾歲、讀幾年級，我們會幫您找適合的分團。', '來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。',
     '線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。', '正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。'].forEach((t) => assert.ok(join.includes(t), t));
   assert.match(join, /id="joinSignup" href="\.\.\/web\/#signup">註冊新帳號<\/a><a class="btn s" id="joinLogin" href="\.\.\/web\/#login">登入<\/a>/, '登入、註冊拆成兩顆');
   assert.ok(siteJs.includes('花絮整理中，下次活動後會放上來。'));

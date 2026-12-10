@@ -178,7 +178,6 @@ env.drive.calFiles = { [GID]: { mime: 'application/vnd.google-apps.spreadsheet',
     await page.goto(BASE + 'join/');
     await page.locator('#infoCard:not([hidden])').waitFor();
     assert.match(await page.locator('#joinHow').innerText(), /聯絡與集會資訊.*FB 粉絲專頁可以私訊/);
-    assert.equal(await page.locator('#joinHow a').getAttribute('href'), '#infoCard');
     await context.close();
     // 進程頁第一次打開、後端回得慢：5 秒後有說明和「再試一次」；資料到了就換成內容
     const slow = await ctxOf({ width: 390, height: 900 });

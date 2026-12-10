@@ -326,7 +326,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       set('#infoFb', fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : '');
       $('#infoCard').hidden = !info.length && !fb;
       // 加入步驟第 1 步：有聯絡方式時直接說去哪裡找（附錄第 121 點）
-      if ($('#joinHow') && (info.length || fb)) set('#joinHow', '用這一頁最下面「<a href="#infoCard">聯絡與集會資訊</a>」的方式找我們' + (fb ? '（FB 粉絲專頁可以私訊）' : ''));
+      if ($('#joinHow') && (info.length || fb)) set('#joinHow', '用這一頁最下面「聯絡與集會資訊」的方式找我們' + (fb ? '（FB 粉絲專頁可以私訊）' : ''));
     }
     // 註冊教學「還沒入團的家長」：有勾顯示的聯絡方式才帶出來
     const rc = $('#regContact'), contact = shownInfo(o, ['contact'])[0];
