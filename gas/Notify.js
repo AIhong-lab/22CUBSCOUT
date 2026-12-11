@@ -10,7 +10,7 @@
 var NOTIFY_AFTER = {
   // 補登頒章不在這裡：SPEC 7.6「補登不觸發任何推播」（附錄第 78 點）；之後的每日排程照常重算
   signoff: false, signoffRevoke: false, award: false, awardRevoke: false, awardEdit: false,
-  attendanceSave: false, cubLeave: false, cubJoin: false, reportReview: false, itemSave: true, itemToggle: true, settingsSave: true
+  attendanceSave: false, cubLeave: false, cubJoin: false, cubRejoin: false, reportReview: false, itemSave: true, itemToggle: true, settingsSave: true
 };
 
 /**
@@ -53,12 +53,21 @@ function webUrl_() {
   return DEFAULT_WEB_URL;
 }
 /** 達標通知只推給該分團已連結 LINE 的團長、服務員（附錄第 73 點⑳） */
-function linkedLineIds_(section) { return loadAdmins_(section || Logic.DEFAULT_SECTION).map(function (a) { return a.lineUserId; }).filter(String); }
+function linkedLineIds_(section) {
+  var on = activeAccountIds_();
+  return loadAdmins_(section || Logic.DEFAULT_SECTION).filter(function (a) { return on[a.accountId]; }).map(function (a) { return a.lineUserId; }).filter(String);
+}
+/** 啟用中的帳號（停用的人不再收到 LINE 通知；2026-12-11 團長問「離團又回來」） */
+function activeAccountIds_() {
+  var m = {};
+  loadAccounts_().forEach(function (a) { if (a.status === '啟用') m[a.accountId] = true; });
+  return m;
+}
 /** 系統告警（如備份失敗）推給已連結 LINE 的團長與總團 */
 function linkedLeaderLineIds_() {
-  var seen = {}, ids = [];
+  var seen = {}, ids = [], on = activeAccountIds_();
   loadAdminRows_().forEach(function (a) {
-    if ((a.role === Logic.ROLE.LEADER || a.role === Logic.CENTRAL) && a.lineUserId && !seen[a.lineUserId]) {
+    if ((a.role === Logic.ROLE.LEADER || a.role === Logic.CENTRAL) && a.lineUserId && on[a.accountId] && !seen[a.lineUserId]) {
       seen[a.lineUserId] = true;
       ids.push(a.lineUserId);
     }

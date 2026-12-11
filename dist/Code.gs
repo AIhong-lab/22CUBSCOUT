@@ -710,6 +710,8 @@ var Logic = (function () {
   var GRADUATED = '升團';
   /** 離團的原因（附錄第 69 點）：狀態維持「離團」，原因另外記 */
   var LEAVE_REASONS = ['不續團', '退團', '其他'];
+  /** 離開 22 團的狀態（離團、升團）：可以復團、可以做個資處理（2026-12-11 團長問「離團又回來」） */
+  function isLeftStatus(status) { var s = clean(status); return s === '離團' || s === GRADUATED; }
   /** 正副小隊長：狼級以上才能擔任 */
   var CUB_ROLES = ['小隊長', '副小隊長'];
   var ROLE_LEVELS = ['狼', '鹿', '豹'];
@@ -1791,6 +1793,9 @@ var Logic = (function () {
     for (var i = 1; i < cubRows.length; i++) if (clean(cubRows[i][0]) === cubId) { cubRowIdx = i; break; }
     if (cubRowIdx < 0) return { ok: false, error: '找不到這位小狼' };
     var cubName = clean(cubRows[cubRowIdx][1]);
+    // 只處理已經離開的團員（已匿名的還可以再完全刪除）：在團的孩子按錯就救不回來
+    var cubStatus = clean(cubRows[cubRowIdx][7]);
+    if (!isLeftStatus(cubStatus) && cubStatus !== '已匿名') return { ok: false, error: '這位團員還在團，請先「標記離團」，再做個資處理。' };
     var del = {}, upd = {}, counts = {};
 
     function rowsOf(sheet) {
@@ -2230,7 +2235,7 @@ var Logic = (function () {
     hashPassword: hashPassword, verifyPassword: verifyPassword, constantTimeEqual: constantTimeEqual, isSessionValid: isSessionValid, isTempCodeValid: isTempCodeValid,
     isLocked: isLocked, isGlobalBindLocked: isGlobalBindLocked,
     latestConsentVersion: latestConsentVersion, needsReconsent: needsReconsent,
-    TRIAL: TRIAL, GRADUATED: GRADUATED, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
+    TRIAL: TRIAL, GRADUATED: GRADUATED, isLeftStatus: isLeftStatus, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
     HONOR_TYPES: HONOR_TYPES, HONOR_CERT: HONOR_CERT, HONOR_KINDS: HONOR_KINDS, HONOR_STATUS: HONOR_STATUS, HONOR_RATE: HONOR_RATE, honorPeriod: honorPeriod, honorPeriodOfKey: honorPeriodOfKey, honorPrevPeriod: honorPrevPeriod, honorTotals: honorTotals, honorGradeGrant: honorGradeGrant, honorAttended: honorAttended, isHonorPhoto: isHonorPhoto,
     IDENTITY: IDENTITY, validateChildNames: validateChildNames, recentRequestAccounts: recentRequestAccounts,
     PERM_LEVELS: PERM_LEVELS, PERM_FEATURES: PERM_FEATURES, defaultPermRows: defaultPermRows, parsePermRules: parsePermRules, validatePermUpdate: validatePermUpdate, allowsFeature: allowsFeature, resolvePermissions: resolvePermissions,
@@ -2381,7 +2386,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-11b';
+var APP_VERSION = '2026-12-11c';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3884,6 +3889,8 @@ function buildCubView_(cub, today) {
     cub: {
       cubId: cub.cubId, name: cub.name, squad: cub.squad, joinDate: cub.joinDate,
       tenure: Logic.tenure(cub.joinDate, today).text, currentLevel: progress.currentLevel || '', status: cub.status === Logic.TRIAL ? Logic.TRIAL : '', trialStart: cub.trialStart,
+      // 已離團（2026-12-11）：家長畫面標示「已離團」，不要看起來像一般團員
+      left: Logic.isLeftStatus(cub.status), leftDate: Logic.isLeftStatus(cub.status) ? cub.leftDate : '',
       role: cub.role, squadStaff: squadStaffNames_(cub.squad, cub.section), section: cub.section
     },
     hasProgress: hasProgress, levels: Logic.levelsOf(cub.section), history: cubHistory_(cub),
@@ -4205,6 +4212,8 @@ function registerAdmin_(name, permission, fn) {
 function adminNames_() {
   var m = {};
   loadAdminRows_().forEach(function (a) { if (!m[a.accountId]) m[a.accountId] = a.name; });
+  // 職務拿掉後管理員列就沒了：改用帳號稱呼，以前簽的核才不會變空白（2026-12-11 團長問「離團又回來」）；帳號刪除的仍是空白
+  loadAccounts_().forEach(function (a) { if (!m[a.accountId] && a.nickname) m[a.accountId] = a.nickname; });
   return m;
 }
 /** 目前分團的管理員：帳號ID → 姓名（小隊輔只能選這些人） */
@@ -4454,6 +4463,11 @@ registerAdmin_('cubSave', 'manageCubs', function (req, who) {
       updateRows_(SHEET.CUBS, [{ row: existingCub._row, values: row }]);
       logOp_(who.account.accountId, '編輯小狼', existingCub.cubId, before, [row[1], row[2], dateStr_(row[3]), dateStr_(row[9])].join('／'));
       return { cubId: existingCub.cubId };
+    }
+    // 同名的離團團員：可能是同一個孩子回來，先提醒改用「復團」（2026-12-11 團長問「離團又回來」）
+    var norm = function (n) { return Logic.clean(n).replace(/\s+/g, ''); };
+    if (!req.confirm && secCubs_().some(function (c) { return Logic.isLeftStatus(c.status) && norm(c.name) === norm(name); })) {
+      return { needConfirm: true, warnings: [leftSameWarning_([name])] };
     }
     var id = newId_('C', loadCubs_().map(function (c) { return c.cubId; }));
     var code = Logic.generateCode(settings['綁定碼長度'], randInt_, allCodes_());
@@ -5465,7 +5479,8 @@ registerAdmin_('ownerResign', 'manageHandover', function (req, who) {
 
 registerAdmin_('requestList', 'reviewRequests', function () {
   var accounts = accountsById_();
-  var cubs = secCubs_().filter(function (c) { return c.status === '在團' || c.status === Logic.TRIAL; });
+  var all = secCubs_(), cubs = all.filter(function (c) { return c.status === '在團' || c.status === Logic.TRIAL; });
+  var left = all.filter(function (c) { return Logic.isLeftStatus(c.status); });
   var adminIds = {};
   loadAdmins_().forEach(function (a) { adminIds[a.accountId] = true; });
   var items = loadRequests_().filter(function (r) { return r.status === '待審核' && requestVisible_(r); }).sort(function (a, b) { return a.at - b.at; }).map(function (r) {
@@ -5474,7 +5489,9 @@ registerAdmin_('requestList', 'reviewRequests', function () {
       requestId: r.requestId, type: r.type, name: r.name, at: r.at ? new Date(r.at).toISOString() : '', section: r.section,
       nickname: acc.nickname || '（帳號已刪除）', username: acc.username || '', isAdmin: !!adminIds[r.accountId],
       // 同名的在團小狼（例如爸爸媽媽各自註冊同一個孩子），審核時建議直接連結
-      sameName: r.type === '孩子' ? cubs.filter(function (c) { return c.name === r.name; }).map(function (c) { return c.cubId; }) : []
+      sameName: r.type === '孩子' ? cubs.filter(function (c) { return c.name === r.name; }).map(function (c) { return c.cubId; }) : [],
+      // 同名的離團團員：可能是同一個孩子回來，請團長先到團員名單「復團」，再選「連結」
+      leftSame: r.type === '孩子' ? left.filter(function (c) { return c.name === r.name; }).map(function (c) { return { cubId: c.cubId, leftDate: c.leftDate }; }) : []
     };
   });
   return {
@@ -5542,8 +5559,11 @@ registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
  * - preview：只回傳「會怎麼處理」，不寫入（核准前讓團長確認將連結的名單）。
  */
 function planApproveBatch_(ids, linkSame) {
-  var byName = {}, seenNew = {}, plan = [];
-  secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (byName[c.name] = byName[c.name] || []).push(c); });
+  var byName = {}, leftName = {}, seenNew = {}, plan = [];
+  secCubs_().forEach(function (c) {
+    if (c.status === '在團' || c.status === Logic.TRIAL) (byName[c.name] = byName[c.name] || []).push(c);
+    else if (Logic.isLeftStatus(c.status)) leftName[c.name] = true;
+  });
   var reqs = loadRequests_(), accs = accountsById_(), nickOf = {};
   ids.forEach(function (id) {
     var r = reqs.filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
@@ -5558,6 +5578,7 @@ function planApproveBatch_(ids, linkSame) {
     if (same.length === 1 && linkSame) { plan.push({ requestId: id, name: name, action: 'link', cubId: same[0].cubId, cubName: same[0].name, squad: same[0].squad || '', status: same[0].status }); return; }
     if (same.length > 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '有 ' + same.length + ' 位同名的團員，請個別處理' }); return; }
     if (same.length === 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '已經有同名的團員，請個別處理（新增或連結）' }); return; }
+    if (leftName[name]) { plan.push({ requestId: id, name: name, action: 'skip', reason: '有同名的離團團員；如果是同一位回來，請先到團員名單按「復團」，再個別連結' }); return; }
     if (seenNew[name]) { plan.push({ requestId: id, name: name, action: 'skip', reason: '同一批裡有同名的申請，請個別處理' }); return; }
     seenNew[name] = true;
     plan.push({ requestId: id, name: name, action: 'new' });
@@ -6277,8 +6298,13 @@ registerAdmin_('cubImport', 'manageCubs', function (req, who) {
     var settings = loadSettings_().values, squads = squadListOf_(), today = today_();
     var norm = function (n) { return Logic.clean(n).replace(/\s+/g, ''); };
     var existing = {};
-    secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (existing[norm(c.name)] = existing[norm(c.name)] || []).push(c); });
-    var pendingNames = {};
+    // 同名的離團團員（2026-12-11 團長問「離團又回來」）：可能是同一個孩子回來，提醒改用「復團」，不要建成另一個人
+    var leftNames = {};
+    secCubs_().forEach(function (c) {
+      if (c.status === '在團' || c.status === Logic.TRIAL) (existing[norm(c.name)] = existing[norm(c.name)] || []).push(c);
+      else if (Logic.isLeftStatus(c.status)) leftNames[norm(c.name)] = true;
+    });
+    var pendingNames = {}, leftSame = [];
     loadRequests_().forEach(function (r) { if (r.status === '待審核' && r.type !== '服務員' && r.section === curSec_() && r.name) pendingNames[norm(r.name)] = true; });
     var errors = [], skipped = [], pending = [], parsed = [], seen = {};
     lines.forEach(function (line, i) {
@@ -6303,13 +6329,17 @@ registerAdmin_('cubImport', 'manageCubs', function (req, who) {
         return;
       }
       if (pendingNames[norm(name)]) pending.push(name);
+      if (leftNames[norm(name)]) leftSame.push(name);
       parsed.push([name, squad, date]);
     });
     if (errors.length) throw new ApiError(ERR.BAD_INPUT, errors.join('\n'));
-    if (req.dryRun) return { dryRun: true, added: parsed.length, skipped: skipped, pending: pending };
-    if (skipped.length && !req.confirm) {
-      return { needConfirm: true, warnings: ['以下 ' + skipped.length + ' 位已經在名單上（多半是家長先註冊、團長核准時建立的），這次會略過，不會重複建檔：' +
-        skipped.map(function (x) { return x.name; }).join('、') + '。', '小隊或入團日和名單不同的，匯入後請到團員名單修改。'] };
+    if (req.dryRun) return { dryRun: true, added: parsed.length, skipped: skipped, pending: pending, leftSame: leftSame };
+    if ((skipped.length || leftSame.length) && !req.confirm) {
+      var warnings = [];
+      if (skipped.length) warnings.push('以下 ' + skipped.length + ' 位已經在名單上（多半是家長先註冊、團長核准時建立的），這次會略過，不會重複建檔：' +
+        skipped.map(function (x) { return x.name; }).join('、') + '。', '小隊或入團日和名單不同的，匯入後請到團員名單修改。');
+      if (leftSame.length) warnings.push(leftSameWarning_(leftSame));
+      return { needConfirm: true, warnings: warnings };
     }
     var ids = loadCubs_().map(function (c) { return c.cubId; }), codes = allCodes_(), rows = [];
     parsed.forEach(function (p) {
@@ -6319,9 +6349,14 @@ registerAdmin_('cubImport', 'manageCubs', function (req, who) {
     });
     if (rows.length) appendRows_(SHEET.CUBS, rows);
     logOp_(who.account.accountId, '批次匯入團員', rows.length + ' 位' + (skipped.length ? '（略過已在名單上的 ' + skipped.length + ' 位）' : ''), '', '');
-    return { added: rows.length, skipped: skipped, pending: pending };
+    return { added: rows.length, skipped: skipped, pending: pending, leftSame: leftSame };
   });
 });
+
+/** 同名離團團員的提醒（cubImport、cubSave 共用） */
+function leftSameWarning_(names) {
+  return '名單上已經有同名、已離團的團員：' + names.join('、') + '。如果是同一個孩子回來，請按「取消」，到團員名單（狀態選「離團」）打開他，按「⋯ → 復團」，以前的出席、進程和章都會接上；確定是不同的人才繼續。';
+}
 
 // ───────────── 家長線上請假（只能幫自己綁定的孩子、只能請今天以後的集會） ─────────────
 
@@ -6646,6 +6681,39 @@ registerAdmin_('cubPromote', 'manageCubs', function (req, who) {
     appendRows_(SHEET.PROMOTIONS, [[cub.cubId, cub.section, to, date, cub.joinDate, cub.squad, oldRole, who.account.accountId, new Date()]]);
     logOp_(who.account.accountId, '升團', cub.cubId, cub.section, to + ' ' + date);
     return { toSection: to };
+  });
+});
+
+// ───────────── 復團（2026-12-11 團長問「如果那個人離團又回來呢」） ─────────────
+
+/**
+ * 復團：離團（或升團離開 22 團）的團員回來，用同一筆資料改回「在團」，團員ID、家長綁定、以前的出席、進程、章、登記都接得上。
+ * 由原分團的團長操作（findCub_ 只找目前分團）；年紀大了要回到後面的分團時帶 toSection（只能原分團或更後面）。
+ * 入團日＝復團日（和升團一樣，年資與出席從回來那天算）；原本的入團日、離團日、離開原因寫進操作紀錄。
+ * 舊綁定碼離團時已失效，這裡重新產生一組；已綁定的家長不受影響。已匿名的團員不能復團（名字已經清掉）。
+ */
+registerAdmin_('cubRejoin', 'manageCubs', function (req, who) {
+  var date = requireDate_(Logic.clean(req.date) || today_(), '復團日');
+  if (date > today_()) throw new ApiError(ERR.BAD_INPUT, '復團日不可晚於今天。');
+  return withLock_(function () {
+    var cub = findCub_(req.cubId);
+    if (!Logic.isLeftStatus(cub.status)) throw new ApiError(ERR.BAD_INPUT, cub.status === '已匿名' ? '這位團員的個資已經處理過，不能復團，請新增團員。' : '只有離團的團員可以復團。');
+    if (cub.leftDate && date < cub.leftDate) throw new ApiError(ERR.BAD_INPUT, '復團日不可早於離團日（' + cub.leftDate + '）。');
+    var to = Logic.clean(req.toSection) ? Logic.clean(req.toSection) : cub.section;
+    if (!Logic.isSection(to) || Logic.SECTIONS.indexOf(to) < Logic.SECTIONS.indexOf(cub.section)) throw new ApiError(ERR.BAD_INPUT, '復團只能回到原分團，或回到後面的分團。');
+    var settings = loadSettings_().values;
+    var row = cubRow_(cub), moved = to !== cub.section;
+    if (moved || (row[2] && squadListOf_().indexOf(Logic.clean(row[2])) < 0)) row[2] = '';
+    row[3] = date;
+    row[5] = Logic.generateCode(settings['綁定碼長度'], randInt_, allCodes_());
+    row[6] = settings['綁定碼可用次數'];
+    row[7] = '在團'; row[8] = ''; row[9] = ''; row[10] = ''; row[11] = to; row[12] = '';
+    if (moved) row[4] = Logic.currentLevelOf(loadAwards_().filter(function (a) { return a.cubId === cub.cubId; }), to);
+    updateRows_(SHEET.CUBS, [{ row: cub._row, values: row }]);
+    if (moved) appendRows_(SHEET.PROMOTIONS, [[cub.cubId, cub.section, to, date, cub.joinDate, cub.squad, '', who.account.accountId, new Date()]]);
+    logOp_(who.account.accountId, '復團', cub.cubId, cub.status + ' ' + cub.leftDate + '（入團 ' + cub.joinDate + (cub.leaveReason ? '，' + cub.leaveReason : '') + '）',
+      '在團 ' + date + (moved ? '（回到' + to + '）' : ''));
+    return { section: to, code: row[5], moved: moved };
   });
 });
 
@@ -8602,7 +8670,7 @@ registerAdmin_('cubExport', 'viewOverview', function (req) {
 var NOTIFY_AFTER = {
   // 補登頒章不在這裡：SPEC 7.6「補登不觸發任何推播」（附錄第 78 點）；之後的每日排程照常重算
   signoff: false, signoffRevoke: false, award: false, awardRevoke: false, awardEdit: false,
-  attendanceSave: false, cubLeave: false, cubJoin: false, reportReview: false, itemSave: true, itemToggle: true, settingsSave: true
+  attendanceSave: false, cubLeave: false, cubJoin: false, cubRejoin: false, reportReview: false, itemSave: true, itemToggle: true, settingsSave: true
 };
 
 /**
@@ -8645,12 +8713,21 @@ function webUrl_() {
   return DEFAULT_WEB_URL;
 }
 /** 達標通知只推給該分團已連結 LINE 的團長、服務員（附錄第 73 點⑳） */
-function linkedLineIds_(section) { return loadAdmins_(section || Logic.DEFAULT_SECTION).map(function (a) { return a.lineUserId; }).filter(String); }
+function linkedLineIds_(section) {
+  var on = activeAccountIds_();
+  return loadAdmins_(section || Logic.DEFAULT_SECTION).filter(function (a) { return on[a.accountId]; }).map(function (a) { return a.lineUserId; }).filter(String);
+}
+/** 啟用中的帳號（停用的人不再收到 LINE 通知；2026-12-11 團長問「離團又回來」） */
+function activeAccountIds_() {
+  var m = {};
+  loadAccounts_().forEach(function (a) { if (a.status === '啟用') m[a.accountId] = true; });
+  return m;
+}
 /** 系統告警（如備份失敗）推給已連結 LINE 的團長與總團 */
 function linkedLeaderLineIds_() {
-  var seen = {}, ids = [];
+  var seen = {}, ids = [], on = activeAccountIds_();
   loadAdminRows_().forEach(function (a) {
-    if ((a.role === Logic.ROLE.LEADER || a.role === Logic.CENTRAL) && a.lineUserId && !seen[a.lineUserId]) {
+    if ((a.role === Logic.ROLE.LEADER || a.role === Logic.CENTRAL) && a.lineUserId && on[a.accountId] && !seen[a.lineUserId]) {
       seen[a.lineUserId] = true;
       ids.push(a.lineUserId);
     }

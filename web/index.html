@@ -920,7 +920,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-11b';
+const APP_VERSION = '2026-12-11c';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -2037,6 +2037,8 @@ const importSkipText = (r) => {
     if (df.length) t += `\n其中小隊或入團日和名單不同，請到團員名單修改：${df.map((x) => `${x.name}（現在：${x.existingSquad || '未分小隊'}、${x.status === '體驗' ? '體驗中' : x.existingJoinDate || '沒有入團日'}；名單：${x.squad || '未分小隊'}、${x.joinDate}）`).join('；')}。`;
   }
   if (pd.length) t += `\n${pd.join('、')} 的家長已經送出申請、還在等審核：匯入後到「帳號申請」選「連結到現有團員」，不要再新增。`;
+  const ls = r.leftSame || [];
+  if (ls.length) t += `\n${ls.join('、')} 和已離團的團員同名：如果是同一個孩子回來，請到團員名單幫他「復團」，不要新增成另一個人。`;
   return t;
 };
 const importSkipHtml = (r) => `<p class="prose" id="importSkip">${esc(importSkipText(r).trim())}</p>`;
@@ -2998,7 +3000,7 @@ function viewHomeBasic(d) {
   $app.innerHTML = `${hiHtml()}<section class="card hero"><div class="top"><div class="avatar">${t ? '體驗' : secMark(sec)}</div>
       <div class="grow"><div class="name">${esc(c.name)}</div>
         <div class="sub">${esc(secFull(sec))}${c.squad ? '・' + esc(c.squad) : ''}${t ? '・體驗中' : c.joinDate ? '・入團 ' + fmtDate(c.joinDate) : ''}</div>
-        ${c.tenure && !t ? `<div class="sub">在團時間 ${esc(c.tenure)}${c.role ? '・' + esc(c.role) : ''}</div>` : ''}
+        ${c.left ? `<div class="sub" data-left>已離團${c.leftDate ? '（' + fmtDate(c.leftDate) + '）' : ''}，以前的紀錄都還在</div>` : c.tenure && !t ? `<div class="sub">在團時間 ${esc(c.tenure)}${c.role ? '・' + esc(c.role) : ''}</div>` : ''}
         ${(c.squadStaff || []).length ? `<div class="sub">小隊輔：${esc(c.squadStaff.join('、'))}</div>` : ''}</div></div>
       <div class="stats3">${t ? `<div><b>${t.count}／${t.need}</b>一般團集會</div>` : `<div><b>${d.attendance.counts.attended}</b>出席</div>`}<div><b>${d.attendance.counts.leave}</b>請假</div><div><b>${d.attendance.rate ? esc(d.attendance.rate.text) : '－'}</b>出席率</div></div></section>
     ${nextMeetHtml(d)}
@@ -3225,7 +3227,7 @@ function viewHome(d) {
       <div class="top"><div class="avatar">${av}</div>
         <div class="grow"><div class="name">${esc(c.name)}</div>
           <div class="sub">${esc(c.squad || '')}${c.squad ? '・' : ''}入團 ${fmtDate(c.joinDate)}</div>
-          <div class="sub">在團時間 ${esc(c.tenure)}${c.role ? '・' + esc(c.role) : ''}</div>
+          ${c.left ? `<div class="sub" data-left>已離團${c.leftDate ? '（' + fmtDate(c.leftDate) + '）' : ''}，以前的紀錄都還在</div>` : `<div class="sub">在團時間 ${esc(c.tenure)}${c.role ? '・' + esc(c.role) : ''}</div>`}
           ${(c.squadStaff || []).length ? `<div class="sub">小隊輔：${esc(c.squadStaff.join('、'))}</div>` : ''}
           <span class="levelchip">${c.currentLevel ? '目前級別：' + esc(lvName(c.currentLevel)) : '還沒有級別，正在做第一步：' + esc(lvName(lvs()[0]))}</span></div></div>
       <div class="stats3"><div><b>${nowLv ? nowLv.done + '／' + nowLv.total : stars}</b>${nowLv ? esc(lvName(nowLv.unit)) + '進度' : K('已完成項目', '收集的星星')}</div>${hasBadges() ? `<div><b>${got.filter((u) => u.category === '技能章').length}</b>${esc(BL())}</div>` : ''}<div><b>${d.attendance.rate ? esc(d.attendance.rate.text) : d.attendance.counts.attended + ' 次'}</b>${d.attendance.rate ? '出席率' : '出席'}</div></div>
@@ -4498,6 +4500,7 @@ const ADMIN_PAGES = {
         <div class="muted small">${r.type === '本人' ? '本人自己註冊（核准後綁定為本人）' : '申請人：' + esc(r.nickname)}（帳號 ${esc(r.username)}）・${fmtTime(Date.parse(r.at))}</div>
         ${assignBox(r)}
         ${r.sameName.length ? '<div class="msg warn small">已經有同名的團員，可能是爸爸或媽媽已經申請過，建議選「連結到現有團員」。</div>' : ''}
+        ${!r.sameName.length && (r.leftSame || []).length ? '<div class="msg warn small" data-leftsame>有同名、已離團的團員。如果是同一個孩子回來，請先到團員名單打開他，按「⋯ → 復團」，再回來選「連結到現有團員」。</div>' : ''}
         <div class="chips"><label class="check" style="margin:4px 12px 4px 0"><input type="radio" name="mode-${esc(r.requestId)}" value="new" ${r.sameName.length ? '' : 'checked'}> 新增團員（直接入團）</label>
           <label class="check" style="margin:4px 12px 4px 0"><input type="radio" name="mode-${esc(r.requestId)}" value="trial"> 新增為體驗者</label>
           <label class="check" style="margin:4px 0"><input type="radio" name="mode-${esc(r.requestId)}" value="link" ${r.sameName.length ? 'checked' : ''} ${d.cubs.length ? '' : 'disabled'}> 連結到現有團員</label></div>
@@ -4833,7 +4836,7 @@ const ADMIN_PAGES = {
       bindForm($('#fim', sh), async (fd) => {
         const r = await withConfirm('cubImport', { lines: fd.get('lines') }); if (!r) return; close(); toast(`已匯入 ${r.added} 位`);
         goAdmin('cubs', { squad: st.squad, status: '在團', sort: st.sort });
-        if ((r.skipped || []).length || (r.pending || []).length) openSheet(`<h2>匯入結果</h2>${importSkipHtml(r)}`);
+        if ((r.skipped || []).length || (r.pending || []).length || (r.leftSame || []).length) openSheet(`<h2>匯入結果</h2>${importSkipHtml(r)}`);
       });
     });
     if (st.edit) leaveGuard = Object.assign(() => !dirtyN() || confirm('名單的修改還沒儲存，確定要離開嗎？'), { dirty: () => dirtyN() > 0 });
@@ -4871,7 +4874,8 @@ const ADMIN_PAGES = {
     wireBack(params.cubId ? { name: 'cub', params: { cubId: params.cubId } } : null);
     $('#toSq').onclick = () => goAdmin('squads');
     bindForm($('#f'), async (fd) => {
-      const r = await api('cubSave', { cubId: params.cubId, trial, name: fd.get('name'), squad: fd.get('squad'), joinDate: fd.get('joinDate'), trialStart: fd.get('trialStart') });
+      const r = await withConfirm('cubSave', { cubId: params.cubId, trial, name: fd.get('name'), squad: fd.get('squad'), joinDate: fd.get('joinDate'), trialStart: fd.get('trialStart') });
+      if (!r) return;
       toast(params.cubId ? '已儲存' : trial ? '已新增體驗者' : '已新增，綁定碼已產生');
       goAdmin('cub', { cubId: r.cubId, tab: params.cubId ? undefined : 'bind' });
     });
@@ -4930,7 +4934,7 @@ const ADMIN_PAGES = {
           <div class="pop" id="morePop" hidden>
             ${L && c.status === '在團' ? '<button id="role">設定職務</button>' : ''}
             ${L && c.status === '在團' && SECTIONS[SECTIONS.indexOf(c.section || '小狼') + 1] ? `<button id="promote">升團到${esc(secFull(SECTIONS[SECTIONS.indexOf(c.section || '小狼') + 1]))}</button>` : ''}
-            ${L && (c.status === '在團' || c.status === '體驗') ? '<button class="dg" id="leave">標記離團</button>' : ''}${L && c.status !== '已匿名' ? '<button class="dg" id="priv">個資處理</button>' : ''}</div></div>` : ''}</div>
+            ${L && (c.status === '在團' || c.status === '體驗') ? '<button class="dg" id="leave">標記離團</button>' : ''}${L && (c.status === '離團' || c.status === '升團') ? '<button id="rejoin">復團</button>' : ''}${L && (c.status === '離團' || c.status === '升團') ? '<button class="dg" id="priv">個資處理</button>' : ''}</div></div>` : ''}</div>
       ${c.status === '體驗' && d.trial ? `<section class="card"><h2>體驗者</h2>
         <p>一般團集會出席 <b>${d.trial.count}／${d.trial.need}</b> 次${d.trial.ready ? '（已滿，可以入團）' : ''}。大活動不算。</p>
         <div class="bar ${d.trial.ready ? 'full' : ''}"><span style="width:${Math.min(100, Math.round(d.trial.count / d.trial.need * 100))}%"></span></div>
@@ -4976,6 +4980,21 @@ const ADMIN_PAGES = {
         <form id="fpm"><label>升團日（例如團慶那一天）</label><input type="date" name="date" value="${todayStr()}" required>
         <button class="btn" type="submit">確定升團</button><div class="out"></div></form>`, (sh, close) => {
         bindForm($('#fpm', sh), async (fd) => { const r = await api('cubPromote', { cubId: c.cubId, date: fd.get('date') }); close(); toast('已升團到' + secFull(r.toSection)); goAdmin('cubs'); });
+      });
+    });
+    on('#rejoin', () => {
+      // 復團（2026-12-11 團長問「離團又回來」）：同一筆資料改回在團，可以回到原分團或後面的分團
+      const here = SECTIONS.indexOf(c.section || '小狼');
+      const opts = SECTIONS.slice(here).map((s, i) => `<option value="${esc(s)}" ${i === 0 ? 'selected' : ''}>${esc(secFull(s))}${i === 0 ? '（原分團）' : ''}</option>`).join('');
+      openSheet(`<h2>復團</h2><p class="muted small">「${esc(c.name)}」回到 22 團：用同一筆資料改回在團，以前的出席、進程、章和家長綁定都接得上。入團日＝復團日，會重新產生一組綁定碼。年紀大了要到後面的分團，請選那個分團。</p>
+        <form id="frj"><label>回到哪個分團</label><select class="full" name="toSection">${opts}</select>
+        <label>復團日</label><input type="date" name="date" value="${todayStr()}" max="${todayStr()}" required>
+        <button class="btn" type="submit">確定復團</button><div class="out"></div></form>`, (sh, close) => {
+        bindForm($('#frj', sh), async (fd) => {
+          const r = await api('cubRejoin', { cubId: c.cubId, date: fd.get('date'), toSection: fd.get('toSection') }); close();
+          toast(r.moved ? '已復團到' + secFull(r.section) : '已復團');
+          if (r.moved) goAdmin('cubs'); else goAdmin('cub', { cubId: c.cubId, tab: 'bind' });
+        });
       });
     });
     on('#leave', () => {

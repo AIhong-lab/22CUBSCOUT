@@ -788,6 +788,8 @@ function buildCubView_(cub, today) {
     cub: {
       cubId: cub.cubId, name: cub.name, squad: cub.squad, joinDate: cub.joinDate,
       tenure: Logic.tenure(cub.joinDate, today).text, currentLevel: progress.currentLevel || '', status: cub.status === Logic.TRIAL ? Logic.TRIAL : '', trialStart: cub.trialStart,
+      // 已離團（2026-12-11）：家長畫面標示「已離團」，不要看起來像一般團員
+      left: Logic.isLeftStatus(cub.status), leftDate: Logic.isLeftStatus(cub.status) ? cub.leftDate : '',
       role: cub.role, squadStaff: squadStaffNames_(cub.squad, cub.section), section: cub.section
     },
     hasProgress: hasProgress, levels: Logic.levelsOf(cub.section), history: cubHistory_(cub),

@@ -703,6 +703,8 @@ var Logic = (function () {
   var GRADUATED = '升團';
   /** 離團的原因（附錄第 69 點）：狀態維持「離團」，原因另外記 */
   var LEAVE_REASONS = ['不續團', '退團', '其他'];
+  /** 離開 22 團的狀態（離團、升團）：可以復團、可以做個資處理（2026-12-11 團長問「離團又回來」） */
+  function isLeftStatus(status) { var s = clean(status); return s === '離團' || s === GRADUATED; }
   /** 正副小隊長：狼級以上才能擔任 */
   var CUB_ROLES = ['小隊長', '副小隊長'];
   var ROLE_LEVELS = ['狼', '鹿', '豹'];
@@ -1784,6 +1786,9 @@ var Logic = (function () {
     for (var i = 1; i < cubRows.length; i++) if (clean(cubRows[i][0]) === cubId) { cubRowIdx = i; break; }
     if (cubRowIdx < 0) return { ok: false, error: '找不到這位小狼' };
     var cubName = clean(cubRows[cubRowIdx][1]);
+    // 只處理已經離開的團員（已匿名的還可以再完全刪除）：在團的孩子按錯就救不回來
+    var cubStatus = clean(cubRows[cubRowIdx][7]);
+    if (!isLeftStatus(cubStatus) && cubStatus !== '已匿名') return { ok: false, error: '這位團員還在團，請先「標記離團」，再做個資處理。' };
     var del = {}, upd = {}, counts = {};
 
     function rowsOf(sheet) {
@@ -2223,7 +2228,7 @@ var Logic = (function () {
     hashPassword: hashPassword, verifyPassword: verifyPassword, constantTimeEqual: constantTimeEqual, isSessionValid: isSessionValid, isTempCodeValid: isTempCodeValid,
     isLocked: isLocked, isGlobalBindLocked: isGlobalBindLocked,
     latestConsentVersion: latestConsentVersion, needsReconsent: needsReconsent,
-    TRIAL: TRIAL, GRADUATED: GRADUATED, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
+    TRIAL: TRIAL, GRADUATED: GRADUATED, isLeftStatus: isLeftStatus, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
     HONOR_TYPES: HONOR_TYPES, HONOR_CERT: HONOR_CERT, HONOR_KINDS: HONOR_KINDS, HONOR_STATUS: HONOR_STATUS, HONOR_RATE: HONOR_RATE, honorPeriod: honorPeriod, honorPeriodOfKey: honorPeriodOfKey, honorPrevPeriod: honorPrevPeriod, honorTotals: honorTotals, honorGradeGrant: honorGradeGrant, honorAttended: honorAttended, isHonorPhoto: isHonorPhoto,
     IDENTITY: IDENTITY, validateChildNames: validateChildNames, recentRequestAccounts: recentRequestAccounts,
     PERM_LEVELS: PERM_LEVELS, PERM_FEATURES: PERM_FEATURES, defaultPermRows: defaultPermRows, parsePermRules: parsePermRules, validatePermUpdate: validatePermUpdate, allowsFeature: allowsFeature, resolvePermissions: resolvePermissions,
