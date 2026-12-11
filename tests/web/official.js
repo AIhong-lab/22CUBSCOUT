@@ -76,7 +76,7 @@ const SHOT = process.env.SHOT_DIR;
   // 各分團的進程與章（附錄第 108 點）：分團頁的按鈕連到官網自己的進程頁
   await page.goto(BASE + 'units/cub/');
   assert.equal(await page.locator('.unit-head a[data-p=progress]').getAttribute('href'), '../../progress/cub/#badges');
-  assert.equal((await page.locator('.unit-head a[data-p=progress]').innerText()).trim(), '看這個分團的技能章 ›');
+  assert.equal((await page.locator('.unit-head a[data-p=progress]').innerText()).trim(), '看這個分團的技能章');
   assert.equal(await page.locator('#nav a[aria-current]').getAttribute('data-p'), 'join', '分團頁在「加入我們」底下（附錄第 117 點）');
   await page.goto(BASE + 'progress/');
   assert.equal(await page.locator('.pickunit a[data-unit=童軍]').getAttribute('href'), '../progress/scout/');
@@ -225,7 +225,7 @@ const SHOT = process.env.SHOT_DIR;
     assert.equal(await page.locator('#calAsk').count(), 0);
     assert.equal(await tbl.locator('tbody tr').count(), 4); // 五列裡團群寫「服務員」的那一列不放在官網（附錄第 121 點）
     assert.ok(!/服務員/.test(await tbl.innerText()));
-    assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '全部團群');
+    assert.equal(await page.locator('#calFilter button[aria-pressed=true]').innerText(), '全部分團');
     const opts = await page.locator('#calFilter button').allInnerTexts();
     assert.ok(opts.includes('幼童軍') && opts[0] === '全部團群', opts.join(','));
     assert.ok(!opts.includes('羅浮童軍'), '官網設定關掉的分團不列');

@@ -600,10 +600,9 @@ try {
     body.admin main > * { max-width: 1100px; }
   }
 
-  /* ── 卡片與標題：白底、圓角 16px、沒有邊框、下緣一道淺色；標題是深綠粗體，前面一顆黃色圓點 ── */
+  /* ── 卡片與標題：白底、圓角 16px、沒有邊框、下緣一道淺色；標題是深綠粗體（不加圓點）── */
   .card { background: #fff; border: 0; border-radius: 16px; box-shadow: 0 2px 0 #e5dcc6; }
   .card h2, .sheet h2, .zone-title { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; margin: 0 0 12px; padding: 0; background: none; border: 0; color: var(--pri); font-size: 22px; font-weight: 700; line-height: 1.4; }
-  .card h2::before, .sheet h2::before, .zone-title::before { content: ''; flex: none; width: 12px; height: 12px; margin-top: 9px; border-radius: 50%; background: var(--accent); }
   .card h3 { color: var(--pri-dark); font-size: 19px; font-weight: 700; }
   .zone-title { margin: 26px 4px 12px; }
   .grp-title { color: var(--gray); font-weight: 700; }
@@ -800,7 +799,6 @@ try {
   details.calfold > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; color: var(--pri); font-size: 22px; font-weight: 700; cursor: pointer; }
   details.calfold > summary::-webkit-details-marker { display: none; }
   details > summary.fold, summary.fold { min-height: 44px; display: flex; align-items: center; }
-  details.calfold > summary::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
   details.calfold[open] > summary { margin-bottom: 12px; }
 
   /* ── 彈出視窗、選單 ── */
@@ -1939,14 +1937,14 @@ function mountEvents(secs, where, showEmpty) {
     const list = (site.events || []).filter((e) => e.state !== '已關閉' && (e.endDate || e.date) >= today && (!e.targets || !e.targets.length || e.targets.some(okT)))
       .sort((a, b) => ((a.state === '報名中') !== (b.state === '報名中') ? (a.state === '報名中' ? -1 : 1) : a.date < b.date ? -1 : 1));
     if (!list.length && !showEmpty) return;
-    const when = (e) => (e.state === '尚未開始' ? fmtStamp(e.regStart) + ' 開始報名' : e.state === '報名中' ? '報名到 ' + fmtStamp(e.regEnd) : '報名已截止');
+    const when = (e) => (e.state === '尚未開始' ? '・' + fmtStamp(e.regStart) + ' 開始報名' : e.state === '報名中' ? '・報名到 ' + fmtStamp(e.regEnd) : ''); // 已截止：標籤已經寫了，這裡不再重複
     const seats = (e) => (!e.capacity || e.left === undefined ? '' : e.left === 0 ? '・<span style="color:var(--red)">額滿（可排候補）</span>' : '・剩 ' + e.left + ' 位');
     // 這個帳號沒有開放線上報名（例如未成年的本人帳號）：只給「看說明」，不要讓人填完才被擋下（附錄第 88 點）
     const noReg = !!state.me && !hasTab('parent_events', true);
     // 帳號還在審核、或還沒有綁定孩子：先講清楚，不要讓人以為還要再登入一次
     const waitAcc = !!state.me && !state.me.role && !(state.me.cubs || []).length;
     const row = (e) => `<div class="list-row ev-row"><span class="grow"><span class="t">${esc(e.title)}</span> <span class="pill ${EV_PILL[e.state]}">${e.state}</span>${secs ? '' : ' ' + (e.targets || []).map(targetPill).join(' ')}<br>
-      <span class="s">${fmtDate(e.date)}${e.endDate && e.endDate !== e.date ? '～' + fmtDate(e.endDate) : ''}・${when(e)}・${feeText(e)}${seats(e)}</span></span>
+      <span class="s">${fmtDate(e.date)}${e.endDate && e.endDate !== e.date ? '～' + fmtDate(e.endDate) : ''}${when(e)}・${feeText(e)}${seats(e)}</span></span>
       <button class="btn ${e.state === '報名中' && !noReg ? 'cta' : 'ghost'} small" data-evgo="${esc(e.id)}" data-open="${e.state === '報名中' && !noReg ? 1 : ''}" style="margin-top:0">${e.state === '報名中' && !noReg ? (signedIn() ? '報名' : '登入來報名') : '看說明'}</button></div>`;
     const html = `<section class="card" id="evCard"><h2>活動報名</h2>${list.length ? list.slice(0, 6).map(row).join('') : `<p class="muted" style="margin:0">${NO_EVENT}</p>`}
       ${list.length > 6 ? '<button class="linkbtn" id="evMore">看全部活動 ›</button>' : ''}${list.length && !signedIn() ? '<p class="muted small" style="margin:6px 0 0">報名前請先登入。第一次來？先註冊一個帳號，大約 3 分鐘。</p>' : ''}${list.length && waitAcc ? '<p class="muted small" style="margin:6px 0 0">你的帳號還在等團長審核（或還沒有綁定孩子），核准後才能線上報名。</p>' : ''}${list.length && noReg ? '<p class="muted small" style="margin:6px 0 0">這個帳號不能線上報名，請由家長的帳號報名。</p>' : ''}</section>`;
