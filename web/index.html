@@ -134,6 +134,10 @@ try {
   nav.tabs button .ic { margin-right: 6px; }
   nav.tabs button:hover { color: #fff; background: rgba(255,255,255,.08); }
   nav.tabs button.on { color: #fff; border-bottom-color: var(--yellow); }
+  /* 登入密碼顯示／隱藏：輸入框和切換鈕同一列 */
+  .pwrow { display: flex; gap: 8px; align-items: center; }
+  .pwrow input { flex: 1; min-width: 0; }
+  .pwrow .linkbtn { flex: none; min-height: 44px; min-width: 44px; }
   /* 後台在寬螢幕改成左側選單 */
   @media (min-width: 1000px) {
     body.admin nav.tabs { position: fixed; top: 61px; left: 0; bottom: 0; width: var(--side); background: #fff; border-right: 1px solid var(--gray-line); padding: 14px 10px; display: block; overflow-y: auto; }
@@ -899,7 +903,8 @@ try {
   <div id="bootHome" aria-busy="true">
     <p class="sr-only" role="status">網站載入中……</p>
     <section class="card" id="homeHello"><h2>臺北市22團崇善文教基金會童軍團</h2>
-      <p style="margin:0">歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。</p></section>
+      <p style="margin:0">歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。</p>
+      <p class="muted small" style="margin:4px 0 0">這是 22 團官方家長系統，由本團團部提供。</p></section>
     <div class="quick big2" id="homeQuick">
       <button type="button" class="pri" data-boot="login"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg></span>我已經有帳號，登入</button>
       <button type="button" data-boot="join"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 6.5M18 14a7 7 0 014 6"/></svg></span>我是新家長，先看看</button>
@@ -2055,35 +2060,29 @@ function openSheet(html, onMount) {
 const rememberHtml = (on) => `<label class="check" id="remRow"><input type="checkbox" name="remember" ${on ? 'checked' : ''}><span>記住我，下次不用再登入<span class="sub16">公用或別人的手機請不要勾</span></span></label>`;
 /** 登入頁小橫幅的檔名（照片版位，附錄第 118 點）：圖放在 site/assets/photos/，沒有圖時留空白，整塊不出現；npm test 會檢查和檔案一致 */
 const LOGIN_PHOTO = '';
-function renderLogin(opt = {}) {
-  state.mode = 'parent';
-  setTabs(PUBLIC_TABS(), 'login', onPublicTab); setHeader(''); scrollTop(); setHash('');
-  document.getElementById('title').textContent = '22 團';
-  $app.innerHTML = `
-    <section class="card narrow" id="loginCard">
+/** 登入表單（renderLogin 與訪客首頁共用）：帳號、密碼、記住我、登入、註冊、忘記密碼、綁定碼 */
+const loginFormHtml = (opt = {}) => `
       ${LOGIN_PHOTO && !IN_GAS ? `<img class="login-photo" id="loginPhoto" src="${esc(webRoot())}assets/photos/${esc(LOGIN_PHOTO)}" alt="22 團的孩子在戶外活動" width="800" height="300" hidden>` : ''}
       <h2>歡迎回來</h2>
       <p class="sub16" style="margin:0 0 4px">登入後可以看孩子的出席、請假、報名活動。</p>
       ${lineTipHtml()}
       ${opt.notice ? `<div class="msg info">${esc(opt.notice)}</div>` : ''}
       <form id="f">
-        <label for="u">帳號</label><input id="u" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required>
-        <label for="p">密碼</label><input id="p" name="password" type="password" autocomplete="current-password" required>
+        <label for="u">帳號</label><input id="u" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="請輸入註冊時設定的帳號" required>
+        <label for="p">密碼</label><span class="pwrow"><input id="p" name="password" type="password" autocomplete="current-password" required><button class="linkbtn" id="pwToggle" type="button" aria-label="顯示密碼">顯示</button></span>
         ${rememberHtml(false)}
         <button class="btn" type="submit" style="max-width:none;margin-top:6px">登入</button>
         <div class="out"></div>
       </form>
       <button class="btn ghost" id="signup" style="max-width:none;margin-top:10px">第一次來？註冊新帳號</button>
       <div class="center"><button class="linkbtn" id="forgot">忘記密碼？</button></div>
-    </section>
-    <section class="card narrow" id="loginMore">
-      <p class="muted small" style="margin:0">家長、服務員都在這裡註冊。送出後由團長審核，通過後就能使用。</p>
-      ${IN_GAS ? '' : `<a class="btn ghost" id="regHelp" href="${esc(webRoot())}join/register/" style="max-width:none;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">看 1 分鐘圖解教學</a>`}
-      <div class="center"><button class="linkbtn" id="reg">我有綁定碼</button></div>
-      ${homeTipHtml()}
-    </section>`;
+      <div class="center"><button class="linkbtn" id="reg">我有綁定碼</button></div>`;
+function bindLoginForm() {
   const lp = $('#loginPhoto');
   if (lp) { lp.onload = () => { lp.hidden = false; }; lp.onerror = () => lp.remove(); }
+  // 密碼顯示／隱藏：只切換輸入框的 type，不動送出與驗證邏輯
+  const pt = $('#pwToggle'), pw = $('#p');
+  if (pt && pw) pt.onclick = () => { const show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; pt.textContent = show ? '隱藏' : '顯示'; pt.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼'); };
   $('#forgot').onclick = renderForgot;
   $('#signup').onclick = () => renderSignup1();
   $('#reg').onclick = () => renderRegister1();
@@ -2092,6 +2091,21 @@ function renderLogin(opt = {}) {
     store.set('token', r.token, !!fd.get('remember'));
     await start();
   });
+}
+function renderLogin(opt = {}) {
+  state.mode = 'parent';
+  setTabs(PUBLIC_TABS(), 'login', onPublicTab); setHeader(''); scrollTop(); setHash('');
+  document.getElementById('title').textContent = '22 團';
+  $app.innerHTML = `
+    <section class="card narrow" id="loginCard">
+      ${loginFormHtml(opt)}
+    </section>
+    <section class="card narrow" id="loginMore">
+      <p class="muted small" style="margin:0">家長、服務員都在這裡註冊。送出後由團長審核，通過後就能使用。</p>
+      ${IN_GAS ? '' : `<a class="btn ghost" id="regHelp" href="${esc(webRoot())}join/register/" style="max-width:none;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">看 1 分鐘圖解教學</a>`}
+      ${homeTipHtml()}
+    </section>`;
+  bindLoginForm();
 }
 
 /** 帳號問題的聯絡方式（官網設定的「帳號問題的聯絡方式」，沒填時用有勾顯示的「聯絡方式」；附錄第 114、115 點）：都沒有時回 '' */
@@ -3542,13 +3556,15 @@ function onPublicTab(v) {
  */
 function renderHome() {
   markPublicRender(renderHome);
-  document.getElementById('title').textContent = '22 團';
+  // 訪客首頁：頁首副標顯示團的全名（手機版 .tsub 本來就會藏起來，電腦版才顯示）
+  setTitle('臺北市22團崇善文教基金會童軍團');
   setHeader(''); setHash('#home');
   setTabs(PUBLIC_TABS(), 'home', onPublicTab);
   scrollTop();
   $app.innerHTML = `
     <section class="card" id="homeHello"><h2>臺北市22團崇善文教基金會童軍團</h2>
-      <p style="margin:0">歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。</p></section>
+      <p style="margin:0">歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。</p>
+      <p class="muted small" style="margin:4px 0 0">這是 22 團官方家長系統，由本團團部提供。</p></section>
     ${state.me && !isTopAdmin() ? `<div class="msg info" style="margin:0 0 10px">分團內容隔離中：目前僅顯示你所屬分團（${myAllowedSecs().map(secFull).join('、')}）與全團開放內容。</div>` : ''}
     <div class="quick big2" id="homeQuick">
       <button class="pri" data-go="login"><span class="ic">🔑</span>${signedIn() ? '回到我的頁面' : '我已經有帳號，登入'}</button>

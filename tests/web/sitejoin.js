@@ -60,7 +60,7 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
     await page.goto(BASE);
     await page.locator('#homeCal').waitFor();
     assert.equal(await page.locator('main .unit').count(), 0, '首頁沒有分團卡片');
-    assert.deepEqual((await page.locator('#nav a').allTextContents()).map((t) => t.trim()), ['關於我們', '行事曆', '公佈欄', '活動報名', '進程與技能章', '活動花絮', '下載專區', '加入我們']);
+    assert.deepEqual((await page.locator('#nav a').allTextContents()).map((t) => t.trim()), ['關於我們', '加入我們', '行事曆', '公佈欄', '活動報名', '進程與技能章', '活動花絮', '下載專區']); // 「加入我們」移到第二個（2026-12-11 套用外部 UI/UX 修補檔）
     await noHScroll(page, '官網首頁');
     await shot('site-home');
     if (tag === 'phone') { await page.locator('.menu').click(); await shot('site-nav', false); await page.locator('.menu').click(); }
@@ -112,8 +112,42 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
     await page.goto(PAGE);
     await page.locator('#homeQuick').waitFor();
     assert.deepEqual((await page.locator('#homeQuick button').allInnerTexts()).map((t) => t.trim()), ['我已經有帳號，登入', '我是新家長，先看看']);
+    // 訪客首頁第一屏不放登入表單（團長 2026-12-11 決定維持兩顆大按鈕）；多一行說明這是官方家長系統
+    assert.equal(await page.locator('#homeQuick.quick.big2').count(), 1);
+    assert.equal(await page.locator('#homeQuick [data-go=login].pri').count(), 1);
+    assert.equal(await page.locator('#app form, #app #loginCard, #app input[name=password], #homeJoin').count(), 0, '訪客首頁沒有登入表單');
+    assert.match(await page.locator('#homeHello').innerText(), /這是 22 團官方家長系統，由本團團部提供。/);
     await noHScroll(page, '系統首頁');
     await shot('web-home', false);
+    // 登入頁：按「我已經有帳號，登入」才出現表單；沒有連到 join/#contact 的連結；密碼可以切換顯示
+    await page.locator('#homeQuick [data-go=login]').click();
+    await page.locator('#loginCard form#f').waitFor();
+    assert.equal(await page.locator('#app a[href*="#contact"], #loginContact').count(), 0, '登入頁沒有 join/#contact 連結');
+    assert.ok(!/聯絡團部/.test(await page.locator('#app').innerText()));
+    assert.equal(await page.locator('#regHelp').count(), 1, '圖解教學的按鈕還在');
+    assert.equal(await page.locator('#loginCard #reg').count(), 1, '「我有綁定碼」還在');
+    assert.equal(await page.locator('#p').getAttribute('type'), 'password');
+    await page.locator('#pwToggle').click();
+    assert.equal(await page.locator('#p').getAttribute('type'), 'text');
+    assert.equal(await page.locator('#pwToggle').innerText(), '隱藏');
+    await page.locator('#pwToggle').click();
+    assert.equal(await page.locator('#p').getAttribute('type'), 'password');
+    const tg = await page.locator('#pwToggle').boundingBox();
+    assert.ok(tg.height >= 44 && tg.width >= 44, '密碼顯示切換鈕 ' + JSON.stringify(tg));
+    // 導覽列「登入」是目前這一頁：字要看得清楚（和底色對比至少 4.5:1；手機是白底的底部頁籤）
+    const tab = await page.evaluate(() => {
+      const b = document.querySelector('nav.tabs button[data-v=login]');
+      const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+      let bg = [0, 0, 0, 0];
+      for (let el = b; el && bg[3] === 0; el = el.parentElement) { const c = rgb(getComputedStyle(el).backgroundColor); bg = c.length === 3 ? [...c, 1] : c; }
+      const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+      const a = lum(rgb(getComputedStyle(b).color)), z = lum(bg);
+      return { on: b.classList.contains('on'), cur: b.getAttribute('aria-current'), ratio: (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05) };
+    });
+    assert.ok(tab.on && tab.cur === 'page' && tab.ratio >= 4.5, vp.width + ' 寬登入頁籤 ' + JSON.stringify(tab));
+    await noHScroll(page, '系統登入頁');
+    await page.goto('about:blank'); await page.goto(PAGE);
+    await page.locator('#homeQuick').waitFor();
     await page.locator('#homeQuick [data-go=join]').click();
     await page.waitForURL(/pages\.test\/join\/$/);
     // 骨架（程式還沒跑完）按「先看看」也直接到官網

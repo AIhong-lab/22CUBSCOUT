@@ -2,7 +2,7 @@
    字級：內文 19px、最小 16px（和系統一樣，不要再縮小）。不載入外部字型。 */
 
 :root {
-  --bg: #f6f0e2; --surface: #fff; --ink: #2a2a22; --muted: #5d5a4e; --line: #e5dcc6;
+  --bg: #f6f0e2; --surface: #fff; --ink: #2a2a22; --muted: #45433a; --line: #e5dcc6;
   --head-bg: #2f5d3a; --head-ink: #fff; --nav-ink: #f1ead6;
   --accent: #e8c66a; --accent-ink: #2f5d3a; --brand: #2f5d3a;
   --hero-bg: linear-gradient(#3f7a4d, #2f5d3a); --hero-ink: #fff; --mtn: #1e3d26;
@@ -11,7 +11,7 @@
   --u-beaver: #d97706; --u-cub: #1f4e9c; --u-scout: #15803d; --u-venture: #7c3aed; --u-rover: #be123c;
 }
 html[data-theme="B"] {
-  --bg: #fff; --surface: #fff; --ink: #1f2937; --muted: #4b5563; --line: #e5e7eb;
+  --bg: #fff; --surface: #fff; --ink: #1f2937; --muted: #374151; --line: #e5e7eb;
   --head-bg: #fff; --head-ink: #1f2937; --nav-ink: #374151;
   --accent: #1d6fd8; --accent-ink: #fff; --brand: #0b3b7a;
   --hero-bg: #eef5ff; --hero-ink: #0b3b7a; --mtn: #8fbaf0;
@@ -19,7 +19,7 @@ html[data-theme="B"] {
   --radius: 14px; --btn-radius: 10px;
 }
 html[data-theme="C"] {
-  --bg: #fafaf7; --surface: #fff; --ink: #222; --muted: #555; --line: #ddd;
+  --bg: #fafaf7; --surface: #fff; --ink: #222; --muted: #333; --line: #ddd;
   --head-bg: #1b2a4a; --head-ink: #fff; --nav-ink: #e6e9f0;
   --accent: #b48a3c; --accent-ink: #14213d; --brand: #1b2a4a;
   --hero-bg: #1b2a4a; --hero-ink: #fff; --mtn: transparent;
@@ -51,7 +51,7 @@ header.top { background: var(--head-bg); color: var(--head-ink); position: stick
 /* 正式團名很長：最多兩行，手機 16px、電腦 18px（附錄第 105 點） */
 .brand span { font-family: var(--heading-font); font-size: 16px; line-height: 1.3; }
 .brand span i { display: block; font-style: normal; white-space: nowrap; }
-@media (max-width: 699px) { .bar { gap: 8px; } .bar .menu, .bar .login { padding: 6px 10px; } }
+@media (max-width: 699px) { .bar { gap: 8px; } .bar .menu, .bar .login { padding: 6px 10px; } .brand span i:last-child { display: none; } }
 @media (max-width: 400px) { .bar { padding: 10px 12px; } .brand { gap: 8px; } .brand b { width: 34px; height: 34px; font-size: 16px; } }
 @media (min-width: 700px) { .brand span { font-size: 18px; } }
 .menu { margin-left: auto; font: inherit; font-size: 17px; padding: 6px 14px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; }
@@ -60,6 +60,8 @@ body.nav-open nav#nav { display: flex; }
 nav#nav a { color: var(--nav-ink); text-decoration: none; font-size: 18px; padding: 10px 4px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 nav#nav a[aria-current="page"], nav#nav a[aria-current="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
 .login { padding: 8px 16px; font-size: 17px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
+/* 頁首「加入我們」：實色主按鈕（深綠底白字，至少 44px 高；用比標題列再深一階的綠，A 主題才看得出是顆按鈕） */
+.head-join { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; font-size: 17px; font-weight: 600; background: #1e3d26; color: #fff; border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
 @media (min-width: 1080px) {
   .bar { flex-wrap: nowrap; }
   .menu { display: none; }
@@ -112,6 +114,11 @@ html[data-theme="C"] h2 { border-bottom: 2px solid var(--brand); padding-bottom:
 .unit b { display: block; font-size: 21px; color: var(--c); }
 .unit small { font-size: 16px; color: var(--muted); }
 .unit p { margin: 6px 0 0; font-size: 17px; }
+/* 晉級說明頁的分團卡片：右下角「看詳細 ›」；點按／鍵盤焦點時加框線變化 */
+.pickunit .unit { position: relative; padding-bottom: 44px; }
+.unit .go { position: absolute; right: 16px; bottom: 12px; font-weight: 600; color: var(--brand); }
+.pickunit .unit:active, .pickunit .unit:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+.pickunit .unit:active .go, .pickunit .unit:focus-visible .go { text-decoration: underline; }
 html[data-theme="B"] .unit { border: 1px solid color-mix(in srgb, var(--c) 30%, #fff); background: color-mix(in srgb, var(--c) 8%, #fff); }
 html[data-theme="C"] .unit { border: 1px solid var(--line); border-left: 6px solid var(--c); }
 html[data-theme="C"] .unit b { color: var(--brand); }
@@ -144,6 +151,21 @@ details.row .text { padding: 10px 0 0 84px; }
 .steps { padding-left: 1.4em; }
 .steps li { margin-bottom: 8px; }
 
+/* 載入骨架：灰色條狀佔位；減少動態偏好時不閃爍 */
+.skel i { display: block; height: 16px; margin: 10px 0; border-radius: 8px; background: var(--line); animation: skelpulse 1.4s ease-in-out infinite; }
+.skel i:nth-child(3) { width: 72%; }
+.skel i:nth-child(4) { width: 88%; }
+@keyframes skelpulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .skel i { animation: none; opacity: .8; } }
+/* 本團細項摘要：第一條細項的前幾個字，不編造 */
+details.sub .subsum { font-weight: 400; color: var(--muted); }
+/* 年齡對照表：手機上第一欄（年齡）不斷行 */
+#ageGuide .tbl td:first-child { white-space: nowrap; }
+/* 行事曆點日期：有活動的日期格可點，下方顯示當天活動 */
+.mcal-t td[data-d] { cursor: pointer; }
+.mcal-day { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.mcal-day h3 { font-size: 20px; margin: 0 0 6px; color: var(--brand); }
+
 /* 加入我們、捷徑 */
 .join { background: var(--join-bg); color: var(--join-ink); border-radius: var(--radius); padding: 28px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .join h2 { color: inherit; } .join h2::before { display: none !important; }
@@ -155,6 +177,10 @@ html[data-theme="C"] .join h2 { border: 0; }
 .links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 900px) { .links { grid-template-columns: repeat(4, 1fr); } }
 .links a { padding: 16px; font-weight: 600; text-align: center; text-decoration: none; }
+/* FB 卡片整排寬；下載專區是鎖住的（需登入，灰階感） */
+.links #fbLink { grid-column: 1 / -1; }
+.links a.locked { background: color-mix(in srgb, var(--surface) 60%, var(--line)); }
+.links .need-login { display: inline-block; font-size: 16px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; margin-left: 8px; }
 .links a.u-beaver, .links a.u-cub, .links a.u-scout, .links a.u-venture, .links a.u-rover { border-left: 6px solid var(--c); }
 
 footer { background: var(--foot-bg); color: var(--foot-ink); padding: 24px 0; font-size: 17px; text-align: center; }

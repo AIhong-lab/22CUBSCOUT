@@ -112,6 +112,112 @@ env.drive.calFiles = { [GID]: { mime: 'application/vnd.google-apps.spreadsheet',
     }
   }
 
+  // ═════ 一之二、點日期看當天活動（#calDay）：預設藏著，這個月有可以點的日期才有提示；標題只當文字顯示 ═════
+  {
+    const TIP = '點一個有圈圈的日期，看當天的集會與活動';
+    const BAD = '<img src=x onerror=__xss=1>測試惡意標題';
+    const today = env.api({ action: 'siteInfo' }).today;
+    const [y, m] = today.split('-').map(Number);
+    const dBad = new Date(Date.UTC(y, m - 1, +today.slice(8) + 4)).toISOString().slice(0, 10);
+    assert.equal(call('meetingSave', { _sec: '小狼', lines: dBad + ' ' + BAD }).ok, true);
+    assert.ok(env.api({ action: 'siteInfo' }).meetings.some((x) => x.date === dBad && x.name === BAD), '惡意標題原樣存進去（由網頁負責跳脫）');
+    const dayState = (page) => page.evaluate(() => { const b = document.getElementById('calDay'); return { hidden: b.hidden, text: b.textContent, day: b.dataset.day || '', live: b.getAttribute('aria-live'), shown: b.getBoundingClientRect().height > 0 }; });
+    const xss = (page) => page.evaluate(() => ({ flag: typeof window.__xss, imgs: document.querySelectorAll('main img[src="x"], #calDay img, .mcal img').length }));
+    for (const [url, box] of [['calendar/', '#calMonth'], ['', '#homeCal']]) {
+      const { context, page } = await ctxOf({ width: 390, height: 900 });
+      await page.goto(BASE + url);
+      await page.locator(box + ' .mcal-t').waitFor();
+      const ymOf = () => page.locator(box).getAttribute('data-ym');
+      const move = async (n) => { for (let i = 0; i < Math.abs(n); i++) await page.locator(`${box} button[data-m="${n > 0 ? 1 : -1}"]`).click(); };
+      // 一打開（這個月）：有可以點的日期才有提示
+      const n0 = await page.locator(box + ' td[data-d]').count();
+      let st = await dayState(page);
+      assert.equal(st.live, 'polite');
+      assert.deepEqual([st.hidden, st.text], n0 ? [false, TIP] : [true, ''], url + ' 一打開 ' + JSON.stringify(st));
+      // 沒有活動的月份：提示不出現
+      await move(3);
+      assert.equal(await page.locator(box + ' td[data-d]').count(), 0);
+      st = await dayState(page);
+      assert.deepEqual([st.hidden, st.text, st.shown], [true, '', false], url + ' 沒有活動的月份 ' + JSON.stringify(st));
+      // 回到有活動的月份：提示出現
+      await move(-3);
+      while ((await ymOf()) < dBad.slice(0, 7)) await move(1);
+      st = await dayState(page);
+      assert.deepEqual([st.hidden, st.text, st.shown], [false, TIP, true], url + ' 有活動的月份 ' + JSON.stringify(st));
+      // 點有活動的日期：下面顯示當天活動；惡意標題只是文字
+      const td = page.locator(`${box} td[data-d="${dBad}"]`);
+      assert.equal(await td.getAttribute('role'), 'button');
+      await td.click();
+      st = await dayState(page);
+      assert.equal(st.hidden, false); assert.equal(st.day, dBad);
+      assert.equal(await page.locator('#calDay h3').innerText(), `${+dBad.slice(5, 7)} 月 ${+dBad.slice(8, 10)} 日`);
+      assert.ok((await page.locator('#calDay').innerText()).includes(BAD), '當天活動的標題照字面顯示：' + st.text);
+      assert.ok(!st.text.includes(TIP), '顯示當天活動時沒有提示文字');
+      assert.deepEqual(await xss(page), { flag: 'undefined', imgs: 0 }, '惡意標題不會變成標籤、不會執行');
+      // 鍵盤也可以（Enter）：換一天
+      const other = page.locator(`${box} td[data-d]:not([data-d="${dBad}"])`).first();
+      if (await other.count()) {
+        const k = await other.getAttribute('data-d');
+        await other.focus(); await page.keyboard.press('Enter');
+        assert.equal((await dayState(page)).day, k, '鍵盤 Enter 換成另一天');
+        assert.ok(!(await page.locator('#calDay').innerText()).includes(BAD) || k === dBad);
+        await td.focus(); await page.keyboard.press(' ');
+        assert.equal((await dayState(page)).day, dBad);
+      }
+      // 換到沒有活動的月份：當天活動清掉、整塊藏起來；再回來是提示
+      await move(3);
+      st = await dayState(page);
+      assert.deepEqual([st.hidden, st.text, st.day], [true, '', ''], url + ' 換月後 ' + JSON.stringify(st));
+      await move(-3);
+      st = await dayState(page);
+      assert.deepEqual([st.hidden, st.text, st.day], [false, TIP, ''], url + ' 換回來 ' + JSON.stringify(st));
+      assert.deepEqual(await xss(page), { flag: 'undefined', imgs: 0 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, '沒有橫向捲動');
+      await context.close();
+    }
+    // 資料讀不到：提示不出現（有「重新載入」按鈕）
+    {
+      const { context, page } = await ctxOf({ width: 390, height: 900 });
+      await page.unroute(GAS);
+      await page.route(GAS, (rt) => rt.abort());
+      await page.goto(BASE + 'calendar/');
+      await page.locator('#calMonth [data-retry]').waitFor();
+      const st = await dayState(page);
+      assert.deepEqual([st.hidden, st.text], [true, ''], '讀不到資料時 ' + JSON.stringify(st));
+      const rb = await page.locator('#calMonth [data-retry]').boundingBox();
+      assert.ok(rb.height >= 44, '「重新載入」按鈕 ' + JSON.stringify(rb));
+      await context.close();
+    }
+  }
+
+  // ═════ 一之三、白話小詞典搜尋：只留符合的詞條，找不到時有說明 ═════
+  {
+    const { context, page } = await ctxOf({ width: 390, height: 900 });
+    await page.goto(BASE + 'join/glossary/');
+    await page.locator('#glossary dt').first().waitFor();
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('#glossary dt')].filter((dt) => !dt.hidden).map((dt) => ({ t: dt.textContent + (dt.nextElementSibling ? dt.nextElementSibling.textContent : ''), dd: dt.nextElementSibling ? !dt.nextElementSibling.hidden : true, h: dt.getBoundingClientRect().height })));
+    const total = (await shown()).length;
+    assert.ok(total >= 5, '詞條數 ' + total);
+    assert.equal(await page.locator('#glossNone').isHidden(), true);
+    await page.fill('#glossQ', '綁定');
+    let list = await shown();
+    assert.ok(list.length >= 1 && list.length < total, '輸入「綁定」剩 ' + list.length + '／' + total);
+    assert.ok(list.every((x) => x.t.includes('綁定') && x.dd && x.h > 0), '只剩含「綁定」的詞條 ' + JSON.stringify(list.map((x) => x.t.slice(0, 12))));
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('#glossary dt')].filter((dt) => dt.hidden).every((dt) => dt.getBoundingClientRect().height === 0 && dt.nextElementSibling.hidden)), true, '不符合的詞條和說明一起藏起來');
+    assert.equal(await page.locator('#glossNone').isHidden(), true);
+    await page.fill('#glossQ', '這個詞不存在zzz');
+    list = await shown();
+    assert.equal(list.length, 0);
+    assert.equal(await page.locator('#glossNone').isVisible(), true);
+    assert.equal(await page.locator('#glossNone').innerText(), '沒有找到相關的詞');
+    await page.fill('#glossQ', '');
+    assert.equal((await shown()).length, total, '清空後全部回來');
+    assert.equal(await page.locator('#glossNone').isHidden(), true);
+    const qb = await page.locator('#glossQ').boundingBox();
+    assert.ok(qb.height >= 44, '搜尋框高度 ' + JSON.stringify(qb));
+    await context.close();
+  }
+
   // ═════ 二、接了團長的行事曆試算表：全團實心、分團空心、日期未定另外列 ═════
   {
     const cur = call('officialGet').official;

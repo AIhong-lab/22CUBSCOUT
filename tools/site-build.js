@@ -131,6 +131,11 @@ const WELCOME_CARDS = [
   ['第一次來要準備什麼', '穿方便活動的衣服和運動鞋，帶水壺就可以。制服等決定入團後再準備。家長可以留下來一起看。'],
 ];
 
+/** 載入中的骨架佔位（灰色條狀；「載入中…」留給報讀軟體，fail() 仍認得；讀不到時 site.js 換成錯誤＋重試按鈕） */
+const SKEL = '<div class="skel" role="status"><span class="vh">載入中…</span><i></i><i></i><i></i></div>';
+/** 年齡交界提示（三處同一句；年齡區間與 AGE_GUIDE 表格不改） */
+const AGE_TIP = '8 歲、11 歲、14 歲、17 歲剛好在交界，請先看年級，再問團長。';
+
 /** 每一頁：id（和後端 OFFICIAL_PAGES 一致，home 一定開）、路徑、標題、描述、內容 */
 function pages() {
   const unitCards = (root) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.short}</p></a>`).join('')}</div>`;
@@ -142,18 +147,18 @@ function pages() {
 ${photo(r, 'home-hero')}
 <div class="wrap stack">
 <div class="two">
-<section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆</h2><div id="homeCal" class="dyn">載入中…</div><a class="more" href="${r}calendar/">完整行事曆</a></section>
-<section class="card" data-block="news" data-p="news"><h2>最新公告</h2><div id="homeNews" class="dyn">載入中…</div><a class="more" href="${r}news/">所有公告</a></section>
+<section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆</h2><div id="homeCal" class="dyn">${SKEL}</div><div id="calDay" class="mcal-day" aria-live="polite" hidden></div><a class="more" href="${r}calendar/">完整行事曆</a></section>
+<section class="card" data-block="news" data-p="news"><h2>最新公告</h2><div id="homeNews" class="dyn">${SKEL}</div><a class="more" href="${r}news/">所有公告</a></section>
 </div>
-<section class="card" data-block="events" data-p="events"><h2>活動報名</h2><div id="homeEvents" class="dyn">載入中…</div><a class="more" href="${r}events/">所有活動</a></section>
-<section class="join" data-block="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>歡迎先來體驗一次集會，再決定要不要入團。</p></div><a class="btn" href="${r}join/">看加入方式</a></section>
+<section class="card" data-block="events" data-p="events"><h2>活動報名</h2><div id="homeEvents" class="dyn">${SKEL}</div><a class="more" href="${r}events/">所有活動</a></section>
+<section class="join" data-block="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>歡迎先來體驗一次集會，再決定要不要入團。</p><p>${AGE_TIP}</p></div><a class="btn" href="${r}join/">看加入方式</a></section>
 <section data-block="links"><div class="links">
-<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card" data-p="downloads" href="${r}web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="${r}about/">FB 粉絲專頁</a>
+<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="${r}web/#downloads">🔒 下載專區<span class="need-login">需登入</span><small>登入後使用</small></a><a class="card" id="fbLink" href="${r}about/">FB 粉絲專頁</a>
 </div></section>
 </div>` },
     // 關於我們（附錄第 117 點）：22 團的介紹；分團介紹只放在「加入我們」
     { id: 'about', dir: 'about', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色與集會。',
-      body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card"><div id="aboutText" class="text dyn">載入中…</div></section>
+      body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card"><div id="aboutText" class="text dyn">${SKEL}</div></section>
 <section class="card" id="activityCard" hidden><h2>集會時間與地點</h2><div id="activityText" class="text"></div></section>
 <section class="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>五個分團的介紹、年齡與加入方式都在「加入我們」。</p></div><a class="btn" href="${r}join/">看加入我們</a></section></div>` },
     { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：各分團招收對象、體驗流程、線上申請與聯絡方式。',
@@ -167,10 +172,11 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <section class="card" id="ageGuide"><h2>孩子幾歲，該去哪個分團？</h2>
 <table class="tbl"><thead><tr><th>年齡</th><th>大約年級</th><th>分團</th></tr></thead><tbody>${AGE_GUIDE.map(([a, g, secs]) => `<tr><td>${a}</td><td>${g}</td><td>${secs.map((x) => UNITS.find((u) => u.sec === x)).map((u, i) => `<span class="agel">${i ? '<span>或</span>' : ''}<a class="tl" href="${r}units/${u.slug}/">${u.name}</a></span>`).join('')}</td></tr>`).join('')}</tbody></table>
 <p class="note">年齡交界（8 歲、11～12 歲、14～15 歲、17～18 歲）兩個分團都可以。怎麼選：</p>
-<ul class="note"><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul></section>
+<ul class="note"><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul>
+<p class="note">${AGE_TIP}</p></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
 <li><b>先聊聊</b>：<span id="joinHow">先和我們聯絡</span>，告訴我們孩子幾歲、讀幾年級，我們會幫您找適合的分團。</li>
-<li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。</li>
+<li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。<br><span class="muted">幼童軍正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。</span></li>
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。</li></ol>
 <p class="cta"><a class="btn p" id="joinSignup" href="${r}web/#signup">註冊新帳號</a><a class="btn s" id="joinLogin" href="${r}web/#login">登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a><a class="btn s" href="${r}join/glossary/">白話小詞典</a></p></section>
@@ -210,6 +216,8 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
     { id: 'glossary', dir: 'join/glossary', title: '白話小詞典', desc: TEAM_NAME + '家長常聽到的童軍用語：團集會、小隊、進程（闖關）、技能章、綁定、服務員等。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>白話小詞典</h1>
 <p>剛加入的家長常聽到這些詞，這裡用白話解釋。還有不懂的，歡迎在團集會時問服務員。</p>
+<label class="search"><span>搜尋</span><input type="search" id="glossQ" placeholder="例如：綁定、進程" autocomplete="off"></label>
+<p class="muted" id="glossNone" hidden>沒有找到相關的詞</p>
 <dl class="faq" id="glossary">${GLOSSARY.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>
 <p class="cta"><a class="btn s" href="${r}join/">回加入我們</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a></p></section></div>` },
     // 五個分團（附錄第 117 點）：分團只出現在「加入我們」底下，導覽列亮「加入我們」
@@ -220,18 +228,20 @@ ${unitCards(r)}${backJoin(r)}</div>` },
       body: (r) => `<div class="wrap stack">${crumb(r, [['units/', '五個分團']])}<section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
 <p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" id="unitProg" data-p="progress" href="${r}progress/${u.slug}/${u.prog.badge ? '#badges' : ''}">看這個分團的${u.prog.badge || '進程'} ›</a></p></section>
 ${photo(r, 'unit-' + u.slug)}
-<div class="two"><section class="card" data-p="calendar"><h2>近期集會與活動</h2><div id="unitCal" class="dyn">載入中…</div><a class="more" href="${r}calendar/">完整行事曆</a></section>
-<section class="card" data-p="news"><h2>公告</h2><div id="unitNews" class="dyn">載入中…</div><a class="more" href="${r}news/">所有公告</a></section></div>${backJoin(r)}</div>` })),
+<div class="two"><section class="card" data-p="calendar"><h2>近期集會與活動</h2><div id="unitCal" class="dyn">${SKEL}</div><a class="more" href="${r}calendar/">完整行事曆</a></section>
+<section class="card" data-p="news"><h2>公告</h2><div id="unitNews" class="dyn">${SKEL}</div><a class="more" href="${r}news/">所有公告</a></section></div>${backJoin(r)}</div>` })),
     { id: 'calendar', dir: 'calendar', title: '行事曆', desc: TEAM_NAME + '的集會與活動行事曆。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>行事曆</h1><div class="chips" id="calFilter"></div><div id="calMonth" class="dyn">載入中…</div><div id="calTbd" hidden></div>
+      body: () => `<div class="wrap stack"><section class="card"><h1>行事曆</h1><div class="chips" id="calFilter"></div><div id="calMonth" class="dyn">${SKEL}</div><div id="calDay" class="mcal-day" aria-live="polite" hidden></div><div id="calTbd" hidden></div>
 <details class="sub" id="calAll"><summary>用清單看全部</summary><div id="calList" class="dyn"></div></details></section></div>` },
     { id: 'news', dir: 'news', title: '公佈欄', desc: TEAM_NAME + '的公告。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>公佈欄</h1><div class="chips" id="newsFilter"></div><div id="newsList" class="dyn">載入中…</div></section></div>` },
+      body: () => `<div class="wrap stack"><section class="card"><h1>公佈欄</h1><div class="chips" id="newsFilter"></div><div id="newsList" class="dyn">${SKEL}</div></section></div>` },
     { id: 'events', dir: 'events', title: '活動報名', desc: TEAM_NAME + '開放報名的活動。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>活動報名</h1><p class="muted">報名前請先登入團部系統；按「登入來報名」會進到登入畫面，登入後直接打開報名表。第一次來？先註冊一個帳號，大約 3 分鐘。</p><div id="eventList" class="dyn">載入中…</div></section></div>` },
+      body: () => `<div class="wrap stack"><section class="card"><h1>活動報名</h1><p class="muted">報名前請先登入團部系統；按「登入來報名」會進到登入畫面，登入後直接打開報名表。第一次來？先註冊一個帳號，大約 3 分鐘。</p><div id="eventList" class="dyn">${SKEL}</div></section></div>` },
     { id: 'progress', dir: 'progress', title: '進程與技能章', desc: TEAM_NAME + '各分團的進程與技能章（專科章）：每一級的項目與每個章的合格標準。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>進程與技能章</h1><p>先選分團，再看「進程」或「技能章」。內容依據中華民國童軍總會公布的標準。</p>
-<div class="units pickunit">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${r}progress/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.prog.card}</p></a>`).join('')}</div>
+<p class="muted">點卡片看各級項目。</p>
+<div class="units pickunit">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${r}progress/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.prog.card}</p><span class="go">看詳細 ›</span></a>`).join('')}</div>
+<p class="muted">${AGE_TIP}</p>
 <p class="muted">家長登入<a href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></section></div>` },
     // 各分團的進程與章（附錄第 108、117 點）：內容由 site.js 向公開 API catalog 讀（團長改項目後最多 5 分鐘就更新）；行義和童軍是同一套。
     // 童軍、行義、羅浮直接顯示童軍總會公布的內容（附錄第 120 點）；ready 沒設的分團只有在系統還沒有資料時顯示「內容準備中」
@@ -244,11 +254,11 @@ ${photo(r, 'unit-' + u.slug)}
 <label class="search"><span>搜尋</span><input type="search" id="catQ" placeholder="${u.prog.search}" autocomplete="off"></label>
 <div class="chips" id="catGroups" hidden></div>
 <p class="note" id="catVerify" hidden>以下是中華民國童軍總會公布的內容。</p>
-<div id="catBody" class="dyn">載入中…</div></section>
+<div id="catBody" class="dyn">${SKEL}</div></section>
 ${u.prog.ready ? '' : `<section class="card" id="catWip" hidden><h2>內容準備中</h2><p>${u.name}的進程${u.prog.badge ? '與' + u.prog.badge : ''}會依中華民國童軍總會公布的內容放在這裡，目前還在準備。</p><p class="cta"><a class="btn p" href="${SCOUT_STD_URL}" rel="noopener">先到童軍總會看進程標準</a></p><p class="muted">會開啟童軍總會的網站。</p></section>`}
-<p class="muted">${u.prog.src}家長登入<a href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></div>` })),
+<p class="muted">${u.prog.src}家長登入<a class="btn s" href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></div>` })),
     { id: 'gallery', dir: 'gallery', title: '活動花絮', desc: TEAM_NAME + '的活動花絮，照片請到 FB 粉絲專頁觀看。',
-      body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片都放在 22 團的 FB 粉絲專頁，這個網站不放照片。每一則花絮按「看相簿」就會打開那一本相簿。</p><div id="galleryList" class="dyn">載入中…</div></section></div>` },
+      body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片都放在 22 團的 FB 粉絲專頁，這個網站不放照片。每一則花絮按「看相簿」就會打開那一本相簿。</p><div id="galleryList" class="dyn">${SKEL}</div></section></div>` },
     { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載（團員與家長登入後使用）。',
       body: (r) => `<div class="wrap stack"><section class="card" id="dlLogin"><h1>下載專區</h1><p>下載專區的表單與文件只給 22 團的團員與家長（含團長、服務員）使用，請先登入團部系統。</p>
 <p class="cta"><a class="btn p" href="${r}web/#downloads">登入後查看</a></p><p class="muted">還沒有帳號：登入畫面按「註冊新帳號」送出申請，團長審核通過後就能使用。</p></section></div>` },
@@ -256,8 +266,8 @@ ${u.prog.ready ? '' : `<section class="card" id="catWip" hidden><h2>內容準備
   return list;
 }
 
-const NAV = [['about', '關於我們', 'about/'], ['calendar', '行事曆', 'calendar/'], ['news', '公佈欄', 'news/'],
-  ['events', '活動報名', 'events/'], ['progress', '進程與技能章', 'progress/'], ['gallery', '活動花絮', 'gallery/'], ['downloads', '下載專區', 'downloads/'], ['join', '加入我們', 'join/']];
+const NAV = [['about', '關於我們', 'about/'], ['join', '加入我們', 'join/'], ['calendar', '行事曆', 'calendar/'], ['news', '公佈欄', 'news/'],
+  ['events', '活動報名', 'events/'], ['progress', '進程與技能章', 'progress/'], ['gallery', '活動花絮', 'gallery/'], ['downloads', '下載專區', 'downloads/']];
 /** 導覽列亮哪一個：分團頁、註冊教學、小詞典都在「加入我們」底下（附錄第 117 點） */
 const NAV_OF = { units: 'join', register: 'join', glossary: 'join' };
 /** 麵包屑：加入我們 › … */
@@ -297,7 +307,8 @@ ${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n
 <a class="brand" href="${r}"><b>22</b><span><i>臺北市22團</i><i>崇善文教基金會童軍團</i></span></a>
 <button class="menu" type="button" aria-expanded="false" aria-controls="nav">選單</button>
 <nav id="nav">${NAV.map(([id, t, href]) => `<a data-p="${id}" href="${r}${href}"${id === (NAV_OF[p.id] || p.id) ? ` aria-current="${id === p.id && !p.unit ? 'page' : 'true'}"` : ''}>${t}</a>`).join('')}</nav>
-<a class="login" id="loginBtn" href="${r}web/#login">登入</a>
+<a class="head-join" href="${r}join/">加入我們</a>
+<a class="login" id="loginBtn" href="${r}web/#login" aria-label="登入，將前往家長系統">登入</a>
 </div></header>
 <main id="main" tabindex="-1">
 <div id="closed" class="wrap" hidden><section class="card"><h1>這個頁面目前沒有開放</h1><p><a href="${r}">回首頁</a></p></section></div>

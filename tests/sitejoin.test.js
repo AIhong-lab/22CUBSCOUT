@@ -59,6 +59,68 @@ test('官網進程與技能章：先選分團；稚齡、小狼有內容，童�
   assert.match(js, /box\.dataset\.wip === '1' && !\(data\.units \|\| \[\]\)\.length/, '有資料就顯示，沒有資料才是準備中（附錄第 120 點）');
 });
 
+// ═════ 外部 UI/UX 修補檔套用後，團長的決定（2026-12-11） ═════
+/** site/ 底下所有產生的網頁 */
+const allPages = () => {
+  const out = [];
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
+    const f = path.join(dir, e.name);
+    if (e.isDirectory()) walk(f); else if (e.name.endsWith('.html')) out.push(f);
+  });
+  walk(path.join(ROOT, 'site'));
+  return out;
+};
+
+test('官網：沒有「待團長提供」這類占位字；加入我們沒有 #contact、#fee；頁尾沒有「聯絡方式：」那一行', () => {
+  const files = allPages();
+  assert.ok(files.length >= 23, '官網頁數 ' + files.length);
+  files.forEach((f) => {
+    const h = fs.readFileSync(f, 'utf8'), name = path.relative(ROOT, f);
+    assert.doesNotMatch(h, /待團長提供|待團長確認|待提供|請填寫/, name + ' 不可有占位字');
+    assert.doesNotMatch(h, /id="(contact|fee)"/, name + ' 沒有 #contact、#fee');
+    assert.doesNotMatch(h, /#contact|#fee"/, name + ' 沒有連到 #contact、#fee 的連結');
+    const foot = /<footer>[\s\S]*?<\/footer>/.exec(h);
+    if (foot) assert.doesNotMatch(foot[0], /聯絡方式：/, name + ' 頁尾沒有「聯絡方式：」');
+  });
+  // 產生程式與 site.js 也不留
+  const build = fs.readFileSync(path.join(ROOT, 'tools', 'site-build.js'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site.js'), 'utf8');
+  [build, js].forEach((s) => { assert.doesNotMatch(s, /待團長提供/); assert.doesNotMatch(s, /#contact|#fee\b|id="contact"|id="fee"/); });
+  // 聯絡與收費沿用後台四欄勾選（#infoCard 預設藏著，有勾而且有內容才顯示）
+  const join = read('join');
+  assert.match(join, /<section class="card" id="infoCard" hidden><h2>聯絡與集會資訊<\/h2><dl class="faq" id="infoList"><\/dl><div id="infoFb"><\/div><\/section>/);
+  assert.match(join, /<p id="footInfo" hidden><\/p>/);
+});
+
+test('加入我們「來體驗」：黃領巾是幼童軍入團後參加團集會 4 次以上，沒有「體驗 2 次」', () => {
+  const step = /<li><b>來體驗<\/b>[\s\S]*?<\/li>/.exec(read('join'))[0];
+  assert.match(step, /幼童軍正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。/);
+  assert.match(step, /4 次/);
+  assert.doesNotMatch(step, /2 次/);
+  // 和後端的規則一致（體驗所需出席次數預設 4；剛入團：入團後參加團集會 4 次以上）
+  const logic = fs.readFileSync(path.join(ROOT, 'gas', 'Logic.js'), 'utf8');
+  assert.match(logic, /入團後參加團集會 ?4 ?次以上/);
+});
+
+test('系統：訪客首頁維持兩顆大按鈕，不放登入表單；登入頁沒有連到 join/#contact', () => {
+  const home = /\nfunction renderHome\(\) \{[\s\S]*?\n\}\n/.exec(web)[0];
+  assert.match(home, /<div class="quick big2" id="homeQuick">\s*<button class="pri" data-go="login">[\s\S]*?\$\{signedIn\(\) \? '回到我的頁面' : '我已經有帳號，登入'\}<\/button>\s*<button data-go="join">[\s\S]*?我是新家長，先看看<\/button>\s*<\/div>/);
+  assert.doesNotMatch(home, /loginFormHtml|bindLoginForm|id="loginCard"|id="homeJoin"/);
+  assert.match(home, /\$\$\('\[data-go\]'\)\.forEach\(\(b\) => \{ b\.onclick = \(\) => \(b\.dataset\.go === 'join' \? goOfficial\('join\/', '加入我們'\) : onPublicTab\(b\.dataset\.go\)\); \}\);/);
+  // 登入頁：表單抽成 loginFormHtml／bindLoginForm，只有 renderLogin 用
+  assert.equal(web.split('loginFormHtml(').length - 1, 1, 'loginFormHtml 只在 renderLogin 用');
+  assert.equal(web.split('bindLoginForm()').length - 1, 2, 'bindLoginForm：定義一次、renderLogin 呼叫一次');
+  assert.doesNotMatch(web, /join\/#contact|id="loginContact"|#contact\b/);
+  // 「這是 22 團官方家長系統」那一行：骨架和畫好的一樣
+  const line = '<p class="muted small" style="margin:4px 0 0">這是 22 團官方家長系統，由本團團部提供。</p></section>';
+  assert.equal(web.split(line).length - 1, 2, '#bootHome 與 renderHome 各一行');
+});
+
+test('官網行事曆 #calDay：預設藏著、沒有寫死的提示文字', () => {
+  ['', 'calendar'].forEach((p) => assert.match(read(p), /<div id="calDay" class="mcal-day" aria-live="polite" hidden><\/div>/, p || 'home'));
+  ['units/cub', 'news'].forEach((p) => assert.doesNotMatch(read(p), /id="calDay"/));
+});
+
 test('系統：訪客的進程與章查詢頁、分團頁都搬到官網，只剩轉址', () => {
   ['beaverIntroHtml', 'homeIntroHtml', 'wireHomeIntro', 'openUnitSheet', 'catalogItemsHtml', 'SEC_TEXT', 'id="secCards"', 'data-boot="sec:'].forEach((k) => assert.ok(!web.includes(k), k));
   assert.match(web, /function renderCatalog\(view, opt = \{\}\) \{[\s\S]{0,300}goOfficial\(path, '進程與技能章', opt\)/);

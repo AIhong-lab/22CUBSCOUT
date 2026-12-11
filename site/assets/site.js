@@ -174,6 +174,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const first = today.slice(0, 7);
     // 一打開是這個月（附錄第 121 點）；這個月之後沒有活動時，下面提示下一場在哪個月
     let ym = first;
+    // 月曆下方「當天活動」的框（首頁、行事曆頁才有）
+    const dayBox = document.getElementById('calDay');
     const shift = (v, n) => { const d = new Date(Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1 + n, 1)); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1); };
     const show = () => {
       const y = +ym.slice(0, 4), m = +ym.slice(5, 7);
@@ -205,7 +207,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       for (let i = 0; i < lead; i++) cells.push('<td></td>');
       for (let d = 1; d <= days; d++) {
         const k = ym + '-' + pad2(d);
-        cells.push(`<td class="${dayCls(d)}${k === today ? ' today' : ''}"><span>${d}</span>${on[d] || k === today ? `<i class="vh">${k === today ? '今天' : ''}${on[d] ? dayText(d) : ''}</i>` : ''}</td>`);
+        // 有活動的日期格可點：點後在月曆下方的 #calDay 顯示當天活動（沒有 #calDay 的頁面，日期格不做成按鈕）
+        cells.push(`<td class="${dayCls(d)}${k === today ? ' today' : ''}"${on[d] && dayBox ? ` data-d="${k}" tabindex="0" role="button" aria-label="${k} ${dayText(d)}，點一下看當天活動"` : ''}><span>${d}</span>${on[d] || k === today ? `<i class="vh">${k === today ? '今天' : ''}${on[d] ? dayText(d) : ''}</i>` : ''}</td>`);
       }
       while (cells.length % 7) cells.push('<td></td>');
       const rows = [];
@@ -218,11 +221,41 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
 <table class="mcal-t"><thead><tr>${WEEK.map((w) => `<th scope="col">${w}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
 <p class="mcal-legend" aria-hidden="true">${ym === first ? '<span><i class="lg today"></i>今天</span>' : ''}${used.all ? '<span><i class="lg all"></i>全團</span>' : ''}${UNITS.filter((u) => used.secs[u[0]]).map((u) => `<span><i class="lg r1-${u[2]}"></i>${esc(u[1])}</span>`).join('')}</p>
 <div class="mcal-list">${list.map((e) => e.row).join('') || empty(opt.none || '這個月沒有排定的活動。') + jump}${opt.max && inMonth.length > list.length ? `<p class="muted">這個月還有 ${inMonth.length - list.length} 筆，請看完整行事曆。</p>` : ''}</div></div>`;
+      // #calDay 預設藏著：這個月有可以點的日期才顯示提示；沒有活動的月份（或資料讀不到、月曆沒畫出來）不顯示。
+      // 已經點出來的那一天還在這個月就留著（資料更新後重畫），換到別的月份就清掉。
+      // 文字沒變時不重寫，報讀軟體（aria-live）才不會每換一個月就再念一次提示。
+      if (dayBox) {
+        const cur = dayBox.dataset.day || '';
+        if (cur.slice(0, 7) === ym && on[+cur.slice(8, 10)]) showDay(cur);
+        else {
+          const tip = el.querySelector('td[data-d]') ? '點一個有圈圈的日期，看當天的集會與活動' : '';
+          delete dayBox.dataset.day;
+          if (dayBox.children.length || dayBox.textContent !== tip) dayBox.textContent = tip;
+          dayBox.hidden = !tip;
+        }
+      }
+    };
+    /** 點日期：在 #calDay 顯示那一天的活動（沒有 #calDay 的頁面不做事） */
+    const showDay = (k) => {
+      const box = dayBox;
+      if (!box) return;
+      box.hidden = false;
+      const day = dated.filter((e) => k >= e.start && k <= (e.end || e.start));
+      box.dataset.day = k;
+      box.innerHTML = `<h3>${+k.slice(5, 7)} 月 ${+k.slice(8, 10)} 日</h3>` + (day.length ? day.map((e) => e.row).join('') : empty('這天沒有排定的活動。'));
     };
     el.onclick = (ev) => {
+      const cell = ev.target.closest('td[data-d]');
+      if (cell) { showDay(cell.dataset.d); return; }
       const j = ev.target.closest('button[data-ym]');
       if (j) { ym = j.dataset.ym; show(); const h = el.querySelector('.mcal-nav b'); if (h) { h.tabIndex = -1; h.focus(); } return; }
       const b = ev.target.closest('button[data-m]'); if (!b || b.disabled) return; ym = shift(ym, +b.dataset.m); show(); const nb = el.querySelector(`button[data-m="${b.dataset.m}"]`); if (nb && !nb.disabled) nb.focus();
+    };
+    // 鍵盤也可以點日期（Enter 或空白鍵）
+    el.onkeydown = (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const cell = ev.target && ev.target.closest ? ev.target.closest('td[data-d]') : null;
+      if (cell) { ev.preventDefault(); showDay(cell.dataset.d); }
     };
     show();
   }
@@ -357,7 +390,10 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const gs = it.details || [];
     if (!gs.length) return '';
     const n = gs.reduce((a, g) => a + (g.subs || []).length, 0);
-    return `<details class="sub"><summary>本團細項 ${n} 條</summary>${gs.map((g) => `${gs.length > 1 && g.group ? `<p class="g">${mk(g.group)}</p>` : ''}<ul>${(g.subs || []).map((t) => `<li>${mk(t)}</li>`).join('')}</ul>${g.standard ? `<p class="std">通過標準：${mk(g.standard)}</p>` : ''}${g.life ? `<p class="std">生活應用：${mk(g.life)}</p>` : ''}`).join('')}</details>`;
+    // 摘要：第一條細項的前 14 字（從該組自己的細項摘錄，不編造；超過才加 …）
+    const first = (gs[0] && (gs[0].subs || [])[0]) || '';
+    const cut = first.length > 14 ? first.slice(0, 14) + '…' : first;
+    return `<details class="sub"><summary>本團細項 ${n} 條${first ? `<span class="subsum">：${mk(cut)}</span>` : ''}</summary>${gs.map((g) => `${gs.length > 1 && g.group ? `<p class="g">${mk(g.group)}</p>` : ''}<ul>${(g.subs || []).map((t) => `<li>${mk(t)}</li>`).join('')}</ul>${g.standard ? `<p class="std">通過標準：${mk(g.standard)}</p>` : ''}${g.life ? `<p class="std">生活應用：${mk(g.life)}</p>` : ''}`).join('')}</details>`;
   }
   /** 一級或一個章的項目：依大項分組，編號接續 */
   function itemsHtml(u, mk) {
@@ -458,7 +494,9 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   }
 
   function fail() {
-    $$('.dyn').forEach((el) => { if (/載入中/.test(el.textContent)) el.innerHTML = empty('暫時讀不到資料，請稍後重新整理。'); });
+    $$('.dyn').forEach((el) => { if (/載入中/.test(el.textContent)) el.innerHTML = empty('暫時讀不到資料，請檢查網路後再試一次。') + '<p><button type="button" class="btn s" data-retry>重新載入</button></p>'; });
+    // 重試：整頁重新載入（和晉級內頁的 #catRetry 同一個做法），各區會再向後端讀一次
+    $$('[data-retry]').forEach((b) => { b.onclick = () => location.reload(); });
   }
 
   function start() {
@@ -471,6 +509,21 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     // 家長註冊教學的列印版（附錄第 113 點）
     $$('[data-print]').forEach((b) => { b.onclick = () => window.print(); });
     startCatalog();
+    // 白話小詞典搜尋：dt／dd 成對顯示或隱藏，零結果顯示提示
+    const gq = $('#glossQ');
+    if (gq) {
+      const terms = $$('#glossary dt').map((dt) => [dt, dt.nextElementSibling]);
+      gq.addEventListener('input', () => {
+        const q = gq.value.trim();
+        let n = 0;
+        terms.forEach(([dt, dd]) => {
+          const hit = !q || (dt.textContent + (dd ? dd.textContent : '')).includes(q);
+          dt.hidden = !hit; if (dd) dd.hidden = !hit;
+          if (hit) n++;
+        });
+        const none = $('#glossNone'); if (none) none.hidden = n > 0;
+      });
+    }
     const c = cached();
     if (c) draw(c);
     load().then(draw).catch(() => { if (!c) fail(); });
