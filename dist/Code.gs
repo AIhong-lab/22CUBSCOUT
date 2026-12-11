@@ -1932,10 +1932,10 @@ var Logic = (function () {
   var OFFICIAL_LIST_MAX = 50;
   /** 官網文字的預設內容（附錄第 110 點）：依公開報導與本團招生簡報整理，請總團審核後到後台「官網設定」修改 */
   var OFFICIAL_DEFAULT_TEXT = {
-    tagline: '在自然中探索，在團隊中成長',
+    tagline: '在戶外，學會自己動手',
     heroSub: '孩子可以先來玩幾次，喜歡再決定入團。', // 首頁大標題下面的一句話（附錄第 119 點）
-    subtitle: '從 5 歲到 26 歲，五個分團陪孩子一路成長。', // 顯示在「加入我們」的五個分團上面（附錄第 117 點）
-    join: '各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。',
+    subtitle: '5 歲到 26 歲，分成五個分團。', // 顯示在「加入我們」的五個分團上面（附錄第 117 點）
+    join: '各分團收幾歲、還有沒有名額，請先問我們。\n可以先帶孩子來參加團集會，喜歡再入團。團集會多半在樹屋，大活動的地點會另外公告。',
     footer: '民國 53 年成立｜財團法人崇善童軍文教基金會設立',
     accountHelp: ''
   };
@@ -2380,7 +2380,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-07j';
+var APP_VERSION = '2026-12-11a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3291,7 +3291,7 @@ function apiCatalog_(req) {
 
 function apiConsentText_(req) {
   var c = latestConsent_(req && req.audience);
-  if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
+  if (!c) throw new ApiError(ERR.SERVER_ERROR, '團裡還沒設定個資說明，請先問團長。');
   var ph = Logic.consentPlaceholders(c.content);
   return { version: c.version, content: c.content, effective: c.effective, audience: c.audience, incomplete: ph.length > 0, placeholders: ph };
 }
@@ -3346,7 +3346,7 @@ function bindCub_(accountId, cub, consentVersion, relation, skipCodeDecrement) {
   var rel = relation === Logic.RELATION.SELF ? Logic.RELATION.SELF : Logic.RELATION.PARENT;
   var allMine = loadBindings_().filter(function (b) { return b.accountId === accountId; });
   if (allMine.some(function (b) { return b.relation === Logic.RELATION.SELF && b.cubId !== cub.cubId; })) {
-    throw new ApiError(ERR.BAD_INPUT, '童軍本人帳號僅限綁定自己的資料，不能綁定其他團員。');
+    throw new ApiError(ERR.BAD_INPUT, '本人帳號只能綁定自己，不能綁其他團員。');
   }
   var existing = allMine.filter(function (b) { return b.cubId === cub.cubId; })[0];
   if (existing) {
@@ -3380,10 +3380,10 @@ function redeemInvite_(accountId, invite, nickname) {
 
 function requireConsentVersion_(agreedVersion, audience) {
   var c = latestConsent_(audience);
-  if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
+  if (!c) throw new ApiError(ERR.SERVER_ERROR, '團裡還沒設定個資說明，請先問團長。');
   // 範本還沒填完（例如保存期限、聯絡方式）不能讓人同意（附錄第 96 點）
   if (Logic.consentPlaceholders(c.content).length) throw new ApiError(ERR.BAD_INPUT, '個資說明還沒填寫完成，暫時不能同意。請聯絡團長。');
-  if (Number(agreedVersion) !== c.version) throw new ApiError(ERR.NEED_CONSENT, '請先閱讀並勾選同意個資告知內容。');
+  if (Number(agreedVersion) !== c.version) throw new ApiError(ERR.NEED_CONSENT, '請先看過個資說明，勾選同意。');
   return c.version;
 }
 
@@ -3798,7 +3798,7 @@ function apiCubDetail_(req, who) {
   var cub = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
   if (!cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
   if (bindingNeedsConsent_(binding, cub.section)) {
-    throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+    throw new ApiError(ERR.NEED_CONSENT, '個資說明有更新，請先看過並同意。');
   }
   var isSelf = isMinorSelf_(binding, cub.section);
   var pv = resolveWhoPerms_(who, !isSelf, isSelf, cub.section);
@@ -5910,7 +5910,7 @@ registerAdmin_('privacyExecute', 'privacy', function (req, who) {
     var cub = findCub_(req.cubId);
     var plan = Logic.planPrivacy(privacyData_(), cub.cubId, mode);
     if (!plan.ok) throw new ApiError(ERR.BAD_INPUT, plan.error);
-    if (Logic.clean(req.confirmName) !== plan.cubName) throw new ApiError(ERR.BAD_INPUT, '輸入的姓名不符，未執行。');
+    if (Logic.clean(req.confirmName) !== plan.cubName) throw new ApiError(ERR.BAD_INPUT, '姓名打得不一樣，沒有執行。');
     Object.keys(plan.updateRows).forEach(function (s) { updateRows_(s, plan.updateRows[s]); });
     Object.keys(plan.deleteRows).forEach(function (s) { deleteRows_(s, plan.deleteRows[s]); });
     honorPrivacy_(cub.cubId, mode); // 榮譽章的申請說明與佐證照片一併清掉（附錄第 101 點）
@@ -6329,9 +6329,9 @@ function apiParentLeave_(req, who) {
     var cubObj = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
     var isSelf = isMinorSelf_(binding, cubObj ? cubObj.section : '');
     if (!resolveWhoPerms_(who, !isSelf, isSelf, cubObj ? cubObj.section : '').tabs.parent_leave) {
-      throw new ApiError(ERR.FORBIDDEN, '目前此身分或分團未開放線上請假功能。');
+      throw new ApiError(ERR.FORBIDDEN, '你的身分或分團目前沒有開放線上請假。');
     }
-    if (bindingNeedsConsent_(binding, cubObj ? cubObj.section : '')) throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+    if (bindingNeedsConsent_(binding, cubObj ? cubObj.section : '')) throw new ApiError(ERR.NEED_CONSENT, '個資說明有更新，請先看過並同意。');
     var m = loadMeetings_().filter(function (x) { return x.meetingId === Logic.clean(req.meetingId); })[0];
     if (!m || !m.enabled || !Logic.isDateStr(m.date)) throw new ApiError(ERR.NOT_FOUND, '找不到這場集會。');
     if (m.date < today_()) throw new ApiError(ERR.BAD_INPUT, '這場集會已經過了，請聯絡團長或服務員。');
@@ -6411,10 +6411,10 @@ function apiParentCreateScoutAccount_(req, who) {
     var cub = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
     if (!cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
     if (Logic.SELF_ELIGIBLE_SECTIONS.indexOf(cub.section) < 0) {
-      throw new ApiError(ERR.BAD_INPUT, '目前僅開放「童軍、行義、羅浮」建立團員本人帳號。');
+      throw new ApiError(ERR.BAD_INPUT, '只有童軍、行義、羅浮可以建立本人帳號。');
     }
     if (!resolveWhoPerms_(who, true, false, cub.section).tabs.parent_create_scout) {
-      throw new ApiError(ERR.FORBIDDEN, '總團目前未開放家長建立童軍本人帳號。');
+      throw new ApiError(ERR.FORBIDDEN, '總團目前沒有開放家長建立本人帳號。');
     }
     var settings = loadSettings_().values;
     var nick = Logic.clean(req.nickname) || cub.name;
@@ -6451,20 +6451,20 @@ var DEFAULT_ABOUT = [
   '民國 53 年，萬大路玫瑰聖母堂（當時在長泰街）的神父為了讓教區的青少年有正當、有益的休閒活動，成立了童子軍臺北市第二十二團。民國 87 年 6 月 15 日，由團員與團友捐助成立「財團法人崇善童軍文教基金會」。民國 113 年（2024 年）全團舉行 60 週年團慶。',
   '',
   '五個分團，同一團',
-  '稚齡童軍（5～8 歲）、幼童軍（8～12 歲）、童軍（11～15 歲）、行義童軍（14～18 歲）、羅浮童軍（17～26 歲）。小的看著大的學，大的牽著小的走，孩子身邊永遠有一個大一點的榜樣。',
+  '稚齡童軍（5～8 歲）、幼童軍（8～12 歲）、童軍（11～15 歲）、行義童軍（14～18 歲）、羅浮童軍（17～26 歲）。大的帶小的，小的跟著大的學。',
   '',
   '我們的特色',
-  '探索自然：登山、露營、戶外冒險，培養勇氣與毅力。',
-  '學習技能：童軍工程、生活技能，在實作中學習解決問題。',
-  '團隊合作：在小隊裡和夥伴互助合作，學習溝通與責任。',
-  '國際視野：透過國際交流，拓展多元文化體驗。',
-  '品格與領導：在服務與挑戰中，培養自信、關懷與領導能力。',
+  '探索自然：登山、露營、戶外冒險。',
+  '學習技能：童軍工程和生活技能，自己動手做、自己想辦法。',
+  '團隊合作：在小隊裡和夥伴分工，學著溝通、負責。',
+  '國際視野：有機會參加國際交流，認識不同的文化。',
+  '品格與領導：在服務和挑戰裡練出自信，也學著照顧別人、帶人。',
   '',
   '一年裡會做什麼？',
-  '元旦全團爬七星山、冬令營與夏令營、元宵、三五童軍節、童軍工程營、五月團慶與社區童軍大會、游泳、端午、中秋才藝團集會、歲末活動；童軍以上另有飛鷹訓練營。大活動之間是固定的團集會，多半在樹屋舉行。活動內容與日期以本團正式公告為準。',
+  '元旦全團爬七星山、冬令營與夏令營、元宵、三五童軍節、童軍工程營、五月團慶與社區童軍大會、游泳、端午、中秋才藝團集會、歲末活動；童軍以上另有飛鷹訓練營。大活動之間是固定的團集會，多半在樹屋舉行。實際日期看團裡的公告。',
   '',
   '怎麼加入？',
-  '歡迎先帶孩子來體驗團集會，再決定要不要入團。各分團的招生年齡與名額請先向本團確認：可以到官網「加入我們」線上申請，或私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。'
+  '可以先帶孩子來參加團集會，喜歡再入團。各分團收幾歲、還有沒有名額，請先問我們：可以到官網「加入我們」線上申請，或私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。'
 ].join('\n');
 
 function loadSite_() {
@@ -6770,7 +6770,7 @@ function apiEventRegister_(req, who) {
     //（多個孩子分屬不同分團時，不只看第一個孩子；附錄第 78 點）
     var okSec = secs.filter(function (sec) { return Logic.targetsInclude(ev.targets, sec); })
       .some(function (sec) { return resolveWhoPerms_(who, isPar, isSelf, sec).tabs.parent_events; });
-    if (!okSec) throw new ApiError(ERR.FORBIDDEN, '目前此身分或分團未開放線上活動報名。');
+    if (!okSec) throw new ApiError(ERR.FORBIDDEN, '你的身分或分團目前沒有開放線上報名。');
     var st = regState_(ev, nowStamp_());
     if (st !== '報名中') throw new ApiError(ERR.BAD_INPUT, '這個活動' + (st === '尚未開始' ? '還沒開始報名。' : '已經截止報名，請聯絡團長。'));
     var v = Logic.validateEventPeople(req.people, ev.questions);
@@ -7830,9 +7830,9 @@ function reportBinding_(who, cubId) {
   var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
   var cub = binding && loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
   if (!binding || !cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
-  if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+  if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資說明有更新，請先看過並同意。');
   if (isMinorSelf_(binding, cub.section)) throw new ApiError(ERR.FORBIDDEN, '回報要由家長的帳號操作。');
-  if (!resolveWhoPerms_(who, true, false, cub.section).tabs.member_progress) throw new ApiError(ERR.FORBIDDEN, '目前此身分或分團未開放進程功能。');
+  if (!resolveWhoPerms_(who, true, false, cub.section).tabs.member_progress) throw new ApiError(ERR.FORBIDDEN, '你的身分或分團目前沒有開放進程。');
   if (Logic.PROGRESS_SECTIONS.indexOf(cub.section) < 0) throw new ApiError(ERR.BAD_INPUT, '這個分團還沒有進程。');
   if (cub.status !== '在團') throw new ApiError(ERR.BAD_INPUT, '在團的團員才能回報。');
   return cub;
@@ -8062,7 +8062,7 @@ function honorBinding_(who, cubId) {
   var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
   var cub = binding && loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
   if (!binding || !cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
-  if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+  if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資說明有更新，請先看過並同意。');
   if (isMinorSelf_(binding, cub.section)) throw new ApiError(ERR.FORBIDDEN, '申請要由家長的帳號操作。');
   if (!honorEnabled_(cub.section)) throw new ApiError(ERR.FORBIDDEN, '這個分團目前沒有使用榮譽章。');
   return cub;
@@ -9004,13 +9004,13 @@ function parentKeyword_(text, lineUserId, replyToken) {
   }
   if (text === '說明' || text === '功能' || text === '幫助' || text === '選單') return lineReply_(replyToken, PARENT_LINE_HELP);
   var who = whoOfLine_(acc), kids = lineKids_(acc);
-  if (!kids.length) return lineReply_(replyToken, '這個帳號還沒有綁定在團的孩子。請到網站「我的」新增孩子，或聯絡團長。\n' + webUrl_());
+  if (!kids.length) return lineReply_(replyToken, '這個帳號還沒有加入孩子。到網站「我的」新增，或問團長。\n' + webUrl_());
   if (mLeave) return lineReply_(replyToken, lineLeaveDo_(who, lineUserId, mLeave[1] === '請假', Number(mLeave[2])));
   if (text === '請假') { var lv = lineLeaveList_(who, kids, lineUserId); return lineReply_(replyToken, lv.text, lv.quick); }
   var parts = kids.map(function (cub) {
     var view;
     try { view = apiCubDetail_({ cubId: cub.cubId }, who); }
-    catch (e) { return '【' + cub.name + '】' + (e && e.code === ERR.NEED_CONSENT ? '個資說明有更新，請先登入網站閱讀並同意。' : '暫時查不到，請稍後再試。'); }
+    catch (e) { return '【' + cub.name + '】' + (e && e.code === ERR.NEED_CONSENT ? '個資說明有更新，請先登入網站看過並同意。' : '暫時查不到，請稍後再試。'); }
     return text === '進度' ? lineProgressText_(cub, view) : lineMeetingsText_(cub, view);
   });
   return lineReply_(replyToken, (parts.join('\n\n') + '\n\n' + webUrl_()).slice(0, 4500));
@@ -9024,7 +9024,7 @@ function lineProgressText_(cub, view) {
   var lv = function (u) { return Logic.levelLabel(u); };
   var lines = [head, '目前：' + (view.cub.currentLevel ? lv(view.cub.currentLevel) : '還沒拿到第一個級別')];
   prog.filter(function (u) { return u.status === S.IN_PROGRESS || u.status === S.DONE_PENDING; }).slice(0, 2).forEach(function (u) {
-    lines.push(u.status === S.DONE_PENDING ? '🎉 ' + lv(u.unit) + '項目都完成了，等待頒章' : '挑戰中：' + lv(u.unit) + ' ⭐ ' + u.done + '／' + u.total);
+    lines.push(u.status === S.DONE_PENDING ? '🎉 ' + lv(u.unit) + '項目都完成了，等頒章' : '挑戰中：' + lv(u.unit) + ' ⭐ ' + u.done + '／' + u.total);
   });
   var badges = view.units.filter(function (u) { return u.category !== Logic.CATEGORY.PROGRESS; });
   var got = badges.filter(function (u) { return u.status === S.AWARDED; }).length;

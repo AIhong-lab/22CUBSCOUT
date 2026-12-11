@@ -122,7 +122,7 @@ function apiEventRegister_(req, who) {
     //（多個孩子分屬不同分團時，不只看第一個孩子；附錄第 78 點）
     var okSec = secs.filter(function (sec) { return Logic.targetsInclude(ev.targets, sec); })
       .some(function (sec) { return resolveWhoPerms_(who, isPar, isSelf, sec).tabs.parent_events; });
-    if (!okSec) throw new ApiError(ERR.FORBIDDEN, '目前此身分或分團未開放線上活動報名。');
+    if (!okSec) throw new ApiError(ERR.FORBIDDEN, '你的身分或分團目前沒有開放線上報名。');
     var st = regState_(ev, nowStamp_());
     if (st !== '報名中') throw new ApiError(ERR.BAD_INPUT, '這個活動' + (st === '尚未開始' ? '還沒開始報名。' : '已經截止報名，請聯絡團長。'));
     var v = Logic.validateEventPeople(req.people, ev.questions);

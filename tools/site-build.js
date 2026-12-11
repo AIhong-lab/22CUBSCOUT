@@ -165,7 +165,7 @@ ${photo(r, 'home-hero')}
       body: (r) => `<div class="wrap stack"><section class="card"><h1>加入我們</h1>
 <p>${TEAM_NAME}依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p></section>
 ${photo(r, 'join')}
-<section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">從 5 歲到 26 歲，五個分團陪孩子一路成長。</p>${unitCards(r)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
+<section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">5 歲到 26 歲，分成五個分團。</p>${unitCards(r)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
 <section id="welcome"><h2>第一次來體驗</h2><div class="three">
 ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p></div>`).join('\n')}
 </div></section>

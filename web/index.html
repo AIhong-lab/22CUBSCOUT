@@ -922,7 +922,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-07j';
+const APP_VERSION = '2026-12-11a';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1137,7 +1137,7 @@ const STATUS_ORDER = { '已完成待頒發': 0, '進行中': 1, '已頒發': 2, 
 /** 某個活動報名表的網址（附錄第 92 點）：可以貼到 LINE 群組，點開直接到那個活動 */
 const eventUrl = (id) => (IN_GAS ? (gasBase ? gasBase + '#event=' + encodeURIComponent(id) : '') : location.origin + location.pathname.replace(/web\/?[^/]*$/, '') + 'web/#event=' + encodeURIComponent(id));
 /** 官網文字的建議內容（和 gas/Logic.js 的 OFFICIAL_DEFAULT_TEXT（defaultOfficial().text） 一樣，npm test 檢查；附錄第 113 點）：只在後台「填入建議文字」用 */
-const OFFICIAL_SUGGEST = {"tagline":"在自然中探索，在團隊中成長","heroSub":"孩子可以先來玩幾次，喜歡再決定入團。","subtitle":"從 5 歲到 26 歲，五個分團陪孩子一路成長。","join":"各分團的招生年齡與名額，請先向本團確認。\n歡迎先帶孩子來體驗團集會，再決定要不要入團。團集會多半在樹屋舉行，大活動的地點另行公告。","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
+const OFFICIAL_SUGGEST = {"tagline":"在戶外，學會自己動手","heroSub":"孩子可以先來玩幾次，喜歡再決定入團。","subtitle":"5 歲到 26 歲，分成五個分團。","join":"各分團收幾歲、還有沒有名額，請先問我們。\n可以先帶孩子來參加團集會，喜歡再入團。團集會多半在樹屋，大活動的地點會另外公告。","footer":"民國 53 年成立｜財團法人崇善童軍文教基金會設立","accountHelp":""};
 /** 官網資訊四欄的建議文字（和 Logic.defaultOfficial().info 一樣；附錄第 115 點） */
 const OFFICIAL_SUGGEST_INFO = {"contact":"請私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。"};
 /**

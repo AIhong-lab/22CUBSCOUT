@@ -112,13 +112,13 @@ function parentKeyword_(text, lineUserId, replyToken) {
   }
   if (text === '說明' || text === '功能' || text === '幫助' || text === '選單') return lineReply_(replyToken, PARENT_LINE_HELP);
   var who = whoOfLine_(acc), kids = lineKids_(acc);
-  if (!kids.length) return lineReply_(replyToken, '這個帳號還沒有綁定在團的孩子。請到網站「我的」新增孩子，或聯絡團長。\n' + webUrl_());
+  if (!kids.length) return lineReply_(replyToken, '這個帳號還沒有加入孩子。到網站「我的」新增，或問團長。\n' + webUrl_());
   if (mLeave) return lineReply_(replyToken, lineLeaveDo_(who, lineUserId, mLeave[1] === '請假', Number(mLeave[2])));
   if (text === '請假') { var lv = lineLeaveList_(who, kids, lineUserId); return lineReply_(replyToken, lv.text, lv.quick); }
   var parts = kids.map(function (cub) {
     var view;
     try { view = apiCubDetail_({ cubId: cub.cubId }, who); }
-    catch (e) { return '【' + cub.name + '】' + (e && e.code === ERR.NEED_CONSENT ? '個資說明有更新，請先登入網站閱讀並同意。' : '暫時查不到，請稍後再試。'); }
+    catch (e) { return '【' + cub.name + '】' + (e && e.code === ERR.NEED_CONSENT ? '個資說明有更新，請先登入網站看過並同意。' : '暫時查不到，請稍後再試。'); }
     return text === '進度' ? lineProgressText_(cub, view) : lineMeetingsText_(cub, view);
   });
   return lineReply_(replyToken, (parts.join('\n\n') + '\n\n' + webUrl_()).slice(0, 4500));
@@ -132,7 +132,7 @@ function lineProgressText_(cub, view) {
   var lv = function (u) { return Logic.levelLabel(u); };
   var lines = [head, '目前：' + (view.cub.currentLevel ? lv(view.cub.currentLevel) : '還沒拿到第一個級別')];
   prog.filter(function (u) { return u.status === S.IN_PROGRESS || u.status === S.DONE_PENDING; }).slice(0, 2).forEach(function (u) {
-    lines.push(u.status === S.DONE_PENDING ? '🎉 ' + lv(u.unit) + '項目都完成了，等待頒章' : '挑戰中：' + lv(u.unit) + ' ⭐ ' + u.done + '／' + u.total);
+    lines.push(u.status === S.DONE_PENDING ? '🎉 ' + lv(u.unit) + '項目都完成了，等頒章' : '挑戰中：' + lv(u.unit) + ' ⭐ ' + u.done + '／' + u.total);
   });
   var badges = view.units.filter(function (u) { return u.category !== Logic.CATEGORY.PROGRESS; });
   var got = badges.filter(function (u) { return u.status === S.AWARDED; }).length;

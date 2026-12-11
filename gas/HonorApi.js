@@ -89,7 +89,7 @@ function honorBinding_(who, cubId) {
   var binding = loadBindings_().filter(function (b) { return b.accountId === who.account.accountId && b.cubId === cubId; })[0];
   var cub = binding && loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
   if (!binding || !cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
-  if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+  if (bindingNeedsConsent_(binding, cub.section)) throw new ApiError(ERR.NEED_CONSENT, '個資說明有更新，請先看過並同意。');
   if (isMinorSelf_(binding, cub.section)) throw new ApiError(ERR.FORBIDDEN, '申請要由家長的帳號操作。');
   if (!honorEnabled_(cub.section)) throw new ApiError(ERR.FORBIDDEN, '這個分團目前沒有使用榮譽章。');
   return cub;
