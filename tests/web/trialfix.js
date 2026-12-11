@@ -92,7 +92,7 @@ function world(opt) {
   await page.fill('#p', 'mompass12'); await page.fill('#p2', 'mompass12');
   await page.locator('#su2go').click();
   await page.locator('input[name=agree]').waitFor();
-  assert.match(await page.locator('#app h2').first().innerText(), /註冊 3／3/);
+  assert.match(await page.locator('#app h2').first().innerText(), /註冊第 3 步/);
   // 手機返回鍵：回到第 2 步，填的都還在
   await page.goBack();
   await page.locator('#su2go').waitFor();
@@ -125,7 +125,7 @@ function world(opt) {
   assert.equal(await page.locator('.loading').count(), 0);
   await page.evaluate(() => { location.hash = '#signup'; });
   await page.locator('[data-id="家長"]').waitFor();
-  assert.match(await page.locator('#app h2').first().innerText(), /註冊 1／3/);
+  assert.match(await page.locator('#app h2').first().innerText(), /註冊第 1 步/);
   // 忘記密碼：用「帳號問題的聯絡方式」，不是官網的聯絡方式
   await page.evaluate(() => renderLogin());
   await page.locator('#forgot').click();

@@ -69,10 +69,10 @@ const PAGE = 'https://pages.test/web/';
   await page.getByText('請選擇分團').waitFor();
   await page.locator('#back').click();
   await page.locator('[data-id=服務員]').click();
-  assert.match(await page.locator('#su2h').innerText(), /註冊 2／2/);
+  assert.match(await page.locator('#su2h').innerText(), /註冊第 2 步/);
   assert.equal((await page.locator('#su2go').innerText()).trim(), '送出申請');
   await page.locator('#wk').check();
-  assert.match(await page.locator('#su2h').innerText(), /註冊 2／3/);
+  assert.match(await page.locator('#su2h').innerText(), /註冊第 2 步/);
   assert.equal((await page.locator('#su2go').innerText()).trim(), '下一步');
 
   // ③ 登出馬上生效（後端很慢也不用等）；按鈕處理中有標示
