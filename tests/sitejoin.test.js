@@ -35,13 +35,13 @@ test('官網首頁：沒有五個分團、沒有「進程與章」小卡；副�
   assert.ok(join.indexOf('id="units"') < join.indexOf('id="ageGuide"'), '年齡對照在五個分團下面');
 });
 
-test('官網分團頁：麵包屑回加入我們、有「回加入我們」與「看這個分團的技能章 ›」', () => {
+test('官網分團頁：麵包屑回加入我們、有「回加入我們」與「看這個分團的技能章」', () => {
   const u = read('units/cub');
   assert.match(u, /<nav class="crumb"[^>]*><a href="\.\.\/\.\.\/join\/">加入我們<\/a> › <a href="\.\.\/\.\.\/units\/">五個分團<\/a><\/nav>/);
   assert.match(u, /回加入我們/);
-  assert.match(u, /href="\.\.\/\.\.\/progress\/cub\/#badges">看這個分團的技能章 ›/);
-  assert.match(read('units/rover'), /看這個分團的進程 ›/, '羅浮沒有技能章');
-  assert.match(read('units/scout'), /看這個分團的專科章 ›/);
+  assert.match(u, /href="\.\.\/\.\.\/progress\/cub\/#badges">看這個分團的技能章</);
+  assert.match(read('units/rover'), /看這個分團的進程</, '羅浮沒有技能章');
+  assert.match(read('units/scout'), /看這個分團的專科章</);
   assert.match(read('units'), /回加入我們/);
 });
 

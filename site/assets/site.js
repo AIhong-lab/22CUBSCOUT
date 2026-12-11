@@ -273,7 +273,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   /** 行事曆頁：一打開就列出全部團群（附錄第 114 點，不用先選），上方按鈕可以只看某個團群（記住選擇） */
   function drawSheetCal(cal, o) {
     const un = (o && o.units) || {};
-    const opts = [['all', '全部團群']].concat(UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]));
+    const opts = [['all', '全部分團']].concat(UNITS.filter((u) => un[u[0]] !== false).map((u) => [u[0], u[1]]));
     const filter = $('#calFilter'), list = $('#calList');
     const show = (v, keep) => {
       if (keep) ls.set('site:calSec', v);
@@ -287,7 +287,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
         mountMonth(month, sheetEntries(rows), drawSheetCal.today || new Date().toISOString().slice(0, 10));
         const tb = $('#calTbd'); if (tb) { tb.hidden = !tbd.length; tb.innerHTML = tbd.length ? '<h2>日期未定</h2>' + sheetRows(tbd) : ''; }
       }
-      list.innerHTML = rows.length ? `<table class="tbl cal"><thead><tr><th>日期</th><th>團群</th><th>活動地點</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${calDate(x)}</td><td>${esc(x.group || '全團')}</td><td>${calPlace(x)}</td></tr>`).join('')}</tbody></table>${rows.some((x) => dateTbd(x) || !x.place || x.placeTbd) ? '<p class="muted">標「未定」的是日期或地點還沒確定，確定後會更新。</p>' : ''}` : empty('這個團群近期沒有排定的活動。');
+      list.innerHTML = rows.length ? `<table class="tbl cal"><thead><tr><th>日期</th><th>分團</th><th>活動地點</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${calDate(x)}</td><td>${esc(x.group || '全團')}</td><td>${calPlace(x)}</td></tr>`).join('')}</tbody></table>${rows.some((x) => dateTbd(x) || !x.place || x.placeTbd) ? '<p class="muted">標「未定」的是日期或地點還沒確定，確定後會更新。</p>' : ''}` : empty('這個分團近期沒有排定的活動。');
     };
     const cur = ls.get('site:calSec');
     show(cur && opts.some((x) => x[0] === cur) ? cur : 'all');
@@ -327,7 +327,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       const mine = pick && pick !== 'all' ? cal.filter((x) => x.groups.indexOf(pick) >= 0) : cal;
       if ($('#homeCal')) {
         mountMonth($('#homeCal'), sheetEntries(mine), today, { max: 5 });
-        if (pick && pick !== 'all') $('#homeCal').insertAdjacentHTML('beforeend', `<p class="muted">只列出${esc(FULL[pick] || pick)}的活動，到完整行事曆可以換團群。</p>`);
+        if (pick && pick !== 'all') $('#homeCal').insertAdjacentHTML('beforeend', `<p class="muted">只列出${esc(FULL[pick] || pick)}的活動，到完整行事曆可以換分團。</p>`);
       }
     } else if ($('#homeCal')) mountMonth($('#homeCal'), meetEntries(meetings), today, { max: 5, none: '這個月沒有排定的集會。' });
     set('#homeNews', newsRows(notices.slice(0, 5)) || empty(NO_NOTICE));
