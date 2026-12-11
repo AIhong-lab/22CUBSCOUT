@@ -228,14 +228,14 @@ function seed(env) {
   assert.match(await text(), /代碼或姓名不正確/);
   await page.fill('input[name=code]', 'ab2cde');
   await page.click('button[type=submit]');
-  await page.getByText('註冊 2／3').waitFor();
+  await page.getByText('註冊第 2 步').waitFor();
   const fillAccount = async () => {
     await page.fill('input[name=username]', 'parent01'); await page.fill('input[name=password]', 'parentpass1');
     await page.fill('input[name=password2]', 'parentpass1'); await page.fill('input[name=nickname]', '測試小狼甲媽媽');
     await page.click('button[type=submit]');
   };
   await fillAccount();
-  await page.getByText('註冊 3／3').waitFor();
+  await page.getByText('註冊第 3 步').waitFor();
   await shot('02-consent');
   await page.getByText('不同意（不建立帳號）').click();
   await page.getByText('沒有建立帳號').waitFor();
@@ -709,7 +709,7 @@ function seed(env) {
   await page.click('#addKid');
   await shot('31-signup-form');
   await page.click('form#f button[type=submit]');
-  await page.getByText('註冊 3／3').waitFor();
+  await page.getByText('註冊第 3 步').waitFor();
   await page.check('input[name=agree]');
   await page.click('form#f button[type=submit]');
   await page.getByText('申請已送出，謝謝您').waitFor();

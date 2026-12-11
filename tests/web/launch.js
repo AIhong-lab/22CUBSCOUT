@@ -56,7 +56,7 @@ const PAGE = 'https://pages.test/web/';
   let { context, page } = await ctxOf({ width: 390, height: 844 });
   await page.goto(PAGE + '#signup');
   await page.locator('[data-id="家長"]').waitFor();
-  assert.match(await page.locator('#app h2').first().innerText(), /註冊 1／3/);
+  assert.match(await page.locator('#app h2').first().innerText(), /註冊第 1 步/);
   await page.goto('about:blank');
   await page.goto(PAGE + '#login');
   await page.locator('#signup').waitFor();

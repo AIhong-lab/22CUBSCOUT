@@ -243,6 +243,12 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       const day = dated.filter((e) => k >= e.start && k <= (e.end || e.start));
       box.dataset.day = k;
       box.innerHTML = `<h3>${+k.slice(5, 7)} 月 ${+k.slice(8, 10)} 日</h3>` + (day.length ? day.map((e) => e.row).join('') : empty('這天沒有排定的活動。'));
+      // 手機上月曆占滿一屏，當天活動在下面看不到：不在畫面裡就捲到看得到（只捲需要的距離）
+      const r = box.getBoundingClientRect(), vh = window.innerHeight || document.documentElement.clientHeight;
+      if (r.top < 0 || r.bottom > vh) {
+        const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        box.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+      }
     };
     el.onclick = (ev) => {
       const cell = ev.target.closest('td[data-d]');

@@ -156,13 +156,13 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
     await page.fill('input[name=username]', 'mom01'); await page.fill('input[name=password]', 'newpass123'); await page.fill('input[name=password2]', 'newpass123'); await page.fill('input[name=nickname]', '測試爸爸');
     await page.click('#f button[type=submit]');
     await page.locator('#f .out .msg, #f .out').filter({ hasText: /./ }).first().waitFor();
-    assert.match(await page.locator('#app h2').first().innerText(), /註冊 2／3/, '帳號重複時停在第 2 步');
+    assert.match(await page.locator('#app h2').first().innerText(), /註冊第 2 步/, '帳號重複時停在第 2 步');
     assert.equal(await page.locator('#u').getAttribute('aria-invalid'), 'true');
     assert.ok(sent.includes('usernameCheck'), '第 2 步有先問帳號 ' + sent.join());
     // 換一個沒人用的帳號就往下
     await page.fill('input[name=username]', 'dad_final01');
     await page.click('#f button[type=submit]');
-    await page.waitForFunction(() => /註冊 3／3/.test(document.querySelector('#app h2').textContent));
+    await page.waitForFunction(() => /註冊第 3 步/.test(document.querySelector('#app h2').textContent));
     // 限速（available: null）不擋：直接讓後端回 null，仍然走到第 3 步
     await page.locator('#back').click();
     await page.locator('input[name=nickname]').waitFor();
@@ -173,7 +173,7 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
     });
     await page.fill('input[name=username]', 'mom01'); await page.fill('input[name=password]', 'newpass123'); await page.fill('input[name=password2]', 'newpass123');
     await page.click('#f button[type=submit]');
-    await page.waitForFunction(() => /註冊 3／3/.test(document.querySelector('#app h2').textContent));
+    await page.waitForFunction(() => /註冊第 3 步/.test(document.querySelector('#app h2').textContent));
     await context.close();
   }
 
