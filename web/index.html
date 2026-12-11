@@ -907,7 +907,7 @@ try {
   <div id="bootHome" aria-busy="true">
     <p class="sr-only" role="status">網站載入中……</p>
     <section class="card" id="homeHello"><h2>臺北市22團崇善文教基金會童軍團</h2>
-      <p style="margin:0">歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。</p>
+      <p style="margin:0">歡迎來到 22 團。孩子可以先來玩幾次，喜歡再入團。</p>
       <p class="muted small" style="margin:4px 0 0">這是 22 團官方家長系統，由本團團部提供。</p></section>
     <div class="quick big2" id="homeQuick">
       <button type="button" class="pri" data-boot="login"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg></span>我已經有帳號，登入</button>
@@ -1665,8 +1665,8 @@ function drawCalendar(el, site, ym, secs) {
 }
 /** 公佈欄、活動時間、認識 22 團：不用登入的三個頁面（LINE 圖文選單會直接連到這裡） */
 /** 空白時的說明（附錄第 118 點：口語一點） */
-const NO_NOTICE = '目前沒有新公告。有消息，團長會第一時間貼在這裡。';
-const NO_EVENT = '最近沒有要報名的活動，下次集會見！';
+const NO_NOTICE = '目前沒有新公告。有消息會先貼在這裡。';
+const NO_EVENT = '最近沒有要報名的活動，下次集會見。';
 const INFO_PAGES = { notices: '公佈欄', calendar: '活動時間', events: '活動報名', about: '認識 22 團' };
 const fmtStamp = (t) => `${fmtDate(t.slice(0, 10))} ${t.slice(11)}`;
 const EV_PILL = { '報名中': 'st-進行中', '尚未開始': 'st-未開始', '已截止': 'st-未開始', '已關閉': 'st-未開始' };
@@ -1873,7 +1873,7 @@ async function renderEventForm(eventId) {
       <p class="muted small" style="margin-bottom:0">繳費由團長登記。已繳費或報名截止後要取消，請聯絡團長。</p></section>` : ''}
     ${!d.eligible ? `<section class="card"><div class="msg warn">${esc(d.notice)}</div></section>` : ''}
     ${open ? `<section class="card"><h2>${ev.mine.length ? '再報名其他人' : '填寫報名表'}</h2>
-      <p class="muted small">一次可以幫全家報名，每位各填一格。只需要姓名和身分別，不用填電話、地址等資料。</p>
+      <p class="muted small">一次可以幫全家報名，每人填一格。只要姓名和身分別，不用填電話、地址。</p>
       ${kidChips ? `<p class="small" style="margin-bottom:4px"><b>快速帶入：</b>點一下就填好姓名與身分別</p><div class="chips" id="kidChips">${kidChips}</div>` : ''}
       <form id="fev"><div id="people">${person(1)}</div>
         <button type="button" class="btn ghost small" id="addP">＋ 再加一位</button>
@@ -2396,7 +2396,7 @@ function renderSignup3(ctx) {
     </section>`;
   blockIncompleteConsent(ctx.consent, $('#f')); // 個資說明範本還沒填完（附錄第 96 點）
   $('#back').onclick = () => renderSignup2(ctx);
-  $('#no').onclick = () => { signupDraft = {}; renderLogin({ notice: '沒有建立帳號，也沒有留下任何資料。有問題歡迎聯絡團長。' }); };
+  $('#no').onclick = () => { signupDraft = {}; renderLogin({ notice: '沒有建立帳號，也沒有留下任何資料。有問題可以問團長。' }); };
   bindForm($('#f'), async () => doSignup(ctx));
 }
 
@@ -2499,7 +2499,7 @@ function renderRegister3(ctx) {
     </section>`;
   blockIncompleteConsent(ctx.consent, $('#f'));
   $('#back').onclick = () => renderRegister2(ctx);
-  $('#no').onclick = () => renderLogin({ notice: '沒有建立帳號，也沒有留下任何資料。有問題歡迎聯絡團長。' });
+  $('#no').onclick = () => renderLogin({ notice: '沒有建立帳號，也沒有留下任何資料。有問題可以問團長。' });
   bindForm($('#f'), async () => doRegister(ctx));
 }
 
@@ -2832,7 +2832,7 @@ async function renderParent(keep) {
   // 進度：先畫選到的那一種，再把切換列放到最上面；沒有進程的分團（第 1 期：小狼以外）只有出席
   const allSegs = PARENT_SEGS();
   const segs = state.detail.hasProgress === false ? allSegs.filter((x) => x[0] === 'attendance') : allSegs;
-  if (!segs.length) { $app.innerHTML = '<section class="card"><h2>進程</h2><p class="muted" style="margin:0">總團目前未開放此分頁內容。</p></section>'; return; }
+  if (!segs.length) { $app.innerHTML = '<section class="card"><h2>進程</h2><p class="muted" style="margin:0">總團目前沒有開放這一頁。</p></section>'; return; }
   const seg = segs.some((x) => x[0] === state.seg) ? state.seg : segs[0][0];
   ({ map: viewMap, badges: viewBadges, attendance: viewStamps })[seg](state.detail);
   if (state.detail.hasProgress === false) $app.insertAdjacentHTML('afterbegin', `<section class="card"><p class="muted" style="margin:0">${esc(secFull(state.detail.cub.section))}的進程與章準備中，目前先提供出席紀錄。</p></section>`);
@@ -2857,7 +2857,7 @@ function renderNoCub() {
   if (staff.length && !state.me.role) {
     $app.innerHTML = `<section class="card welcome"><h2>分團功能準備中</h2>
       <p>您的身分：${staff.map((x) => `<span class="pill st-進行中">${esc(x.role === '總團' ? '總團' : secFull(x.section) + '／' + roleName(x.role, x.section))}${x.title && x.title !== x.role ? '（' + esc(x.title) + '）' : ''}</span>`).join(' ')}</p>
-      <p class="muted">您的帳號還沒有可以使用的後台。請聯絡團長或總團確認您的分團身分；現在可以先看上方的「公佈欄」與行事曆。</p></section>`;
+      <p class="muted">你的帳號還沒有可以用的後台。請找團長或總團確認你的分團身分；現在可以先看上方的「公佈欄」和行事曆。</p></section>`;
     return;
   }
 
@@ -2873,7 +2873,7 @@ function renderNoCub() {
     <section class="card welcome"><h2>${waiting ? '申請已送出，謝謝您' : selfAcc ? '申請沒有通過' : '還沒有綁定孩子'}</h2>
       ${lineTipHtml()}
       ${waiting ? `<p style="margin:0 0 4px"><b>接下來：</b></p><ol class="waitsteps" id="waitSteps">${(selfAcc ? ['群長會核對你的資料', '核准後用剛設定的帳號密碼登入，就會看到自己的紀錄', '不用再申請一次'] : pendTypes.has('服務員') && !pendTypes.has('孩子') ? ['團長會核對你的資料', '核准後用剛設定的帳號密碼登入，就會進到後台', '不用再申請一次'] : ['團長會核對孩子資料', '核准後用剛設定的帳號密碼登入，就會看到孩子', '不用再申請一次']).map((t) => `<li>${t}</li>`).join('')}</ol>${!selfAcc && pendTypes.has('服務員') ? `<p class="muted small">${waitText}</p>` : ''}`
-    : `<p class="muted">${selfAcc ? '請聯絡羅浮群的群長確認。' : '到「我的」頁面填寫孩子姓名送出申請，團長核准後即可查看孩子的紀錄。'}</p>`}
+    : `<p class="muted">${selfAcc ? '請聯絡羅浮群的群長確認。' : '到「我的」填孩子姓名送出申請，團長核准後就看得到孩子的紀錄。'}</p>`}
       ${waiting ? `<p id="waitNote">${esc(selfAcc ? WAIT_NOTE_SELF : pendTypes.has('服務員') && !pendTypes.has('孩子') ? '團長會在一週內審核，核准後登入就會進到後台。' : WAIT_NOTE)}</p><div id="waitContact"></div>` : ''}
       ${waiting ? '<button class="btn ghost" id="reload">看看審核好了沒</button>' : selfAcc ? '' : '<button class="btn alt" id="go">前往新增孩子</button>'}
       ${homeTipHtml()}</section>
@@ -3257,8 +3257,8 @@ function viewMap(d) {
   const sel = units.find((u) => u.unit === state.mapSel);
   $app.innerHTML = `
     <section class="card"><h2>${K('進程進度', '闖關地圖')}</h2>
-      ${d.trial ? '<div class="msg info small">目前是體驗者：入團後才開始計算進程。可以先查看各級的項目。</div>' : ''}
-      <p class="muted small">${K('這裡顯示目前這一級和下一級，點一級查看項目。', '這裡是目前這一關和下一關，點一個關卡看看要完成哪些任務。')}</p>
+      ${d.trial ? '<div class="msg info small">目前是體驗：入團後才開始算進程，可以先看各級要做什麼。</div>' : ''}
+      <p class="muted small">${K('這裡是目前這一級和下一級，點一級看項目。', '這裡是目前這一關和下一關，點一個關卡看看要完成哪些任務。')}</p>
       <div class="map">${units.map((u) => {
         const pct = u.total ? Math.round((u.done / u.total) * 100) : 0;
         return `<div class="stage ${cls(u)} ${u.unit === state.mapSel ? 'sel' : ''}" data-unit="${esc(u.unit)}" role="button" tabindex="0">
@@ -3311,7 +3311,7 @@ function viewBadges(d) {
     <section class="card center"><h2 style="justify-content:center">${K('章的取得紀錄', '我的徽章收藏冊')}</h2>
       <div style="font-size:30px;font-weight:900;color:var(--blue-dark)">${got} <span class="muted">／ ${total}</span></div>
       <div class="bar ${got === total && total ? 'full' : ''}"><span style="width:${total ? Math.round(got / total * 100) : 0}%"></span></div>
-      <p class="muted small">${badges.length ? K('點一個章查看合格標準。', '點徽章看看怎麼拿到它。') : K('還沒有開始做的章。', '還沒有開始挑戰徽章，到官網挑一個吧。')}</p></section>
+      <p class="muted small">${badges.length ? K('點一個章看合格標準。', '點徽章看看怎麼拿到它。') : K('還沒有開始做的章。', '還沒有開始挑戰徽章，到官網挑一個吧。')}</p></section>
     ${groups.concat(other.length ? ['其他'] : []).map((g) => {
       const list = g === '其他' ? other : badges.filter((u) => u.group === g);
       if (!list.length) return '';
@@ -3396,7 +3396,7 @@ async function renderMine() {
     <section class="card"><h2>我的帳號</h2>
       <div class="list-row"><span class="grow">帳號</span><b>${esc(me.username)}</b></div>
       <div class="list-row"><span class="grow">稱呼</span><b>${esc(me.nickname)}</b></div>
-      <div class="list-row"><span class="grow">身分</span><b>${esc(me.isOwner ? '最高管理員' : me.isCentral ? '總團' : me.role ? (secFull(me.section || '小狼') + ' ' + (me.title || me.role)) : me.isScoutSelf ? '童軍本人帳號（僅檢視自己）' : me.consentAudience ? '羅浮童軍本人' : staffApplicant ? '服務員（審核中）' : '家長')}</b></div>
+      <div class="list-row"><span class="grow">身分</span><b>${esc(me.isOwner ? '最高管理員' : me.isCentral ? '總團' : me.role ? (secFull(me.section || '小狼') + ' ' + (me.title || me.role)) : me.isScoutSelf ? '童軍本人帳號（只看自己）' : me.consentAudience ? '羅浮童軍本人' : staffApplicant ? '服務員（審核中）' : '家長')}</b></div>
       <details><summary class="fold">修改稱呼</summary>
         <form id="fn"><input name="nickname" type="text" maxlength="30" value="${esc(me.nickname)}" required><button class="btn" type="submit">儲存</button><div class="out"></div></form></details>
       <details><summary class="fold">修改密碼</summary>
@@ -3418,13 +3418,13 @@ async function renderMine() {
         const eligible = !me.isScoutSelf && hasTab('parent_create_scout', true) ? (me.cubs || []).filter((c) => SELF_ELIGIBLE_SECTIONS.includes(c.section) && c.relation !== '本人') : [];
         if (!eligible.length) return '';
         return `<details style="margin-top:12px"><summary class="fold">為童軍以上孩子建立本人帳號（有手機專用）</summary>
-          <p class="muted small" style="margin:6px 0 10px">建立後，孩子可用自己的手機登入，<b>僅能查看自己的進度與總團開放的內容</b>，不會看到其他團員或他分團資料。</p>
+          <p class="muted small" style="margin:6px 0 10px">建立後，孩子可用自己的手機登入，<b>只能看自己的進度和總團開放的內容</b>，看不到其他團員或其他分團的資料。</p>
           <form id="fScoutSelf">
             <label>選擇孩子（限童軍／行義／羅浮）</label>
             <select name="cubId">${eligible.map((c) => `<option value="${esc(c.cubId)}">${esc(c.name)}（${esc(secFull(c.section))}）</option>`).join('')}</select>
             <label>孩子登入帳號（英數字，至少 4 碼）</label><input name="username" type="text" autocomplete="off" required>
             <label>初始密碼（至少 8 碼）</label><input name="password" type="password" autocomplete="new-password" required>
-            <label>顯示稱呼（留空則用孩子姓名）</label><input name="nickname" type="text" maxlength="30">
+            <label>顯示稱呼（不填就用孩子姓名）</label><input name="nickname" type="text" maxlength="30">
             <button class="btn green" type="submit">建立本人帳號</button><div class="out"></div>
           </form></details>`;
   blockIncompleteConsent(consent, $('#fr')); // 新增孩子要同意個資說明；範本還沒填完就先不能送（附錄第 96 點）
@@ -3576,9 +3576,9 @@ function renderHome() {
       ${signedIn() ? '' : '<button type="button" id="homeSignup" class="btn ghost" style="max-width:none;margin-top:10px">註冊新帳號</button>'}</section>`;
   $app.innerHTML = `
     <section class="card" id="homeHello"><h2>臺北市22團崇善文教基金會童軍團</h2>
-      <p style="margin:0">歡迎來到 22 團！孩子可以先來玩幾次，喜歡再決定入團。</p>
+      <p style="margin:0">歡迎來到 22 團。孩子可以先來玩幾次，喜歡再入團。</p>
       <p class="muted small" style="margin:4px 0 0">這是 22 團官方家長系統，由本團團部提供。</p></section>
-    ${state.me && !isTopAdmin() ? `<div class="msg info" style="margin:0 0 10px">分團內容隔離中：目前僅顯示你所屬分團（${myAllowedSecs().map(secFull).join('、')}）與全團開放內容。</div>` : ''}
+    ${state.me && !isTopAdmin() ? `<div class="msg info" style="margin:0 0 10px">目前只顯示你的分團（${myAllowedSecs().map(secFull).join('、')}）和全團的內容。</div>` : ''}
     <div class="quick big2" id="homeQuick">
       <button class="pri" data-go="login"><span class="ic">🔑</span>${signedIn() ? '回到我的頁面' : '我已經有帳號，登入'}</button>
       <button data-go="join"><span class="ic">👪</span>我是新家長，先看看</button>
