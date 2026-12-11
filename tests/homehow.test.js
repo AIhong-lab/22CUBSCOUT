@@ -51,3 +51,14 @@ test('團徽：系統標題列與官網標題列都用去背的團徽（內嵌�
   assert.match(css, /\.brand b, html\[data-theme\] \.brand b \{[^}]*background: url\(data:image\/png;base64,[A-Za-z0-9+/=]+\) center \/ contain no-repeat; \}/);
   assert.ok(fs.existsSync(path.join(ROOT, 'site', 'assets', 'emblem.png')), '團徽原檔（含字）留在 site/assets');
 });
+
+test('分享預覽縮圖換成團徽：1200×630，官網每頁和系統頁都指向它', () => {
+  const png = fs.readFileSync(path.join(__dirname, '..', 'site', 'assets', 'og-image.png'));
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  const web = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
+  assert.ok(web.includes('assets/og-image.png'));
+  assert.doesNotMatch(web, /og:image" content="[^"]*web\/icons\//);
+  const { pages, render } = require('../tools/site-build.js');
+  pages().forEach((p) => assert.ok(render(p).includes('<meta property="og:image:width" content="1200">'), p.dir));
+});

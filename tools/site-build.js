@@ -297,7 +297,9 @@ function render(p) {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${p.desc}">
 <meta property="og:url" content="${SITE_URL}${p.dir ? p.dir + '/' : ''}">
-<meta property="og:image" content="${SITE_URL}web/icons/icon-512.png">
+<meta property="og:image" content="${SITE_URL}assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 ${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css?v=${assetVer('site.css')}">
 <script src="${r}assets/site.js?v=${assetVer('site.js')}"></script>
 </head>

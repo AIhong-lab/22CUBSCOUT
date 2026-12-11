@@ -115,9 +115,9 @@ test('官網：site.css、site.js 的連結帶內容雜湊的版本參數（改�
   assert.match(web, /<meta name="description" content="[^"]+">/);
   assert.match(web, /<meta property="og:title" content="[^"]+">/);
   assert.match(web, /<meta property="og:description" content="[^"]+">/);
-  assert.ok(web.includes(`<meta property="og:image" content="${SITE_URL}web/icons/icon-512.png">`));
+  assert.ok(web.includes(`<meta property="og:image" content="${SITE_URL}assets/og-image.png">`));
   assert.ok(web.includes(`<meta property="og:url" content="${SITE_URL}web/">`));
-  assert.ok(fs.existsSync(path.join(root, 'web', 'icons', 'icon-512.png')));
+  assert.ok(fs.existsSync(path.join(root, 'site', 'assets', 'og-image.png')));
 });
 
 test('官網：每個分團有自己的進程與章頁（附錄第 108 點），分團頁連過去、不再連到系統的查詢頁', () => {

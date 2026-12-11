@@ -102,7 +102,7 @@ test('第 16 項：官網每頁有 favicon 與分享預覽（og:title、og:descr
     assert.match(h, /<link rel="icon"[^>]+web\/icons\/icon-192\.png/, p.dir);
     assert.match(h, /<meta property="og:title" content="[^"]+">/, p.dir);
     assert.match(h, /<meta property="og:description" content="[^"]+">/, p.dir);
-    assert.match(h, /<meta property="og:image" content="https:\/\/[^"]+\/web\/icons\/icon-512\.png">/, p.dir);
+    assert.match(h, /<meta property="og:image" content="https:\/\/[^"]+\/assets\/og-image\.png">/, p.dir);
   });
   const ico = fs.readFileSync(path.join(ROOT, 'site/favicon.ico'));
   assert.deepEqual([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)], [0, 1, 1], 'ICO 檔頭');
