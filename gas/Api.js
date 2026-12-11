@@ -656,6 +656,8 @@ function apiMe_(req, who) {
     allowedSections: allowedSections,
     adminName: who.admin ? who.admin.name : null,
     lineLinked: !!(who.admin && who.admin.lineUserId),
+    // 有沒有使用 LINE 官方帳號（附錄第 122 點）：網頁依此顯示或藏起 LINE 的功能
+    lineOn: lineOn_(),
     mySquads: who.admin ? squadsOfStaff_(who.account.accountId, who.section) : [],
     // 目前分團與可以切換的分團（附錄第 73 點⑬）；網頁之後每個請求都帶 _sec
     section: who.section || null,

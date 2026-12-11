@@ -84,6 +84,13 @@ function progressCubs_() { return loadCubs_().filter(function (c) { return Logic
  * 沒有 token 或該分團沒有任何管理員連結 LINE 時不推播、也不寫通知紀錄（之後連結了才通知）。
  * @return {{notified: number, reminded: number, cleared: number, skipped?: string}}
  */
+/** 有沒有使用 LINE 官方帳號（設定「使用 LINE 官方帳號」，SPEC 附錄第 122 點；讀不到設定時當作沒用） */
+function lineOn_() {
+  try { return loadSettings_().values['使用 LINE 官方帳號'] === true; } catch (e) { return false; }
+}
+/** LINE 的 token：沒使用 LINE 官方帳號時一律 null，所有推播、回覆、選單安裝都靠這個關掉 */
+function lineToken_() { return lineOn_() ? PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN') : null; }
+
 function syncNotifications_(opts) {
   opts = opts || {};
   return withLock_(function () {
@@ -105,7 +112,7 @@ function syncNotifications_(opts) {
     if (del.length) deleteRows_(SHEET.NOTIFY, del);
 
     // 每個分團分開推：只推給該分團已連結 LINE 的團長、服務員（附錄第 73 點⑳）；該分團沒人連結時不寫紀錄，之後連結了才通知
-    var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+    var token = lineToken_();
     var idsOf = {};
     Logic.PROGRESS_SECTIONS.forEach(function (sec) { idsOf[sec] = linkedLineIds_(sec); });
     var anyIds = Logic.PROGRESS_SECTIONS.some(function (sec) { return idsOf[sec].length; });
@@ -282,7 +289,7 @@ function ensureDailyTrigger_() {
 
 /** 本月已推播／上限（LINE 官方帳號的方案額度）；快取 1 小時。沒有 token 或查詢失敗回 null */
 function lineQuota_() {
-  var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+  var token = lineToken_();
   if (!token) return null;
   var cache = CacheService.getScriptCache(), hit = cache.get('LINE_QUOTA');
   if (hit) { try { return JSON.parse(hit); } catch (e) { /* 重查 */ } }

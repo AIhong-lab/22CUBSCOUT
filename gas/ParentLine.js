@@ -43,6 +43,7 @@ function removeLineLinksOf_(accountId) {
 /** 取得 10 分鐘內有效的配對碼 */
 AUTHED_ACTIONS.parentLineStart = function (req, who) {
   assertNotScoutSelf_(who);
+  if (!lineOn_()) throw new ApiError(ERR.BAD_INPUT, '22 團目前暫停使用 LINE 官方帳號，暫時不能連結 LINE。');
   try { sheet_(SHEET.LINE_LINKS); } catch (e) { throw new ApiError(ERR.SERVER_ERROR, '系統還沒準備好這個功能，請聯絡團長（需要重新執行 setup）。'); }
   var cache = CacheService.getScriptCache();
   var code;

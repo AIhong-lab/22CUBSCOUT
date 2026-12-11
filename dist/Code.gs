@@ -364,6 +364,7 @@ var Logic = (function () {
     { key: '每週備份', type: 'bool', def: true, desc: '是/否' },
     { key: '備份保留份數', type: 'int', def: 8, min: 1, max: 52, desc: '' },
     { key: '離團後提醒處理個資的天數', type: 'int', def: 180, min: 0, max: 3650, desc: '填 0 表示不提醒' },
+    { key: '使用 LINE 官方帳號', type: 'bool', def: false, desc: '是：可以連結 LINE、收達標通知、用關鍵字查詢。否：網站不顯示 LINE 官方帳號的功能，系統也不傳任何 LINE 訊息（附錄第 122 點）' },
     { key: '允許外部網頁連線', type: 'bool', def: true, desc: '是：GitHub 等外部網頁也能連到後端（舊做法）。否：只有放在 GAS 上的網頁能用（鎖在 GAS）。請先確認 GAS 版網頁可以正常登入，再改成「否」' },
     { key: '開放家長回報進程', type: 'bool', def: true, desc: '是：家長可以在孩子的闖關畫面回報「在家完成了」，服務員確認後才算完成。否：只能由服務員簽核' },
     { key: '開放小隊長點名', type: 'bool', def: true, desc: '是：童軍以上的正副小隊長，用自己的本人帳號可以幫自己的小隊點當天的名。否：只有團長、服務員能點名' },
@@ -2380,7 +2381,7 @@ TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-11a';
+var APP_VERSION = '2026-12-11b';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3751,6 +3752,8 @@ function apiMe_(req, who) {
     allowedSections: allowedSections,
     adminName: who.admin ? who.admin.name : null,
     lineLinked: !!(who.admin && who.admin.lineUserId),
+    // 有沒有使用 LINE 官方帳號（附錄第 122 點）：網頁依此顯示或藏起 LINE 的功能
+    lineOn: lineOn_(),
     mySquads: who.admin ? squadsOfStaff_(who.account.accountId, who.section) : [],
     // 目前分團與可以切換的分團（附錄第 73 點⑬）；網頁之後每個請求都帶 _sec
     section: who.section || null,
@@ -4301,7 +4304,7 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       backupFolderSet: !!props.getProperty('BACKUP_FOLDER_ID'),
       permission: parse('PERM_LAST'),
       privacyOverdue: Logic.overdueForPrivacy(cubs, ctx.settings['離團後提醒處理個資的天數'], ctx.today).map(function (c) { return { cubId: c.cubId, name: c.name, leftDate: c.leftDate }; }),
-      noLineAdmin: !admins.some(function (a) { return a.lineUserId; }),
+      noLineAdmin: lineOn_() && !admins.some(function (a) { return a.lineUserId; }),
       pendingRequests: Logic.can(who.admin.role, 'reviewRequests') ? loadRequests_().filter(function (r) { return r.status === '待審核' && requestVisible_(r); }).length : 0,
       notifyFailed: Number(props.getProperty('NOTIFY_FAILED') || 0),
       // 家長回報、等服務員確認的筆數（附錄第 83 點）
@@ -5923,6 +5926,7 @@ registerAdmin_('privacyExecute', 'privacy', function (req, who) {
 
 /** 產生 10 分鐘內有效的 6 位數配對碼；管理員在官方帳號聊天室輸入後完成連結（見 Webhook.js） */
 registerAdmin_('lineLinkStart', 'linkLine', function (req, who) {
+  if (!lineOn_()) throw new ApiError(ERR.BAD_INPUT, '22 團目前暫停使用 LINE 官方帳號，暫時不能連結 LINE。');
   var cache = CacheService.getScriptCache();
   var code;
   for (var i = 0; i < 20; i++) {
@@ -8672,6 +8676,13 @@ function progressCubs_() { return loadCubs_().filter(function (c) { return Logic
  * 沒有 token 或該分團沒有任何管理員連結 LINE 時不推播、也不寫通知紀錄（之後連結了才通知）。
  * @return {{notified: number, reminded: number, cleared: number, skipped?: string}}
  */
+/** 有沒有使用 LINE 官方帳號（設定「使用 LINE 官方帳號」，SPEC 附錄第 122 點；讀不到設定時當作沒用） */
+function lineOn_() {
+  try { return loadSettings_().values['使用 LINE 官方帳號'] === true; } catch (e) { return false; }
+}
+/** LINE 的 token：沒使用 LINE 官方帳號時一律 null，所有推播、回覆、選單安裝都靠這個關掉 */
+function lineToken_() { return lineOn_() ? PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN') : null; }
+
 function syncNotifications_(opts) {
   opts = opts || {};
   return withLock_(function () {
@@ -8693,7 +8704,7 @@ function syncNotifications_(opts) {
     if (del.length) deleteRows_(SHEET.NOTIFY, del);
 
     // 每個分團分開推：只推給該分團已連結 LINE 的團長、服務員（附錄第 73 點⑳）；該分團沒人連結時不寫紀錄，之後連結了才通知
-    var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+    var token = lineToken_();
     var idsOf = {};
     Logic.PROGRESS_SECTIONS.forEach(function (sec) { idsOf[sec] = linkedLineIds_(sec); });
     var anyIds = Logic.PROGRESS_SECTIONS.some(function (sec) { return idsOf[sec].length; });
@@ -8870,7 +8881,7 @@ function ensureDailyTrigger_() {
 
 /** 本月已推播／上限（LINE 官方帳號的方案額度）；快取 1 小時。沒有 token 或查詢失敗回 null */
 function lineQuota_() {
-  var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+  var token = lineToken_();
   if (!token) return null;
   var cache = CacheService.getScriptCache(), hit = cache.get('LINE_QUOTA');
   if (hit) { try { return JSON.parse(hit); } catch (e) { /* 重查 */ } }
@@ -8935,6 +8946,7 @@ function removeLineLinksOf_(accountId) {
 /** 取得 10 分鐘內有效的配對碼 */
 AUTHED_ACTIONS.parentLineStart = function (req, who) {
   assertNotScoutSelf_(who);
+  if (!lineOn_()) throw new ApiError(ERR.BAD_INPUT, '22 團目前暫停使用 LINE 官方帳號，暫時不能連結 LINE。');
   try { sheet_(SHEET.LINE_LINKS); } catch (e) { throw new ApiError(ERR.SERVER_ERROR, '系統還沒準備好這個功能，請聯絡團長（需要重新執行 setup）。'); }
   var cache = CacheService.getScriptCache();
   var code;
@@ -9111,7 +9123,7 @@ function runBackup_() {
     result = { at: Date.now(), ok: false, message: '備份失敗：' + (e && e.message ? e.message : e) };
     // [修補] 補完階段 5：備份失敗時透過 LINE 主動推播提醒團長與總團
     try {
-      var token = props.getProperty('LINE_MESSAGING_TOKEN');
+      var token = lineToken_();
       var ids = token ? linkedLeaderLineIds_() : [];
       if (token && ids.length) linePush_(ids, { type: 'text', text: '⚠️ 22 團系統備份失敗\n' + result.message + '\n請到後台「備份」檢查。' }, token);
     } catch (e2) { /* 推播失敗不影響備份結果紀錄 */ }
@@ -9253,6 +9265,8 @@ function handleWebhook_(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return; }
   // 只處理格式正確的請求
   if (!body || !Array.isArray(body.events)) return;
+  // 暫停使用 LINE 官方帳號時：收到訊息也不處理、不回覆（SPEC 附錄第 122 點）
+  if (!lineOn_()) return;
   body.events.forEach(function (ev) {
     if (!ev || ev.type !== 'message' || !ev.message || ev.message.type !== 'text') return;
     if (!ev.source || ev.source.type !== 'user' || !ev.source.userId || !ev.replyToken) return;
@@ -9284,7 +9298,7 @@ function handlePairing_(code, lineUserId, replyToken) {
 /** 回覆訊息（不計入推播額度） */
 /** quick：快速回覆按鈕的文字（最多 13 個），按了等於傳那段文字 */
 function lineReply_(replyToken, text, quick) {
-  var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+  var token = lineToken_();
   if (!token) return null;
   var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + token },
@@ -9361,7 +9375,8 @@ function installRichMenu_(token) {
 function menuInstallRichMenu() {
   assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
-  var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+  if (!lineOn_()) { ui.alert('安裝 LINE 圖文選單', '目前設定為不使用 LINE 官方帳號（暫停中）。要使用時，請先到網站後台「設定」把「使用 LINE 官方帳號」改成「是」，再回來安裝。'); return; }
+  var token = lineToken_();
   if (!token) { ui.alert('安裝 LINE 圖文選單', '還沒有設定 LINE_MESSAGING_TOKEN：請到 Apps Script「專案設定 → 指令碼屬性」填入官方帳號的 Channel access token。'); return; }
   try {
     installRichMenu_(token);

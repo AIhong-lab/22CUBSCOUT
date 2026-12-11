@@ -64,7 +64,8 @@ function installRichMenu_(token) {
 function menuInstallRichMenu() {
   assertEditorRun_(); // 只有能編輯試算表的人從選單執行（附錄第 96 點）
   var ui = SpreadsheetApp.getUi();
-  var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+  if (!lineOn_()) { ui.alert('安裝 LINE 圖文選單', '目前設定為不使用 LINE 官方帳號（暫停中）。要使用時，請先到網站後台「設定」把「使用 LINE 官方帳號」改成「是」，再回來安裝。'); return; }
+  var token = lineToken_();
   if (!token) { ui.alert('安裝 LINE 圖文選單', '還沒有設定 LINE_MESSAGING_TOKEN：請到 Apps Script「專案設定 → 指令碼屬性」填入官方帳號的 Channel access token。'); return; }
   try {
     installRichMenu_(token);

@@ -122,7 +122,7 @@ const PAGE = 'https://pages.test/web/';
   await page.locator('nav.tabs button[data-v=mine]').click();
   await page.getByText('只看自己的紀錄').waitFor();
   assert.equal(await page.locator('#fr').isVisible(), false, '沒有新增孩子的表單');
-  assert.match(await page.locator('#plineCard').innerText(), /查自己的資料、請假/);
+  assert.equal(await page.locator('#plineCard').count(), 0, '暫停使用 LINE 官方帳號時不顯示連結 LINE（附錄第 122 點）');
 
   // ⑦ 有登入憑證時直接打開公開首頁：不再寫「登入」
   await page.goto('about:blank'); await page.goto(PAGE + '#home');

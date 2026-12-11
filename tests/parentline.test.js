@@ -10,6 +10,7 @@ function world() {
   const env = loadGas(); // 模擬時間 2026-11-14
   env.props.LINE_MESSAGING_TOKEN = 'test-token';
   const r = env.ctx.setupCore_();
+  env.lineOn(); // 這些測試要測 LINE：打開「使用 LINE 官方帳號」（預設否，附錄第 122 點）
   const call = (token, action, data = {}) => env.api({ action, token, ...data });
   const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' }).token;
   const a = call(L, 'cubSave', { name: '測試小狼甲', squad: '', joinDate: '2025-03-01' });

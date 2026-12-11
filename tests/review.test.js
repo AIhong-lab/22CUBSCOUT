@@ -8,6 +8,7 @@ const { loadGas } = require('./gas-mock.js');
 function world() {
   const env = loadGas();
   const r = env.ctx.setupCore_();
+  env.lineOn(); // 這些測試要測 LINE：打開「使用 LINE 官方帳號」（預設否，附錄第 122 點）
   const call = (token, action, data = {}) => env.api({ action, token, ...data });
   const W = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '小狼團長' }).token;
   const made = env.ctx.ensureDefaultAdmin_();

@@ -226,6 +226,15 @@ function loadGas(opts = {}) {
   const rows = (name) => sheet(name).getRange(1, 1, sheet(name).getLastRow() || 1, 20).getValues().slice(1).filter((r) => r.some((v) => v !== ''));
   return {
     ctx, ss, props, logs, api, sheet, rows, ui, sent, drive, triggers, net, ext, html, flags,
+    // 打開「使用 LINE 官方帳號」（預設否，附錄第 122 點）；要測 LINE 的測試在設定 token 後呼叫
+    lineOn: () => {
+      const sh = ss.getSheetByName('設定');
+      const vals = sh.getRange(1, 1, sh.getLastRow(), 2).getValues();
+      const i = vals.findIndex((r) => r[0] === '使用 LINE 官方帳號');
+      if (i < 0) throw new Error('設定分頁沒有「使用 LINE 官方帳號」，要先 setup');
+      sh.getRange(i + 1, 2).setValues([['是']]);
+      ctx.DB_CACHE_ = {};
+    },
     advance: (ms) => { clock += ms; },
     setNow: (t) => { clock = t; },
   };

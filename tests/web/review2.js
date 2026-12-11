@@ -129,7 +129,8 @@ const PAGE = 'https://pages.test/web/';
   assert.ok(!navAll.includes('roll') && !navAll.includes('cubs'), '全團模式不放分團的點名、名單：' + navAll);
   await page.locator('nav.tabs button[data-v=more]').click();
   await page.locator('.more-list').first().waitFor();
-  assert.match(await page.locator('#app').innerText(), /我的帳號與 LINE[\s\S]*查看公開網站[\s\S]*登出/);
+  assert.match(await page.locator('#app').innerText(), /我的帳號[\s\S]*查看公開網站[\s\S]*登出/);
+  assert.ok(!/我的帳號與 LINE/.test(await page.locator('#app').innerText()), '暫停使用 LINE 官方帳號時選單只叫「我的帳號」（附錄第 122 點）');
   await page.locator('#secBtn').click();
   assert.equal(await page.locator('.sheet [data-ctx]').count(), 6, '全團＋五個分團');
   await page.locator('.sheet [data-ctx="__all"]').click();
@@ -212,6 +213,7 @@ const PAGE = 'https://pages.test/web/';
   // ⑨ 家長連結 LINE（附錄第 95 點）：我的 → 取得配對碼 → 在 LINE 傳出去 → 顯示已連結 → 解除
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.goto('about:blank'); await page.goto(PAGE);
+  env.lineOn(); // 這一段測 LINE：打開「使用 LINE 官方帳號」（附錄第 122 點）
   await login('smom01', 'smom01pass12');
   await page.locator('nav.tabs button[data-v=mine]').click();
   await page.locator('#plineGo').click();

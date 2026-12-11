@@ -224,7 +224,7 @@ registerAdmin_('adminHome', 'viewOverview', function (req, who) {
       backupFolderSet: !!props.getProperty('BACKUP_FOLDER_ID'),
       permission: parse('PERM_LAST'),
       privacyOverdue: Logic.overdueForPrivacy(cubs, ctx.settings['離團後提醒處理個資的天數'], ctx.today).map(function (c) { return { cubId: c.cubId, name: c.name, leftDate: c.leftDate }; }),
-      noLineAdmin: !admins.some(function (a) { return a.lineUserId; }),
+      noLineAdmin: lineOn_() && !admins.some(function (a) { return a.lineUserId; }),
       pendingRequests: Logic.can(who.admin.role, 'reviewRequests') ? loadRequests_().filter(function (r) { return r.status === '待審核' && requestVisible_(r); }).length : 0,
       notifyFailed: Number(props.getProperty('NOTIFY_FAILED') || 0),
       // 家長回報、等服務員確認的筆數（附錄第 83 點）
@@ -1846,6 +1846,7 @@ registerAdmin_('privacyExecute', 'privacy', function (req, who) {
 
 /** 產生 10 分鐘內有效的 6 位數配對碼；管理員在官方帳號聊天室輸入後完成連結（見 Webhook.js） */
 registerAdmin_('lineLinkStart', 'linkLine', function (req, who) {
+  if (!lineOn_()) throw new ApiError(ERR.BAD_INPUT, '22 團目前暫停使用 LINE 官方帳號，暫時不能連結 LINE。');
   var cache = CacheService.getScriptCache();
   var code;
   for (var i = 0; i < 20; i++) {

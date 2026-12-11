@@ -919,7 +919,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-11a';
+const APP_VERSION = '2026-12-11b';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1202,6 +1202,8 @@ const isAllMode = () => state.mode === 'admin' && !!state.allMode && isTopAdmin(
 /** 只屬於全團的頁面：最高管理員、總團只在全團模式看得到；其他人（沒有最高管理員時的團長等）照舊放在分團裡 */
 const GLOBAL_PAGES = ['allview', 'accounts', 'staff', 'perms', 'backup', 'handover', 'regis', 'website'];
 /** 兩種模式都有的頁面（內容依模式不同） */
+/** 22 團有沒有使用 LINE 官方帳號（附錄第 122 點，後台設定「使用 LINE 官方帳號」）；沒登入或舊後端時當作有 */
+const lineOn = () => !state.me || state.me.lineOn !== false;
 const BOTH_PAGES = ['notices', 'events', 'settings', 'mine', 'line', 'pub', 'more'];
 /** 網站（GitHub）比後端（Apps Script）新的時候給團長看的步驟（附錄第 72、96 點） */
 const versionWarnText = () => `網站已更新，但後端還是舊版（後端 ${state.me.serverVersion || '舊版'}／網站 ${APP_VERSION}）。請到 Apps Script：① 把最新的 dist/Code.gs 整份貼上並儲存 ② 部署 → 管理部署作業 → 選目前網站用的那一個 → 編輯 → 版本選「建立新版本」→ 部署。不要按「新增部署作業」。（用 clasp 的步驟見 docs/SETUP.md）`;
@@ -2128,7 +2130,7 @@ function renderForgot() {
     <section class="card narrow">
       <h2>忘記密碼</h2>
       <div class="msg info">請先聯絡團長，團長會用 LINE 傳一組「臨時碼」給你。臨時碼有使用期限，而且只能用一次。<br>忘記帳號名稱的話，也請聯絡團長查詢。</div>
-      <div id="contactBox"><p class="muted small">聯絡方式：請透過 22 團 LINE 官方帳號留言，或在團集會時直接找團長。</p></div>
+      <div id="contactBox"><p class="muted small">聯絡方式：請在團集會時直接找團長。</p></div>
       <form id="f">
         <label for="u">帳號</label><input id="u" name="username" type="text" autocomplete="username" autocapitalize="off" required>
         <label for="t">臨時碼</label><input id="t" name="tempCode" type="text" autocapitalize="characters" autocomplete="off" required>
@@ -3446,7 +3448,7 @@ async function renderMine() {
           <button class="btn" type="submit">新增綁定</button><div class="out"></div>
         </form></details>${selfOnly || staffApplicant ? '</div>' : ''}
     </section>
-    ${me.isScoutSelf || staffApplicant ? '' : `<section class="card" id="plineCard"><h2>連結 LINE</h2>
+    ${me.isScoutSelf || staffApplicant || !lineOn() ? '' : `<section class="card" id="plineCard"><h2>連結 LINE</h2>
       ${me.parentLine === 'admin' ? '<p style="margin:0">你已經用管理員身分連結 LINE。在 22 團官方帳號傳「進度」「集會」「活動」「請假」，也查得到自己的孩子。</p>'
       : `<p>${me.parentLine ? '已連結。' : ''}連結後，在 22 團 LINE 官方帳號傳「<b>進度</b>」「<b>集會</b>」「<b>活動</b>」「<b>請假</b>」，就能直接${selfOnly ? '查自己的資料、請假' : '查孩子的資料、幫孩子請假'}，不用每次登入網站。</p>
         <p class="muted small">官方帳號不會主動傳訊息給你；登入網站還是用帳號密碼。</p>
@@ -3738,8 +3740,8 @@ function pageOk(k) {
     case 'allview': return isTopAdmin();
     // 官網設定（附錄第 103 點）：和「網站內容」同一個權限
     case 'website': return hasTab('tab_site', canShared('網站內容'));
+    case 'line': return lineOn();
     case 'mine':
-    case 'line':
     case 'pub': return true;
     default: return true;
   }
@@ -3774,7 +3776,7 @@ const adminTabs = () => (isAllMode() ? ALL_MAIN().concat([['more', '☰', '更�
 /** 分團模式「更多」與電腦版左側選單的其他入口 */
 const ADMIN_GROUPS = ['團務互動', '系統與權限', '個人'];
 function adminMoreItems() {
-  if (isAllMode()) return [['mine', '👤', '我的帳號與 LINE', true, '個人'], ['pub', '📖', '查看公開網站', true, '個人']];
+  if (isAllMode()) return [['mine', '👤', lineOn() ? '我的帳號與 LINE' : '我的帳號', true, '個人'], ['pub', '📖', '查看公開網站', true, '個人']];
   const commFirst = firstPageOf(groupKeys('notices'));
   const authFirst = firstPageOf(groupKeys('admins'));
   const setFirst = firstPageOf(groupKeys('settings'));
@@ -3782,7 +3784,7 @@ function adminMoreItems() {
     commFirst && [commFirst, '📣', '公告與活動', true, '團務互動'],
     authFirst && [authFirst, '🛡️', isTopAdmin() ? '分團管理員' : '帳號與權限', true, '系統與權限'],
     setFirst && [setFirst, '⚙️', '團務設定', true, '系統與權限'],
-    ['mine', '👤', '我的帳號與 LINE', true, '個人'],
+    ['mine', '👤', lineOn() ? '我的帳號與 LINE' : '我的帳號', true, '個人'],
     ['pub', '📖', '查看公開網站', true, '個人'],
   ].filter(Boolean);
 }
@@ -4316,10 +4318,10 @@ const ADMIN_PAGES = {
       <p class="small">${offlineRoll.off() ? '這台手機<b>不會</b>暫存點名名單；沒有網路時不能點名。' : '打開點名頁時，這台手機會暫存那一場的名單（團員姓名），沒有網路也能點名。<b>登出或登入過期時會自動清除。</b>'}</p>
       <p class="muted small">用別人的手機、公用電腦時，請關掉，並記得登出。</p>
       <button class="btn ${offlineRoll.off() ? 'alt' : 'ghost'} small" id="offRollTog">${offlineRoll.off() ? '開啟離線點名' : '關閉（不在這台手機暫存名單）'}</button></section>` : '';
-    $app.insertAdjacentHTML('afterbegin', backBtn() + lineCard + offCard);
+    $app.insertAdjacentHTML('afterbegin', backBtn() + (lineOn() ? lineCard : '') + offCard);
     const ort = $('#offRollTog'); if (ort) ort.onclick = () => { try { if (offlineRoll.off()) localStorage.removeItem('rollCacheOff'); else { localStorage.setItem('rollCacheOff', '1'); offlineRoll.clearCache(); } } catch (e) {} toast(offlineRoll.off() ? '已關閉，這台手機不再暫存名單' : '已開啟離線點名'); goAdmin('mine'); };
     wireBack();
-    $('#mineLineGo').onclick = (ev) => act(ev.currentTarget, async () => {
+    if ($('#mineLineGo')) $('#mineLineGo').onclick = (ev) => act(ev.currentTarget, async () => {
       const r = await api('lineLinkStart');
       $('#mineLineOut').innerHTML = `<div class="codebox">${esc(r.code)}</div><p class="muted small">請在 22 團 LINE 官方帳號聊天室輸入以上 6 位數字（${r.expiresInMin} 分鐘內有效）。</p>`;
     });

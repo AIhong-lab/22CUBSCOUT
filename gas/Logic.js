@@ -357,6 +357,7 @@ var Logic = (function () {
     { key: '每週備份', type: 'bool', def: true, desc: '是/否' },
     { key: '備份保留份數', type: 'int', def: 8, min: 1, max: 52, desc: '' },
     { key: '離團後提醒處理個資的天數', type: 'int', def: 180, min: 0, max: 3650, desc: '填 0 表示不提醒' },
+    { key: '使用 LINE 官方帳號', type: 'bool', def: false, desc: '是：可以連結 LINE、收達標通知、用關鍵字查詢。否：網站不顯示 LINE 官方帳號的功能，系統也不傳任何 LINE 訊息（附錄第 122 點）' },
     { key: '允許外部網頁連線', type: 'bool', def: true, desc: '是：GitHub 等外部網頁也能連到後端（舊做法）。否：只有放在 GAS 上的網頁能用（鎖在 GAS）。請先確認 GAS 版網頁可以正常登入，再改成「否」' },
     { key: '開放家長回報進程', type: 'bool', def: true, desc: '是：家長可以在孩子的闖關畫面回報「在家完成了」，服務員確認後才算完成。否：只能由服務員簽核' },
     { key: '開放小隊長點名', type: 'bool', def: true, desc: '是：童軍以上的正副小隊長，用自己的本人帳號可以幫自己的小隊點當天的名。否：只有團長、服務員能點名' },

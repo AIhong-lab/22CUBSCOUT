@@ -11,6 +11,8 @@ function handleWebhook_(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return; }
   // 只處理格式正確的請求
   if (!body || !Array.isArray(body.events)) return;
+  // 暫停使用 LINE 官方帳號時：收到訊息也不處理、不回覆（SPEC 附錄第 122 點）
+  if (!lineOn_()) return;
   body.events.forEach(function (ev) {
     if (!ev || ev.type !== 'message' || !ev.message || ev.message.type !== 'text') return;
     if (!ev.source || ev.source.type !== 'user' || !ev.source.userId || !ev.replyToken) return;
@@ -42,7 +44,7 @@ function handlePairing_(code, lineUserId, replyToken) {
 /** 回覆訊息（不計入推播額度） */
 /** quick：快速回覆按鈕的文字（最多 13 個），按了等於傳那段文字 */
 function lineReply_(replyToken, text, quick) {
-  var token = PropertiesService.getScriptProperties().getProperty('LINE_MESSAGING_TOKEN');
+  var token = lineToken_();
   if (!token) return null;
   var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + token },
