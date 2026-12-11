@@ -151,7 +151,7 @@ test('童軍本人帳號：童軍以上孩子的家長可以建立；本人只�
   assert.deepEqual([me.isScoutSelf, me.accountType, me.cubs.length], [true, 'scout_self', 1]);
   assert.equal(call(K, 'cubDetail', { cubId: scout.cubId }).cub.name, '測試童軍甲');
   assert.equal(call(K, 'cubDetail', { cubId: wolf.cubId }).code, 'NOT_FOUND', '看不到弟弟妹妹');
-  assert.match(call(K, 'bind', { code: wolf.code, childName: '測試小狼甲', consentVersion: v }).message, /本人帳號僅限綁定自己/);
+  assert.match(call(K, 'bind', { code: wolf.code, childName: '測試小狼甲', consentVersion: v }).message, /本人帳號只能綁定自己/);
   assert.equal(call(K, 'parentCreateScoutAccount', { cubId: scout.cubId, username: 'kid2', password: 'kidpass12' }).code, 'FORBIDDEN', '本人帳號不能再建帳號');
   call(S, 'meetingSave', { lines: '2026-11-28 童軍團集會' });
   const m = call(S, 'meetingList').meetings[0];

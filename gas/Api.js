@@ -196,7 +196,7 @@ function apiCatalog_(req) {
 
 function apiConsentText_(req) {
   var c = latestConsent_(req && req.audience);
-  if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
+  if (!c) throw new ApiError(ERR.SERVER_ERROR, '團裡還沒設定個資說明，請先問團長。');
   var ph = Logic.consentPlaceholders(c.content);
   return { version: c.version, content: c.content, effective: c.effective, audience: c.audience, incomplete: ph.length > 0, placeholders: ph };
 }
@@ -251,7 +251,7 @@ function bindCub_(accountId, cub, consentVersion, relation, skipCodeDecrement) {
   var rel = relation === Logic.RELATION.SELF ? Logic.RELATION.SELF : Logic.RELATION.PARENT;
   var allMine = loadBindings_().filter(function (b) { return b.accountId === accountId; });
   if (allMine.some(function (b) { return b.relation === Logic.RELATION.SELF && b.cubId !== cub.cubId; })) {
-    throw new ApiError(ERR.BAD_INPUT, '童軍本人帳號僅限綁定自己的資料，不能綁定其他團員。');
+    throw new ApiError(ERR.BAD_INPUT, '本人帳號只能綁定自己，不能綁其他團員。');
   }
   var existing = allMine.filter(function (b) { return b.cubId === cub.cubId; })[0];
   if (existing) {
@@ -285,10 +285,10 @@ function redeemInvite_(accountId, invite, nickname) {
 
 function requireConsentVersion_(agreedVersion, audience) {
   var c = latestConsent_(audience);
-  if (!c) throw new ApiError(ERR.SERVER_ERROR, '尚未設定個資告知內容，請聯絡團長。');
+  if (!c) throw new ApiError(ERR.SERVER_ERROR, '團裡還沒設定個資說明，請先問團長。');
   // 範本還沒填完（例如保存期限、聯絡方式）不能讓人同意（附錄第 96 點）
   if (Logic.consentPlaceholders(c.content).length) throw new ApiError(ERR.BAD_INPUT, '個資說明還沒填寫完成，暫時不能同意。請聯絡團長。');
-  if (Number(agreedVersion) !== c.version) throw new ApiError(ERR.NEED_CONSENT, '請先閱讀並勾選同意個資告知內容。');
+  if (Number(agreedVersion) !== c.version) throw new ApiError(ERR.NEED_CONSENT, '請先看過個資說明，勾選同意。');
   return c.version;
 }
 
@@ -703,7 +703,7 @@ function apiCubDetail_(req, who) {
   var cub = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
   if (!cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
   if (bindingNeedsConsent_(binding, cub.section)) {
-    throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+    throw new ApiError(ERR.NEED_CONSENT, '個資說明有更新，請先看過並同意。');
   }
   var isSelf = isMinorSelf_(binding, cub.section);
   var pv = resolveWhoPerms_(who, !isSelf, isSelf, cub.section);

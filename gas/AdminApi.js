@@ -1833,7 +1833,7 @@ registerAdmin_('privacyExecute', 'privacy', function (req, who) {
     var cub = findCub_(req.cubId);
     var plan = Logic.planPrivacy(privacyData_(), cub.cubId, mode);
     if (!plan.ok) throw new ApiError(ERR.BAD_INPUT, plan.error);
-    if (Logic.clean(req.confirmName) !== plan.cubName) throw new ApiError(ERR.BAD_INPUT, '輸入的姓名不符，未執行。');
+    if (Logic.clean(req.confirmName) !== plan.cubName) throw new ApiError(ERR.BAD_INPUT, '姓名打得不一樣，沒有執行。');
     Object.keys(plan.updateRows).forEach(function (s) { updateRows_(s, plan.updateRows[s]); });
     Object.keys(plan.deleteRows).forEach(function (s) { deleteRows_(s, plan.deleteRows[s]); });
     honorPrivacy_(cub.cubId, mode); // 榮譽章的申請說明與佐證照片一併清掉（附錄第 101 點）

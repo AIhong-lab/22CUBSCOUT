@@ -30,7 +30,7 @@ test('官網首頁：沒有五個分團、沒有「進程與章」小卡；副�
   assert.doesNotMatch(home, /id="subtitle"/);
   assert.doesNotMatch(home, />進程與章</);
   const join = read('join');
-  assert.match(join, /<section id="units"><h2>五個分團<\/h2><p id="subtitle" class="lead">從 5 歲到 26 歲，五個分團陪孩子一路成長。<\/p>/);
+  assert.match(join, /<section id="units"><h2>五個分團<\/h2><p id="subtitle" class="lead">5 歲到 26 歲，分成五個分團。<\/p>/);
   ['beaver', 'cub', 'scout', 'venture', 'rover'].forEach((s) => assert.match(join, new RegExp(`class="unit u-${s}"[^>]*href="\\.\\./units/${s}/"`)));
   assert.ok(join.indexOf('id="units"') < join.indexOf('id="ageGuide"'), '年齡對照在五個分團下面');
 });

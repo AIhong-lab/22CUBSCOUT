@@ -281,9 +281,9 @@ function apiParentLeave_(req, who) {
     var cubObj = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
     var isSelf = isMinorSelf_(binding, cubObj ? cubObj.section : '');
     if (!resolveWhoPerms_(who, !isSelf, isSelf, cubObj ? cubObj.section : '').tabs.parent_leave) {
-      throw new ApiError(ERR.FORBIDDEN, '目前此身分或分團未開放線上請假功能。');
+      throw new ApiError(ERR.FORBIDDEN, '你的身分或分團目前沒有開放線上請假。');
     }
-    if (bindingNeedsConsent_(binding, cubObj ? cubObj.section : '')) throw new ApiError(ERR.NEED_CONSENT, '個資告知內容已更新，請先閱讀並同意。');
+    if (bindingNeedsConsent_(binding, cubObj ? cubObj.section : '')) throw new ApiError(ERR.NEED_CONSENT, '個資說明有更新，請先看過並同意。');
     var m = loadMeetings_().filter(function (x) { return x.meetingId === Logic.clean(req.meetingId); })[0];
     if (!m || !m.enabled || !Logic.isDateStr(m.date)) throw new ApiError(ERR.NOT_FOUND, '找不到這場集會。');
     if (m.date < today_()) throw new ApiError(ERR.BAD_INPUT, '這場集會已經過了，請聯絡團長或服務員。');
@@ -363,10 +363,10 @@ function apiParentCreateScoutAccount_(req, who) {
     var cub = loadCubs_().filter(function (c) { return c.cubId === cubId; })[0];
     if (!cub) throw new ApiError(ERR.NOT_FOUND, '找不到這位團員的資料。');
     if (Logic.SELF_ELIGIBLE_SECTIONS.indexOf(cub.section) < 0) {
-      throw new ApiError(ERR.BAD_INPUT, '目前僅開放「童軍、行義、羅浮」建立團員本人帳號。');
+      throw new ApiError(ERR.BAD_INPUT, '只有童軍、行義、羅浮可以建立本人帳號。');
     }
     if (!resolveWhoPerms_(who, true, false, cub.section).tabs.parent_create_scout) {
-      throw new ApiError(ERR.FORBIDDEN, '總團目前未開放家長建立童軍本人帳號。');
+      throw new ApiError(ERR.FORBIDDEN, '總團目前沒有開放家長建立本人帳號。');
     }
     var settings = loadSettings_().values;
     var nick = Logic.clean(req.nickname) || cub.name;
@@ -403,20 +403,20 @@ var DEFAULT_ABOUT = [
   '民國 53 年，萬大路玫瑰聖母堂（當時在長泰街）的神父為了讓教區的青少年有正當、有益的休閒活動，成立了童子軍臺北市第二十二團。民國 87 年 6 月 15 日，由團員與團友捐助成立「財團法人崇善童軍文教基金會」。民國 113 年（2024 年）全團舉行 60 週年團慶。',
   '',
   '五個分團，同一團',
-  '稚齡童軍（5～8 歲）、幼童軍（8～12 歲）、童軍（11～15 歲）、行義童軍（14～18 歲）、羅浮童軍（17～26 歲）。小的看著大的學，大的牽著小的走，孩子身邊永遠有一個大一點的榜樣。',
+  '稚齡童軍（5～8 歲）、幼童軍（8～12 歲）、童軍（11～15 歲）、行義童軍（14～18 歲）、羅浮童軍（17～26 歲）。大的帶小的，小的跟著大的學。',
   '',
   '我們的特色',
-  '探索自然：登山、露營、戶外冒險，培養勇氣與毅力。',
-  '學習技能：童軍工程、生活技能，在實作中學習解決問題。',
-  '團隊合作：在小隊裡和夥伴互助合作，學習溝通與責任。',
-  '國際視野：透過國際交流，拓展多元文化體驗。',
-  '品格與領導：在服務與挑戰中，培養自信、關懷與領導能力。',
+  '探索自然：登山、露營、戶外冒險。',
+  '學習技能：童軍工程和生活技能，自己動手做、自己想辦法。',
+  '團隊合作：在小隊裡和夥伴分工，學著溝通、負責。',
+  '國際視野：有機會參加國際交流，認識不同的文化。',
+  '品格與領導：在服務和挑戰裡練出自信，也學著照顧別人、帶人。',
   '',
   '一年裡會做什麼？',
-  '元旦全團爬七星山、冬令營與夏令營、元宵、三五童軍節、童軍工程營、五月團慶與社區童軍大會、游泳、端午、中秋才藝團集會、歲末活動；童軍以上另有飛鷹訓練營。大活動之間是固定的團集會，多半在樹屋舉行。活動內容與日期以本團正式公告為準。',
+  '元旦全團爬七星山、冬令營與夏令營、元宵、三五童軍節、童軍工程營、五月團慶與社區童軍大會、游泳、端午、中秋才藝團集會、歲末活動；童軍以上另有飛鷹訓練營。大活動之間是固定的團集會，多半在樹屋舉行。實際日期看團裡的公告。',
   '',
   '怎麼加入？',
-  '歡迎先帶孩子來體驗團集會，再決定要不要入團。各分團的招生年齡與名額請先向本團確認：可以到官網「加入我們」線上申請，或私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。'
+  '可以先帶孩子來參加團集會，喜歡再入團。各分團收幾歲、還有沒有名額，請先問我們：可以到官網「加入我們」線上申請，或私訊 22 團 FB 粉絲專頁「崇善童軍北市22團」。'
 ].join('\n');
 
 function loadSite_() {
