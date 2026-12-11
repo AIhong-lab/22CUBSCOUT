@@ -25,3 +25,15 @@ test('官網進程頁：句子裡的「團部系統」是一般連結（不是 b
     assert.doesNotMatch(h, /<a class="btn s" href="\.\.\/\.\.\/web\/#login">團部系統<\/a>/, s);
   }
 });
+
+test('系統首頁：沒登入時「怎麼登入？」緊接在兩顆大按鈕下面，登入後才放到最下面', () => {
+  const home = /\nfunction renderHome\(\) \{[\s\S]*?\n\}\n/.exec(web)[0];
+  assert.match(home, /我是新家長，先看看<\/button>\s*<\/div>\s*\$\{signedIn\(\) \? '' : howCard\}\s*<div class="chips" id="homeLinks">/);
+  assert.match(home, /<section class="card" id="calCard" hidden><\/section>\s*\$\{signedIn\(\) \? howCard : ''\}/);
+  assert.equal((home.match(/id="homeHow"/g) || []).length, 1, '說明卡只寫一次');
+});
+
+test('首頁兩顆大按鈕：窄於 720px 上下排，字不會斷在奇怪的地方', () => {
+  assert.match(web, /@media \(min-width: 720px\) \{ \.quick\.big2 \{ grid-template-columns: repeat\(2, 1fr\); \} \}/);
+  assert.doesNotMatch(web, /@media \(min-width: 560px\) \{ \.quick\.big2/);
+});
