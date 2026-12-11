@@ -390,3 +390,13 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
   .brand span i { white-space: normal; word-break: keep-all; }
   .head-join { padding: 6px 12px; }
 }
+
+/* 手機標題列（2026-12-11 團長說手機版標題列有點擠）：520px 以下「選單」改成三條線圖示（報讀軟體仍讀「選單」），
+   按鈕字縮一點，讓「臺北市22團」、選單、加入我們、登入在一般手機（375～430px）排得下一列，團名不用斷成兩行 */
+@media (max-width: 520px) {
+  .bar { gap: 6px; padding-left: 12px; padding-right: 12px; }
+  .bar .menu { display: inline-grid; place-items: center; width: 44px; padding: 0; font-size: 0; border-radius: 8px; }
+  .bar .menu::before { content: ''; display: block; width: 20px; height: 14px; background: linear-gradient(currentColor, currentColor) top / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) bottom / 100% 2px no-repeat; }
+  .head-join { padding: 6px 12px; font-size: 16px; }
+  .bar .login { padding: 6px 12px; font-size: 16px; }
+}
