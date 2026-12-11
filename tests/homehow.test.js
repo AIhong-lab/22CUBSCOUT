@@ -13,7 +13,7 @@ test('系統首頁「怎麼登入？」：分成三種情況，沒登入時有�
   assert.match(home, /已經有帳號：/);
   assert.match(home, /孩子已經在團，還沒有帳號：<\/b>按下面「註冊新帳號」/);
   assert.match(home, /還沒入團：/);
-  assert.match(home, /\$\{signedIn\(\) \? '' : '<button type="button" id="homeSignup"[^>]*>註冊新帳號<\/button>'\}/, '已登入時不顯示註冊按鈕');
+  assert.match(home, /\$\{signedIn\(\) \? '' : '<button type="button" id="homeSignup" class="btn ghost"[^>]*>註冊新帳號<\/button>'\}/, '已登入時不顯示註冊按鈕');
   assert.match(home, /const su = \$\('#homeSignup'\); if \(su\) su\.onclick = \(\) => renderSignup1\(\);/);
   assert.doesNotMatch(home, /按「我已經有帳號，登入」，再按「註冊新帳號」/, '舊的繞路說明已拿掉');
 });
@@ -36,4 +36,18 @@ test('系統首頁：沒登入時「怎麼登入？」緊接在兩顆大按鈕�
 test('首頁兩顆大按鈕：窄於 720px 上下排，字不會斷在奇怪的地方', () => {
   assert.match(web, /@media \(min-width: 720px\) \{ \.quick\.big2 \{ grid-template-columns: repeat\(2, 1fr\); \} \}/);
   assert.doesNotMatch(web, /@media \(min-width: 560px\) \{ \.quick\.big2/);
+});
+
+test('全站配色檢查：首頁「註冊新帳號」用網站的按鈕樣式；稚齡分團顏色和官網一樣是深橘', () => {
+  assert.match(web, /id="homeSignup" class="btn ghost"/);
+  assert.match(web, /稚齡: '#b45309'/);
+  assert.doesNotMatch(web, /#d97706/);
+});
+
+test('團徽：系統標題列與官網標題列都用去背的團徽（內嵌圖，不另外連檔案）', () => {
+  assert.match(web, /header\.top h1::before \{ content: ''; [^}]*background: url\(data:image\/png;base64,[A-Za-z0-9+/=]+\) center \/ contain no-repeat; \}/);
+  assert.doesNotMatch(web, /header\.top h1::before \{ content: '22'/);
+  const css = fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site.css'), 'utf8');
+  assert.match(css, /\.brand b, html\[data-theme\] \.brand b \{[^}]*background: url\(data:image\/png;base64,[A-Za-z0-9+/=]+\) center \/ contain no-repeat; \}/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'site', 'assets', 'emblem.png')), '團徽原檔（含字）留在 site/assets');
 });
