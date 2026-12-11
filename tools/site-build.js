@@ -256,7 +256,7 @@ ${photo(r, 'unit-' + u.slug)}
 <p class="note" id="catVerify" hidden>以下是中華民國童軍總會公布的內容。</p>
 <div id="catBody" class="dyn">${SKEL}</div></section>
 ${u.prog.ready ? '' : `<section class="card" id="catWip" hidden><h2>內容準備中</h2><p>${u.name}的進程${u.prog.badge ? '與' + u.prog.badge : ''}會依中華民國童軍總會公布的內容放在這裡，目前還在準備。</p><p class="cta"><a class="btn p" href="${SCOUT_STD_URL}" rel="noopener">先到童軍總會看進程標準</a></p><p class="muted">會開啟童軍總會的網站。</p></section>`}
-<p class="muted">${u.prog.src}家長登入<a class="btn s" href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></div>` })),
+<p class="muted">${u.prog.src}家長登入<a href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></div>` })),
     { id: 'gallery', dir: 'gallery', title: '活動花絮', desc: TEAM_NAME + '的活動花絮，照片請到 FB 粉絲專頁觀看。',
       body: () => `<div class="wrap stack"><section class="card"><h1>活動花絮</h1><p class="muted">照片都放在 22 團的 FB 粉絲專頁，這個網站不放照片。每一則花絮按「看相簿」就會打開那一本相簿。</p><div id="galleryList" class="dyn">${SKEL}</div></section></div>` },
     { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載（團員與家長登入後使用）。',

@@ -3572,11 +3572,18 @@ function renderHome() {
     </div>
     <div class="chips" id="homeLinks">${[['notices', 'pub_notices'], ['calendar', 'pub_calendar'], ['events', ''], ['about', 'pub_about']].filter(([, tid]) => !tid || hasTab(tid, true)).map(([k]) => `<button class="chip" data-info="${k}">${INFO_PAGES[k]}</button>`).join('')}</div>
     <section class="card" id="calCard" hidden></section>
-    <section class="card"><h2>怎麼登入？</h2>
-      <p class="small" style="margin:0">家長、團長、服務員都從這裡登入，系統會依帳號自動帶你到對的地方：家長看到自己孩子的資料；團長、服務員進入所屬分團的後台。孩子已經在團、還沒有帳號：按「我已經有帳號，登入」，再按「註冊新帳號」送出申請，團長審核後就能使用。還沒入團：按「我是新家長，先看看」，看五個分團與加入方式。</p></section>
+    <section class="card" id="homeHow"><h2>怎麼登入？</h2>
+      <ul class="small" style="margin:0;padding-left:1.2em">
+        <li><b>已經有帳號：</b>按上面「我已經有帳號，登入」。家長會看到自己孩子的資料，團長、服務員會進入所屬分團的後台。</li>
+        ${signedIn() ? '' : '<li><b>孩子已經在團，還沒有帳號：</b>按下面「註冊新帳號」送出申請，團長審核後就能使用。</li>'}
+        <li><b>還沒入團：</b>按「我是新家長，先看看」，看五個分團與加入方式。</li>
+      </ul>
+      ${signedIn() ? '' : '<button type="button" id="homeSignup" style="margin-top:10px">註冊新帳號</button>'}</section>
     <p class="muted small center">這裡只放公開的介紹，不會顯示任何孩子的資料。</p>`;
   $$('[data-go]').forEach((b) => { b.onclick = () => (b.dataset.go === 'join' ? goOfficial('join/', '加入我們') : onPublicTab(b.dataset.go)); });
   $$('[data-info]').forEach((b) => { b.onclick = () => { if (canLeave()) renderInfo(b.dataset.info); }; });
+  // 首頁直接進註冊（全站檢查 2026-12-11：原本新家長要先按「我已經有帳號，登入」才找得到註冊）
+  const su = $('#homeSignup'); if (su) su.onclick = () => renderSignup1();
   mountNotices(5, '#homeLinks', []);
   mountEvents(null, { before: '#homeLinks' }, true);
   mountCalendarAndFb([], true);
