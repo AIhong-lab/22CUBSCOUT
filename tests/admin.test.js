@@ -298,6 +298,10 @@ test('個資處理：預覽列數、姓名確認、完全刪除各分頁無殘�
   call(L, 'signoff', { cubIds: [cubId], itemIds: itemsOf(env, '羚羊').slice(0, 3), date: '2026-11-01' });
   call(L, 'meetingSave', { lines: '2026-11-07' });
   call(L, 'attendanceSave', { meetingId: call(L, 'meetingList').meetings[0].meetingId, marks: { [cubId]: '出席' } });
+  // 在團的孩子不能做個資處理（2026-12-11：按錯救不回來），要先標記離團
+  assert.match(call(L, 'privacyPreview', { cubId, mode: 'delete' }).message, /請先「標記離團」/);
+  assert.match(call(L, 'privacyExecute', { cubId, mode: 'anonymize', confirmName: '測試小狼甲' }).message, /請先「標記離團」/);
+  call(L, 'cubLeave', { cubId, leftDate: '2026-11-08' });
   const pv = call(L, 'privacyPreview', { cubId, mode: 'delete' });
   assert.equal(pv.counts['完成紀錄'], 3);
   assert.equal(pv.counts['出席紀錄'], 1);
@@ -314,6 +318,7 @@ test('個資處理：預覽列數、姓名確認、完全刪除各分頁無殘�
 test('個資處理：匿名化保留統計、刪除綁定', () => {
   const { env, call, L, P, cubId } = world();
   call(L, 'signoff', { cubIds: [cubId], itemIds: itemsOf(env, '羚羊').slice(0, 2), date: '2026-11-01' });
+  call(L, 'cubLeave', { cubId, leftDate: '2026-11-02' });
   assert.equal(call(L, 'privacyExecute', { cubId, mode: 'anonymize', confirmName: '測試小狼甲' }).ok, true);
   assert.equal(env.rows('小狼名單')[0][1], '已離團小狼1');
   assert.equal(env.rows('小狼名單')[0][7], '已匿名');

@@ -225,8 +225,13 @@ registerAdmin_('cubImport', 'manageCubs', function (req, who) {
     var settings = loadSettings_().values, squads = squadListOf_(), today = today_();
     var norm = function (n) { return Logic.clean(n).replace(/\s+/g, ''); };
     var existing = {};
-    secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (existing[norm(c.name)] = existing[norm(c.name)] || []).push(c); });
-    var pendingNames = {};
+    // 同名的離團團員（2026-12-11 團長問「離團又回來」）：可能是同一個孩子回來，提醒改用「復團」，不要建成另一個人
+    var leftNames = {};
+    secCubs_().forEach(function (c) {
+      if (c.status === '在團' || c.status === Logic.TRIAL) (existing[norm(c.name)] = existing[norm(c.name)] || []).push(c);
+      else if (Logic.isLeftStatus(c.status)) leftNames[norm(c.name)] = true;
+    });
+    var pendingNames = {}, leftSame = [];
     loadRequests_().forEach(function (r) { if (r.status === '待審核' && r.type !== '服務員' && r.section === curSec_() && r.name) pendingNames[norm(r.name)] = true; });
     var errors = [], skipped = [], pending = [], parsed = [], seen = {};
     lines.forEach(function (line, i) {
@@ -251,13 +256,17 @@ registerAdmin_('cubImport', 'manageCubs', function (req, who) {
         return;
       }
       if (pendingNames[norm(name)]) pending.push(name);
+      if (leftNames[norm(name)]) leftSame.push(name);
       parsed.push([name, squad, date]);
     });
     if (errors.length) throw new ApiError(ERR.BAD_INPUT, errors.join('\n'));
-    if (req.dryRun) return { dryRun: true, added: parsed.length, skipped: skipped, pending: pending };
-    if (skipped.length && !req.confirm) {
-      return { needConfirm: true, warnings: ['以下 ' + skipped.length + ' 位已經在名單上（多半是家長先註冊、團長核准時建立的），這次會略過，不會重複建檔：' +
-        skipped.map(function (x) { return x.name; }).join('、') + '。', '小隊或入團日和名單不同的，匯入後請到團員名單修改。'] };
+    if (req.dryRun) return { dryRun: true, added: parsed.length, skipped: skipped, pending: pending, leftSame: leftSame };
+    if ((skipped.length || leftSame.length) && !req.confirm) {
+      var warnings = [];
+      if (skipped.length) warnings.push('以下 ' + skipped.length + ' 位已經在名單上（多半是家長先註冊、團長核准時建立的），這次會略過，不會重複建檔：' +
+        skipped.map(function (x) { return x.name; }).join('、') + '。', '小隊或入團日和名單不同的，匯入後請到團員名單修改。');
+      if (leftSame.length) warnings.push(leftSameWarning_(leftSame));
+      return { needConfirm: true, warnings: warnings };
     }
     var ids = loadCubs_().map(function (c) { return c.cubId; }), codes = allCodes_(), rows = [];
     parsed.forEach(function (p) {
@@ -267,9 +276,14 @@ registerAdmin_('cubImport', 'manageCubs', function (req, who) {
     });
     if (rows.length) appendRows_(SHEET.CUBS, rows);
     logOp_(who.account.accountId, '批次匯入團員', rows.length + ' 位' + (skipped.length ? '（略過已在名單上的 ' + skipped.length + ' 位）' : ''), '', '');
-    return { added: rows.length, skipped: skipped, pending: pending };
+    return { added: rows.length, skipped: skipped, pending: pending, leftSame: leftSame };
   });
 });
+
+/** 同名離團團員的提醒（cubImport、cubSave 共用） */
+function leftSameWarning_(names) {
+  return '名單上已經有同名、已離團的團員：' + names.join('、') + '。如果是同一個孩子回來，請按「取消」，到團員名單（狀態選「離團」）打開他，按「⋯ → 復團」，以前的出席、進程和章都會接上；確定是不同的人才繼續。';
+}
 
 // ───────────── 家長線上請假（只能幫自己綁定的孩子、只能請今天以後的集會） ─────────────
 
@@ -594,5 +608,38 @@ registerAdmin_('cubPromote', 'manageCubs', function (req, who) {
     appendRows_(SHEET.PROMOTIONS, [[cub.cubId, cub.section, to, date, cub.joinDate, cub.squad, oldRole, who.account.accountId, new Date()]]);
     logOp_(who.account.accountId, '升團', cub.cubId, cub.section, to + ' ' + date);
     return { toSection: to };
+  });
+});
+
+// ───────────── 復團（2026-12-11 團長問「如果那個人離團又回來呢」） ─────────────
+
+/**
+ * 復團：離團（或升團離開 22 團）的團員回來，用同一筆資料改回「在團」，團員ID、家長綁定、以前的出席、進程、章、登記都接得上。
+ * 由原分團的團長操作（findCub_ 只找目前分團）；年紀大了要回到後面的分團時帶 toSection（只能原分團或更後面）。
+ * 入團日＝復團日（和升團一樣，年資與出席從回來那天算）；原本的入團日、離團日、離開原因寫進操作紀錄。
+ * 舊綁定碼離團時已失效，這裡重新產生一組；已綁定的家長不受影響。已匿名的團員不能復團（名字已經清掉）。
+ */
+registerAdmin_('cubRejoin', 'manageCubs', function (req, who) {
+  var date = requireDate_(Logic.clean(req.date) || today_(), '復團日');
+  if (date > today_()) throw new ApiError(ERR.BAD_INPUT, '復團日不可晚於今天。');
+  return withLock_(function () {
+    var cub = findCub_(req.cubId);
+    if (!Logic.isLeftStatus(cub.status)) throw new ApiError(ERR.BAD_INPUT, cub.status === '已匿名' ? '這位團員的個資已經處理過，不能復團，請新增團員。' : '只有離團的團員可以復團。');
+    if (cub.leftDate && date < cub.leftDate) throw new ApiError(ERR.BAD_INPUT, '復團日不可早於離團日（' + cub.leftDate + '）。');
+    var to = Logic.clean(req.toSection) ? Logic.clean(req.toSection) : cub.section;
+    if (!Logic.isSection(to) || Logic.SECTIONS.indexOf(to) < Logic.SECTIONS.indexOf(cub.section)) throw new ApiError(ERR.BAD_INPUT, '復團只能回到原分團，或回到後面的分團。');
+    var settings = loadSettings_().values;
+    var row = cubRow_(cub), moved = to !== cub.section;
+    if (moved || (row[2] && squadListOf_().indexOf(Logic.clean(row[2])) < 0)) row[2] = '';
+    row[3] = date;
+    row[5] = Logic.generateCode(settings['綁定碼長度'], randInt_, allCodes_());
+    row[6] = settings['綁定碼可用次數'];
+    row[7] = '在團'; row[8] = ''; row[9] = ''; row[10] = ''; row[11] = to; row[12] = '';
+    if (moved) row[4] = Logic.currentLevelOf(loadAwards_().filter(function (a) { return a.cubId === cub.cubId; }), to);
+    updateRows_(SHEET.CUBS, [{ row: cub._row, values: row }]);
+    if (moved) appendRows_(SHEET.PROMOTIONS, [[cub.cubId, cub.section, to, date, cub.joinDate, cub.squad, '', who.account.accountId, new Date()]]);
+    logOp_(who.account.accountId, '復團', cub.cubId, cub.status + ' ' + cub.leftDate + '（入團 ' + cub.joinDate + (cub.leaveReason ? '，' + cub.leaveReason : '') + '）',
+      '在團 ' + date + (moved ? '（回到' + to + '）' : ''));
+    return { section: to, code: row[5], moved: moved };
   });
 });

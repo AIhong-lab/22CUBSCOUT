@@ -125,6 +125,8 @@ function registerAdmin_(name, permission, fn) {
 function adminNames_() {
   var m = {};
   loadAdminRows_().forEach(function (a) { if (!m[a.accountId]) m[a.accountId] = a.name; });
+  // 職務拿掉後管理員列就沒了：改用帳號稱呼，以前簽的核才不會變空白（2026-12-11 團長問「離團又回來」）；帳號刪除的仍是空白
+  loadAccounts_().forEach(function (a) { if (!m[a.accountId] && a.nickname) m[a.accountId] = a.nickname; });
   return m;
 }
 /** 目前分團的管理員：帳號ID → 姓名（小隊輔只能選這些人） */
@@ -374,6 +376,11 @@ registerAdmin_('cubSave', 'manageCubs', function (req, who) {
       updateRows_(SHEET.CUBS, [{ row: existingCub._row, values: row }]);
       logOp_(who.account.accountId, '編輯小狼', existingCub.cubId, before, [row[1], row[2], dateStr_(row[3]), dateStr_(row[9])].join('／'));
       return { cubId: existingCub.cubId };
+    }
+    // 同名的離團團員：可能是同一個孩子回來，先提醒改用「復團」（2026-12-11 團長問「離團又回來」）
+    var norm = function (n) { return Logic.clean(n).replace(/\s+/g, ''); };
+    if (!req.confirm && secCubs_().some(function (c) { return Logic.isLeftStatus(c.status) && norm(c.name) === norm(name); })) {
+      return { needConfirm: true, warnings: [leftSameWarning_([name])] };
     }
     var id = newId_('C', loadCubs_().map(function (c) { return c.cubId; }));
     var code = Logic.generateCode(settings['綁定碼長度'], randInt_, allCodes_());
@@ -1385,7 +1392,8 @@ registerAdmin_('ownerResign', 'manageHandover', function (req, who) {
 
 registerAdmin_('requestList', 'reviewRequests', function () {
   var accounts = accountsById_();
-  var cubs = secCubs_().filter(function (c) { return c.status === '在團' || c.status === Logic.TRIAL; });
+  var all = secCubs_(), cubs = all.filter(function (c) { return c.status === '在團' || c.status === Logic.TRIAL; });
+  var left = all.filter(function (c) { return Logic.isLeftStatus(c.status); });
   var adminIds = {};
   loadAdmins_().forEach(function (a) { adminIds[a.accountId] = true; });
   var items = loadRequests_().filter(function (r) { return r.status === '待審核' && requestVisible_(r); }).sort(function (a, b) { return a.at - b.at; }).map(function (r) {
@@ -1394,7 +1402,9 @@ registerAdmin_('requestList', 'reviewRequests', function () {
       requestId: r.requestId, type: r.type, name: r.name, at: r.at ? new Date(r.at).toISOString() : '', section: r.section,
       nickname: acc.nickname || '（帳號已刪除）', username: acc.username || '', isAdmin: !!adminIds[r.accountId],
       // 同名的在團小狼（例如爸爸媽媽各自註冊同一個孩子），審核時建議直接連結
-      sameName: r.type === '孩子' ? cubs.filter(function (c) { return c.name === r.name; }).map(function (c) { return c.cubId; }) : []
+      sameName: r.type === '孩子' ? cubs.filter(function (c) { return c.name === r.name; }).map(function (c) { return c.cubId; }) : [],
+      // 同名的離團團員：可能是同一個孩子回來，請團長先到團員名單「復團」，再選「連結」
+      leftSame: r.type === '孩子' ? left.filter(function (c) { return c.name === r.name; }).map(function (c) { return { cubId: c.cubId, leftDate: c.leftDate }; }) : []
     };
   });
   return {
@@ -1462,8 +1472,11 @@ registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
  * - preview：只回傳「會怎麼處理」，不寫入（核准前讓團長確認將連結的名單）。
  */
 function planApproveBatch_(ids, linkSame) {
-  var byName = {}, seenNew = {}, plan = [];
-  secCubs_().forEach(function (c) { if (c.status === '在團' || c.status === Logic.TRIAL) (byName[c.name] = byName[c.name] || []).push(c); });
+  var byName = {}, leftName = {}, seenNew = {}, plan = [];
+  secCubs_().forEach(function (c) {
+    if (c.status === '在團' || c.status === Logic.TRIAL) (byName[c.name] = byName[c.name] || []).push(c);
+    else if (Logic.isLeftStatus(c.status)) leftName[c.name] = true;
+  });
   var reqs = loadRequests_(), accs = accountsById_(), nickOf = {};
   ids.forEach(function (id) {
     var r = reqs.filter(function (x) { return x.requestId === id && x.status === '待審核' && requestVisible_(x); })[0];
@@ -1478,6 +1491,7 @@ function planApproveBatch_(ids, linkSame) {
     if (same.length === 1 && linkSame) { plan.push({ requestId: id, name: name, action: 'link', cubId: same[0].cubId, cubName: same[0].name, squad: same[0].squad || '', status: same[0].status }); return; }
     if (same.length > 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '有 ' + same.length + ' 位同名的團員，請個別處理' }); return; }
     if (same.length === 1) { plan.push({ requestId: id, name: name, action: 'skip', reason: '已經有同名的團員，請個別處理（新增或連結）' }); return; }
+    if (leftName[name]) { plan.push({ requestId: id, name: name, action: 'skip', reason: '有同名的離團團員；如果是同一位回來，請先到團員名單按「復團」，再個別連結' }); return; }
     if (seenNew[name]) { plan.push({ requestId: id, name: name, action: 'skip', reason: '同一批裡有同名的申請，請個別處理' }); return; }
     seenNew[name] = true;
     plan.push({ requestId: id, name: name, action: 'new' });
