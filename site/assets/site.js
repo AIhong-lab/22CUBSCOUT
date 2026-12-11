@@ -120,8 +120,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
 
   const empty = (t) => `<p class="muted">${esc(t)}</p>`;
   /** 空白時的說明（附錄第 118 點；和系統同一句） */
-  const NO_NOTICE = '目前沒有新公告。有消息，團長會第一時間貼在這裡。';
-  const NO_EVENT = '最近沒有要報名的活動，下次集會見！';
+  const NO_NOTICE = '目前沒有新公告。有消息會先貼在這裡。';
+  const NO_EVENT = '最近沒有要報名的活動，下次集會見。';
   // 照片版位（附錄第 118 點）：圖載入失敗時整塊藏起來
   const hidePhoto = (img) => { const f = img && img.closest && img.closest('figure.photo'); if (f) f.hidden = true; };
   document.addEventListener('error', (e) => hidePhoto(e.target), true);
@@ -447,7 +447,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       gb.innerHTML = [['', '全部']].concat(groups.map((g) => [g, g])).map(([v, t]) => `<button type="button" data-g="${esc(v)}" aria-pressed="${v === catGroup}">${esc(t)}</button>`).join('');
       $$('button', gb).forEach((b) => { b.onclick = () => { catGroup = b.dataset.g; drawCatalog(data); }; });
     }
-    if (!levels.length && !badges.length) { body.innerHTML = empty('這個分團的進程內容還在整理中，預定陸續上線。'); return; }
+    if (!levels.length && !badges.length) { body.innerHTML = empty('這個分團的進程還沒整理好，好了就會放上來。'); return; }
     const q = qi.value.trim();
     const mk = q ? (t) => esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`) : (t) => esc(t);
     if (view === 'progress') {
