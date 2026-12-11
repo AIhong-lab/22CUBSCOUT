@@ -3902,7 +3902,8 @@ function openCtxSheet() {
 function goAdmin(name, params) { if (!canLeave()) return; state.admin.page = { name, params: params || {} }; renderAdmin(); }
 function backBtn(label) { return `<button class="back" data-back>← ${esc(label || '返回')}</button>`; }
 function wireBack(target) { $$('[data-back]').forEach((b) => { b.onclick = () => { state.admin.page = target || null; renderAdmin(); }; }); }
-function squadChips(squads, cur) { return `<div class="chips" id="squads">${['全團'].concat(squads).map((s) => `<button class="chip ${s === cur ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`; }
+// 「全團」是內部值（全部小隊），畫面上寫「全部小隊」，免得和全團後台搞混
+function squadChips(squads, cur) { return `<div class="chips" id="squads">${['全團'].concat(squads).map((s) => `<button class="chip ${s === cur ? 'on' : ''}" data-s="${esc(s)}">${esc(s === '全團' ? '全部小隊' : s)}</button>`).join('')}</div>`; }
 function onSquad(cb) { $$('#squads .chip').forEach((b) => { b.onclick = () => { $$('#squads .chip').forEach((x) => x.classList.toggle('on', x === b)); cb(b.dataset.s); }; }); }
 
 /** 後台：一位團員的榮譽章紀錄（撤銷、登記榮譽狀只有團長） */
@@ -3952,8 +3953,12 @@ const ADMIN_PAGES = {
     if (al.payReports) alerts.push(['yellow', '', `有 ${al.payReports} 筆「家長說已繳費」等你對帳（公告與活動 → 活動報名）`]);
     if (al.pendingReports) alerts.push(['yellow', '', `有 ${al.pendingReports} 筆家長回報等你確認（進程 → 家長回報）`]);
     if (al.honorPending && pageOk('honor')) alerts.push(['yellow', '', `有 ${al.honorPending} 筆紅章申請等團部審核（進程 → 榮譽章）`]);
-    if (al.consentTodo > 0) alerts.push(['red', '', `個資說明還有 ${al.consentTodo} 處【請填寫】：填完以前家長不能註冊。請到「團務設定 → 一般設定」的個資說明卡片改成實際內容，再按「儲存為新版本」`]);
-    if ((al.placeholders || []).length) alerts.push(['red', '', `${al.placeholders.join('、')}還有「【請填寫】」的範本文字，開放家長註冊前請到「團務設定 → 系統與網站」改成實際內容`]);
+    // 個資說明與網站內容的卡片都在全團的「團務與系統 → 一般設定」；分團團長的「團務設定 → 一般設定」也看得到（附錄第 91 點）
+    const setPath = isTopAdmin() ? '切到「全團」→「團務與系統 → 一般設定」' : '到「團務設定 → 一般設定」';
+    if (al.consentTodo > 0) alerts.push(['red', '', `個資說明還有 ${al.consentTodo} 處【請填寫】：填完以前家長不能註冊。請${setPath}的個資說明卡片改成實際內容，再按「儲存為新版本」`]);
+    // 個資說明上一行已經提醒過，這裡只提醒其他地方（例如「認識 22 團」）
+    const otherPh = (al.placeholders || []).filter((x) => !(al.consentTodo > 0 && /^個資告知內容/.test(x)));
+    if (otherPh.length) alerts.push(['red', '', `${otherPh.join('、')}還有「【請填寫】」的範本文字，請${setPath}的網站內容卡片改成實際內容`]);
     if (al.permission && !al.permission.ok) alerts.push(['red', '', '試算表權限過寬：' + al.permission.issues.join('；')]);
     if (al.itemErrors.length) alerts.push(['red', '', `項目總表有 ${al.itemErrors.length} 列格式錯誤（第 ${al.itemErrors.map((e) => e.row).join('、')} 列），這些列暫時不會被使用。`]);
     if (al.settingErrors.length) alerts.push(['yellow', '', '設定值有問題，已暫用預設值：' + al.settingErrors.map((e) => e.key + '（' + e.reason + '）').join('；')]);
@@ -4343,7 +4348,7 @@ const ADMIN_PAGES = {
     const showGlobal = !isTopAdmin() || isAllMode();
     const grouped = showG.map((g) => [g, d.settings.filter((x) => x.group === g)]).filter((x) => x[1].length);
     $app.innerHTML = `${backBtn()}<section class="card"><h2>設定</h2>
-      <p class="muted small">改完按最下面「儲存」，立即生效。小隊名稱請到「小隊設定」。</p>
+      <p class="muted small">改完按最下面「儲存」，立即生效。小隊名稱請到「團員管理 → 小隊」。</p>
       <form id="fs">${grouped.map(([g, list]) => `<h3>${GROUP_TITLE[g]}</h3>${list.map(field).join('')}`).join('') || `<p class="muted">${esc(secFull(d.section))}沒有要設定的項目。全團的設定請切到「全團」。</p>`}
         <div class="savebar"><button class="btn green" type="submit">儲存設定</button><div class="out"></div></div></form></section>
       ${site ? `<section class="card"><h2>網站內容（不用登入就看得到）</h2>
@@ -4359,7 +4364,7 @@ const ADMIN_PAGES = {
           <button class="btn alt" type="submit">儲存為新版本</button><div class="out"></div></form></section>` : ''}
       ${d.canConsent && showGlobal ? `<section class="card"><h2>個資說明（羅浮本人註冊時看到的成年人版）</h2>
         <p class="muted small">目前是第 ${esc(d.roverConsent ? d.roverConsent.version : '－')} 版。和家長版分開計算；儲存後<b>已綁定的羅浮本人下次登入要重新同意</b>，家長不受影響。</p>
-        ${(d.roverConsent && d.roverConsent.placeholders && d.roverConsent.placeholders.length) ? `<div class="msg warn"><b>還有 ${d.roverConsent.placeholders.length} 個地方要填</b>（填完以前家長不能同意、不能註冊）：<br>${d.roverConsent.placeholders.map((x) => '・' + esc(x)).join('<br>')}<br>請把整段「【請填寫…】」換成實際內容，例如「180 天」「8 週」「22 團 LINE 官方帳號」，再按「儲存為新版本」。</div>` : ''}
+        ${(d.roverConsent && d.roverConsent.placeholders && d.roverConsent.placeholders.length) ? `<div class="msg warn"><b>還有 ${d.roverConsent.placeholders.length} 個地方要填</b>（填完以前羅浮本人不能同意、不能註冊）：<br>${d.roverConsent.placeholders.map((x) => '・' + esc(x)).join('<br>')}<br>請把整段「【請填寫…】」換成實際內容，例如「180 天」「8 週」「22 團 LINE 官方帳號」，再按「儲存為新版本」。</div>` : ''}
         <form id="fcr"><textarea name="content" style="min-height:220px">${esc(d.roverConsent ? d.roverConsent.content : '')}</textarea>
           <button class="btn alt" type="submit">儲存為新版本</button><div class="out"></div></form></section>` : ''}`;
     wireBack();
@@ -4819,7 +4824,7 @@ const ADMIN_PAGES = {
     if (add) add.onclick = () => goAdmin('cubEdit', {});
     const at = $('#addTrial'); if (at) at.onclick = () => goAdmin('cubEdit', { trial: true });
     const ib = $('#importBtn');
-    if (ib) ib.onclick = () => openSheet(`<h2>批次匯入名單</h2><p class="muted small">每行一位：<b>姓名 小隊 入團日</b>，用空白或逗號分開。小隊、入團日可以省略（入團日預設今天）。小隊要先在「小隊設定」建立。</p>
+    if (ib) ib.onclick = () => openSheet(`<h2>批次匯入名單</h2><p class="muted small">每行一位：<b>姓名 小隊 入團日</b>，用空白或逗號分開。小隊、入團日可以省略（入團日預設今天）。小隊要先在「團員管理 → 小隊」建立。</p>
       <form id="fim"><textarea name="lines" style="min-height:200px" placeholder="王小明 黑隊 2025-09-01&#10;李小華 棕隊&#10;陳小美" required></textarea>
       <button class="btn" type="submit">匯入</button><div class="out"></div></form>`, (sh, close) => {
       bindForm($('#fim', sh), async (fd) => {
@@ -5765,10 +5770,8 @@ const ADMIN_PAGES = {
       ${f.locked ? '' : `<div class="chips" style="margin-top:6px"><span class="s" style="align-self:center">停用分團：</span>${d.sections.map((sec) => `<label class="check" style="margin:2px 8px 2px 0;font-weight:700;font-size:16px"><input type="checkbox" data-dis="${esc(sec)}" ${(f.disabledSections || []).includes(sec) ? 'checked' : ''} style="width:18px;height:18px"> ${esc(secFull(sec))}</label>`).join('')}</div>`}
     </div>`;
     $app.innerHTML = `${backBtn()}<section class="card"><h2>權限與分頁設定</h2>
-      <p class="muted small">僅「總團」與「最高管理員」可設定。下方六大分類會即時控制前台分頁、家長／童軍本人可見內容與各分團後台功能。</p>
-      <div class="msg info" style="margin:8px 0 12px">
-        <b>角色階層說明：</b>管理員／總團（看全部內容）＞ 分團正副團長（限所屬分團）＞ 分團服務員（限所屬分團）＞ 家長（限所屬孩子與開放內容）＞ 童軍本人（童軍／行義／羅浮有手機帳號，僅看自己）。勾選「停用分團」後，該分團的團長、服務員、家長與童軍本人都會隱藏該功能，總團與管理員不受影響。
-      </div>
+      <p class="muted small">僅「總團」與「最高管理員」可設定。下面每一項決定家長、童軍本人和各分團後台看不看得到這個功能，儲存後馬上生效。</p>
+      <div class="msg info" id="roleNote" style="margin:8px 0 12px;font-weight:400"><b>誰看得到什麼：</b>管理員、總團看全部；分團正副團長、服務員看自己的分團；家長看自己的孩子和開放的內容；童軍本人（童軍、行義、羅浮有自己帳號的）只看自己。勾選「停用分團」後，那個分團的團長、服務員、家長和童軍本人都看不到這個功能，總團和管理員不受影響。</div>
       <form id="fpms">${groups.map((g) => `<h3>${esc(g)}</h3>${d.features.filter((f) => f.group === g).map(row).join('')}`).join('')}
         <div class="savebar"><button class="btn green" type="submit">儲存權限設定</button><div class="out"></div></div></form></section>`;
     wireBack();
@@ -5813,7 +5816,7 @@ const ADMIN_PAGES = {
     </tr>`).join('');
     $app.innerHTML = `${backBtn()}
       <section class="card"><h2>團務移交與交接中心</h2>
-        <p class="muted small">集中檢視全團權責名單與交接準備度。最高管理員最多 ${d.maxOwners || 3} 位、權限一樣；新增或卸下別人請由能編輯試算表的人用試算表選單「最高管理員」（附錄第 79 點）。</p>
+        <p class="muted small">集中檢視全團權責名單與交接準備度。最高管理員最多 ${d.maxOwners || 3} 位、權限一樣；要新增或卸下別人，請能編輯試算表的人打開試算表，用上方選單「最高管理員」。</p>
         <div class="list-row"><span class="grow">最高管理員</span><b>${(d.owners || []).length ? d.owners.map((o) => esc(o.name + '（' + o.username + '）') + (o.isMe ? '（你）' : '')).join('、') : '尚未指定'}</b></div>
         <div class="list-row"><span class="grow">總團幹部（可看全團並設定權限）</span><b>${d.central.length ? d.central.map((c) => esc(c.name) + (c.isOwner ? '' : '')).join('、') : '尚無'}</b></div>
         <div style="margin-top:12px"><button class="btn ghost small" id="exportHandover">匯出交接清冊（CSV）</button></div>
