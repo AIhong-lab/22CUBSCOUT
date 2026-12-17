@@ -857,6 +857,61 @@ var Logic = (function () {
   /** 章的圖片：前端縮小後的 data URL（png／jpeg／webp），放得進試算表一格 */
   function isUnitImage(s) { return typeof s === 'string' && s.length <= 45000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s); }
 
+  // ───────────── 網誌（SPEC 附錄第 123 點） ─────────────
+  // 內文是純文字：網頁一律先跳脫再排版（空一行分段、「## 」開頭是小標、單獨一行 [圖1] 放圖片、https 網址變連結），不接受 HTML
+  var BLOG_STATUS = ['草稿', '發布'];
+  var BLOG_AUDIENCE = ['公開', '登入'];
+  var BLOG_CATEGORY_HINTS = ['團務說明', '招募夥伴', '親職與讀書會', '團長分享'];
+  var BLOG_LIMITS = { title: 60, content: 20000, category: 10, byline: 30, links: 5, linkTitle: 40, url: 500, images: 12 };
+  /** 檢查網誌文章；回傳 { errors, post }（post 是整理過的值） */
+  function validateBlog(src) {
+    src = src || {};
+    var L = BLOG_LIMITS, errors = [];
+    var one = function (v) { return String(v === undefined || v === null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim(); };
+    var post = {
+      title: one(src.title),
+      content: String(src.content === undefined || src.content === null ? '' : src.content).replace(/\r\n?/g, '\n').trim(),
+      category: one(src.category),
+      byline: one(src.byline),
+      status: BLOG_STATUS.indexOf(src.status) >= 0 ? src.status : '草稿',
+      audience: BLOG_AUDIENCE.indexOf(src.audience) >= 0 ? src.audience : '公開',
+      links: [], images: []
+    };
+    if (!post.title || post.title.length > L.title) errors.push('請填寫標題（最多 ' + L.title + ' 字）。');
+    if (post.content.length > L.content) errors.push('內文最多 ' + L.content + ' 字。');
+    if (post.status === '發布' && !post.content) errors.push('發布前請先寫內文。');
+    if (post.category.length > L.category) errors.push('分類最多 ' + L.category + ' 字。');
+    if (post.byline.length > L.byline) errors.push('署名最多 ' + L.byline + ' 字。');
+    var links = Array.isArray(src.links) ? src.links : [];
+    links = links.filter(function (x) { return x && (one(x.title) || one(x.url)); });
+    if (links.length > L.links) errors.push('附件連結最多 ' + L.links + ' 個。');
+    links.slice(0, L.links).forEach(function (x, i) {
+      var t = one(x.title), u = one(x.url);
+      if (!/^https:\/\/[^\s<>"']+$/.test(u) || u.length > L.url) errors.push('第 ' + (i + 1) + ' 個附件連結要是 https:// 開頭的網址。');
+      else if (t.length > L.linkTitle) errors.push('第 ' + (i + 1) + ' 個附件名稱最多 ' + L.linkTitle + ' 字。');
+      else post.links.push({ title: t || '附件', url: u });
+    });
+    var images = Array.isArray(src.images) ? src.images : [];
+    if (images.length > L.images) errors.push('圖片最多 ' + L.images + ' 張。');
+    images.slice(0, L.images).forEach(function (img, i) {
+      if (!isUnitImage(img) || !blogImageBytesOk(img)) errors.push('第 ' + (i + 1) + ' 張圖片格式不對或太大，請重新選一次。');
+      else post.images.push(img);
+    });
+    return { errors: errors, post: post };
+  }
+  /** 圖片內容的開頭要和宣稱的格式一樣（PNG、JPEG、WebP 的檔頭），擋掉改了副檔名的其他檔案 */
+  var BLOG_IMG_HEAD = { png: 'iVBORw0KGgo', jpeg: '/9j/', webp: 'UklGR' };
+  function blogImageBytesOk(img) {
+    var m = /^data:image\/(png|jpeg|webp);base64,(.*)$/.exec(String(img || ''));
+    return !!m && m[2].indexOf(BLOG_IMG_HEAD[m[1]]) === 0 && (m[1] !== 'webp' || m[2].slice(12, 16) === 'RUJQ');
+  }
+  /** 列表用的摘要：拿掉小標記號和圖片標記，取前 n 字 */
+  function blogExcerpt(content, n) {
+    n = n || 80;
+    var t = String(content || '').replace(/\[圖\d{1,2}\]/g, ' ').replace(/^##\s+/gm, '').replace(/\s+/g, ' ').trim();
+    return t.length > n ? t.slice(0, n) + '…' : t;
+  }
+
   // ───────────── 榮譽章（紅章、綠章、金章；SPEC 附錄第 101 點） ─────────────
   var HONOR_TYPES = ['出席', '成績', '特殊表現', '特殊活動', '其他'];
   var HONOR_CERT = '榮譽狀';
@@ -1910,7 +1965,7 @@ var Logic = (function () {
   // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
   /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
   var OFFICIAL_PAGES = [
-    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公佈欄'],
+    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公佈欄'], ['blog', '網誌'],
     ['events', '活動報名'], ['progress', '進程與技能章'], ['gallery', '活動花絮'], ['downloads', '下載專區']
   ];
   /** 首頁的區塊（可以個別關掉）；分團入口已拿掉，分團只放在「加入我們」（附錄第 117 點） */
@@ -2229,6 +2284,7 @@ var Logic = (function () {
     isLocked: isLocked, isGlobalBindLocked: isGlobalBindLocked,
     latestConsentVersion: latestConsentVersion, needsReconsent: needsReconsent,
     TRIAL: TRIAL, GRADUATED: GRADUATED, isLeftStatus: isLeftStatus, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
+    BLOG_STATUS: BLOG_STATUS, BLOG_AUDIENCE: BLOG_AUDIENCE, BLOG_CATEGORY_HINTS: BLOG_CATEGORY_HINTS, BLOG_LIMITS: BLOG_LIMITS, validateBlog: validateBlog, blogExcerpt: blogExcerpt,
     HONOR_TYPES: HONOR_TYPES, HONOR_CERT: HONOR_CERT, HONOR_KINDS: HONOR_KINDS, HONOR_STATUS: HONOR_STATUS, HONOR_RATE: HONOR_RATE, honorPeriod: honorPeriod, honorPeriodOfKey: honorPeriodOfKey, honorPrevPeriod: honorPrevPeriod, honorTotals: honorTotals, honorGradeGrant: honorGradeGrant, honorAttended: honorAttended, isHonorPhoto: isHonorPhoto,
     IDENTITY: IDENTITY, validateChildNames: validateChildNames, recentRequestAccounts: recentRequestAccounts,
     PERM_LEVELS: PERM_LEVELS, PERM_FEATURES: PERM_FEATURES, defaultPermRows: defaultPermRows, parsePermRules: parsePermRules, validatePermUpdate: validatePermUpdate, allowsFeature: allowsFeature, resolvePermissions: resolvePermissions,

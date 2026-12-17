@@ -345,6 +345,19 @@ try {
   .list-row > * { max-width: 100%; }
   .list-row > .row-flex { min-width: 0; gap: 6px; }
   .list-row:last-child { border-bottom: 0; }
+  /* 網誌（附錄第 123 點） */
+  button.list-row.blog-row { width: 100%; text-align: left; background: none; border: 0; border-bottom: 2px solid var(--gray-soft); font: inherit; color: inherit; cursor: pointer; }
+  .blogtext { line-height: 1.8; overflow-wrap: anywhere; }
+  .blogtext p { margin: 0 0 14px; }
+  .blogtext h2 { font-size: 20px; margin: 20px 0 8px; }
+  .bimg { margin: 0 0 16px; }
+  .bimg img { display: block; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--gray-soft); }
+  .blinks { padding-left: 20px; }
+  .bl-imgs { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
+  .bl-img { width: 120px; text-align: center; font-size: 16px; }
+  .bl-img img { display: block; width: 120px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid var(--gray-soft); }
+  .bl-link { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .bl-link input { flex: 1 1 160px; }
   .list-row.tap { cursor: pointer; }
   /* 按鈕很多的列（行事曆）：手機上按鈕換到第二行 */
   @media (max-width: 759px) { .list-row.mrow { flex-wrap: wrap; } .list-row.mrow .grow { flex: 1 1 100%; } }
@@ -919,7 +932,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-11c';
+const APP_VERSION = '2026-12-17b';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1125,6 +1138,25 @@ async function shrinkImage(file) {
     throw new Error('這張圖太複雜，縮小後還是太大，請換一張比較簡單的圖。');
   } finally { URL.revokeObjectURL(url); }
 }
+/** 網誌的圖：最長邊 900px 起，一張要放得進試算表一格（45000 字以內），太大就再縮、再降畫質 */
+async function shrinkBlogImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('這個檔案不是圖片，或瀏覽器打不開。')); i.src = url; });
+    for (const size of [900, 760, 640, 520, 420, 320]) {
+      const k = Math.min(1, size / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      for (const q of [0.8, 0.65, 0.5]) {
+        let out = c.toDataURL('image/webp', q);
+        if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', q);
+        if (out.length <= 45000) return out;
+      }
+    }
+    throw new Error('這張圖縮小後還是太大，請換一張，或先裁小一點再選。');
+  } finally { URL.revokeObjectURL(url); }
+}
 const unitLabel = (u) => (u.category === '進程' ? lvName(u.unit) : u.unit);
 /** 升團前在其他分團的紀錄（紀錄跟著人走）：升團經過＋拿過的章 */
 const historyHtml = (h) => (!h || (!(h.awards || []).length && !(h.promotions || []).length) ? '' : `<section class="card"><details><summary class="fold">之前分團的紀錄（${(h.promotions || []).length} 次升團、${(h.awards || []).length} 個章）▾</summary>
@@ -1200,7 +1232,7 @@ const CTX_COLOR = { 全團: '#0f766e', 稚齡: '#b45309', 小狼: '#1f4e9c', 童
 /** 全團模式：只有最高管理員、總團有；在這個模式下只看全團的事（附錄第 91 點） */
 const isAllMode = () => state.mode === 'admin' && !!state.allMode && isTopAdmin();
 /** 只屬於全團的頁面：最高管理員、總團只在全團模式看得到；其他人（沒有最高管理員時的團長等）照舊放在分團裡 */
-const GLOBAL_PAGES = ['allview', 'accounts', 'staff', 'perms', 'backup', 'handover', 'regis', 'website'];
+const GLOBAL_PAGES = ['allview', 'accounts', 'staff', 'perms', 'backup', 'handover', 'regis', 'website', 'blog'];
 /** 兩種模式都有的頁面（內容依模式不同） */
 /** 22 團有沒有使用 LINE 官方帳號（附錄第 122 點，後台設定「使用 LINE 官方帳號」）；沒登入或舊後端時當作有 */
 const lineOn = () => !state.me || state.me.lineOn !== false;
@@ -1800,6 +1832,79 @@ async function renderDownloads() {
       : '<p class="muted" style="margin:0">目前沒有檔案。</p>'}</section>
     <p class="muted small center">檔案放在團的雲端硬碟，請不要轉傳給團外的人。</p>`;
   wireBack();
+}
+
+// <blogHtml>（網誌內文排版，SPEC 附錄第 123 點；官網 site.js 和系統 web/index.html 一字不差，npm test 會比對）
+// 內容一律先跳脫：空一行分段、「## 」開頭是小標、單獨一行 [圖1] 放第 1 張圖、https 網址變連結；沒放進內文的圖片排在最後
+const BLOG_IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+const BLOG_URL_RE = /https:\/\/[^\s<>"'\u3000-\u303f\uff00-\uffef]+/g;
+const blogLink = (s) => {
+  let out = '', last = 0;
+  String(s).replace(BLOG_URL_RE, (u, at) => {
+    const tail = /[.,!?;:)\]]+$/.exec(u);
+    const url = tail ? u.slice(0, -tail[0].length) : u;
+    out += esc(s.slice(last, at)) + `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
+    last = at + url.length;
+    return u;
+  });
+  return out + esc(s.slice(last));
+};
+const blogHtml = (text, imgs) => {
+  const list = imgs || [], used = {};
+  const img = (n) => {
+    const src = list[n - 1];
+    if (used[n] || !BLOG_IMG_RE.test(String(src || ''))) return '';
+    used[n] = true;
+    return `<figure class="bimg"><img src="${src}" alt="文章圖片 ${n}" loading="lazy"></figure>`;
+  };
+  const body = String(text || '').replace(/\r\n?/g, '\n').split(/\n{2,}/).map((p) => {
+    const t = p.trim();
+    if (!t) return '';
+    const m = /^\[圖(\d{1,2})\]$/.exec(t);
+    if (m) return img(+m[1]);
+    if (/^## /.test(t) && t.indexOf('\n') < 0) return `<h2>${esc(t.slice(3).trim())}</h2>`;
+    return `<p>${t.split('\n').map(blogLink).join('<br>')}</p>`;
+  }).join('');
+  return body + list.map((_, i) => img(i + 1)).join('');
+};
+// </blogHtml>
+const blogMetaHtml = (p) => [p.date && esc(fmtDate(p.date)), p.category && `<span class="pill st-進行中">${esc(p.category)}</span>`, p.byline && esc(p.byline)].filter(Boolean).join('・');
+/** 一篇文章的內容（家長看的和後台預覽共用） */
+const blogArticleHtml = (p) => {
+  const links = (p.links || []).filter((x) => /^https:\/\//.test(String(x.url || ''))).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title || '附件')}</a></li>`).join('');
+  return `<h2 class="btitle">${esc(p.title)}</h2><p class="muted small" style="margin-top:0">${blogMetaHtml(p)}</p><div class="blogtext">${blogHtml(p.content, p.images)}</div>${links ? `<h3>附件</h3><ul class="blinks">${links}</ul>` : ''}`;
+};
+/** 從官網「網誌」過來（web/#blog、#blog=文章ID）、還沒登入：登入後直接打開 */
+const pendingBlog = { get() { try { return sessionStorage.getItem('pendingBlog'); } catch (e) { return null; } }, set(v) { try { sessionStorage.setItem('pendingBlog', v || '1'); } catch (e) {} }, clear() { try { sessionStorage.removeItem('pendingBlog'); } catch (e) {} } };
+/**
+ * 網誌（附錄第 123 點）：登入後看全部發布中的文章（公開的和只給團員家長看的）。
+ * 後端 blogMember 再確認是不是 22 團的人；草稿只在後台看得到。
+ */
+async function renderBlog(id) {
+  setHash(id ? '#blog=' + encodeURIComponent(id) : '#blog'); infoChrome(state.me && state.mode !== 'admin' ? 'mine' : 'home'); scrollTop();
+  const back = `<button class="back" id="infoBack">← ${id ? '網誌列表' : '返回'}</button>`;
+  const wireBack = () => { $('#infoBack').onclick = () => (id ? renderBlog() : state.me ? route() : renderHome()); };
+  if (!signedIn()) {
+    $app.innerHTML = `${back}<section class="card"><h2>網誌</h2><p>有些文章只給 22 團的團員與家長看，請先登入。</p><button class="btn cta" id="blLogin">登入</button></section>`;
+    wireBack();
+    $('#blLogin').onclick = () => { pendingBlog.set(id || '1'); renderLogin({ notice: '請先登入，登入後會直接打開網誌。' }); };
+    return;
+  }
+  loading();
+  let d;
+  try { d = await api('blogMember', id ? { id } : undefined); }
+  catch (e) {
+    if (e.code === 'SESSION_EXPIRED') return;
+    $app.innerHTML = `${back}<section class="card"><div class="msg err">${esc(errText(e))}</div><button class="btn" id="blRetry">再試一次</button></section>`;
+    wireBack(); $('#blRetry').onclick = () => renderBlog(id); return;
+  }
+  if (!d.eligible) { $app.innerHTML = `${back}<section class="card"><h2>網誌</h2><div class="msg warn">${esc(d.notice)}</div></section>`; wireBack(); return; }
+  if (id) { $app.innerHTML = `${back}<article class="card" id="blogPost">${blogArticleHtml(d.post)}</article>`; wireBack(); return; }
+  $app.innerHTML = `${back}<section class="card" id="blogCard"><h2>網誌</h2>
+    ${d.posts.length ? d.posts.map((p) => `<button class="list-row blog-row" data-bl="${esc(p.id)}"><span class="grow"><span class="t">${esc(p.title)}</span>${p.audience === '登入' ? ' <span class="pill st-未開始">團員家長限定</span>' : ''}<br><span class="s">${blogMetaHtml(p)}</span><br><span class="s">${esc(p.excerpt)}</span></span></button>`).join('') : '<p class="muted" style="margin:0">還沒有文章。</p>'}</section>
+    <p class="muted small center">標「團員家長限定」的文章請不要轉貼到團外。</p>`;
+  wireBack();
+  $$('[data-bl]').forEach((b) => { b.onclick = () => renderBlog(b.dataset.bl); });
 }
 
 /** 頁面內的「填一句話」視窗（取代 prompt；LINE 等 App 內建瀏覽器可能不顯示 prompt）。按送出才呼叫 onOk(文字) */
@@ -2632,6 +2737,12 @@ async function start() {
     if (!store.get('token')) return renderDownloads();
     pendingDl.set(); setHash('');
   }
+  const blm = /^#blog(?:=(.+))?$/.exec(h); // 網誌（附錄第 123 點）：官網的「登入後查看」
+  if (blm) {
+    let bid = ''; try { bid = blm[1] ? decodeURIComponent(blm[1]) : ''; } catch (e) {}
+    if (!store.get('token')) return renderBlog(bid);
+    pendingBlog.set(bid || '1'); setHash('');
+  }
   if (h === '#home' || h === '#catalog') return renderHome();
   if (h === '#progress' || h === '#badges') return renderCatalog(h.slice(1), { sec: '小狼', replace: true }); // 舊網址與 LINE 選單：小狼（轉到官網）
   // 分團網址（附錄第 73 點④）：#scout、#scout/progress、#scout/badges；都轉到官網（附錄第 117 點）
@@ -2681,7 +2792,8 @@ async function start() {
   if (state.allMode && !back) state.admin = { tab: 'allview', page: null };
   const pe = pendingEvent.get();
   if (pe) { pendingEvent.clear(); return renderEventForm(pe); }
-  if (pendingDl.get()) { pendingDl.clear(); return renderDownloads(); } // 從活動頁按「我要報名」過來的，登入後直接開報名表
+  if (pendingDl.get()) { pendingDl.clear(); return renderDownloads(); }
+  { const pb = pendingBlog.get(); if (pb) { pendingBlog.clear(); return renderBlog(pb === '1' ? '' : pb); } } // 從活動頁按「我要報名」過來的，登入後直接開報名表
   const pa = pendingAward.get();
   if (pa) {
     pendingAward.clear();
@@ -3410,6 +3522,7 @@ async function renderMine() {
       ${lineTipHtml()}${homeTipHtml()}
     </section>
     ${me.role || me.cubs.length ? `<section class="card" id="dlEntry"><h2>下載專區</h2><p class="muted small" style="margin-top:0">團的表單與文件，只給團員與家長。</p><button class="btn alt" id="dlGo">打開下載專區</button></section>` : ''}
+    ${me.role || me.cubs.length ? `<section class="card" id="blogEntry"><h2>網誌</h2><p class="muted small" style="margin-top:0">團長寫給家長的文章，有些只在這裡看得到。</p><button class="btn alt" id="blogGo">看網誌</button></section>` : ''}
     <section class="card"><h2>${staffApplicant ? '已送出的申請' : me.isScoutSelf ? '綁定的本人資料' : me.consentAudience && !me.cubs.some((c) => c.relation !== '本人') ? '我的團員資料' : '綁定的孩子'}</h2>
       ${staffApplicant ? '' : me.cubs.length ? me.cubs.map((c) => `
         <div class="unit" style="padding:14px">
@@ -3487,6 +3600,7 @@ async function renderMine() {
     $('#fScoutSelf').reset();
   });
   { const dg = $('#dlGo'); if (dg) dg.onclick = () => { if (canLeave()) renderDownloads(); }; }
+  { const bg = $('#blogGo'); if (bg) bg.onclick = () => { if (canLeave()) renderBlog(); }; }
   bindForm($('#fn'), async (fd, out) => {
     await api('updateNickname', { nickname: fd.get('nickname') });
     state.me.nickname = fd.get('nickname').trim();
@@ -3691,11 +3805,83 @@ async function openPlanSheet(m, onSaved) {
   });
 }
 
+/** 網誌：寫新文章或修改（附錄第 123 點）。內文是純文字，畫面上一律先跳脫（blogHtml） */
+async function blogEditor(id) {
+  const d = await api('blogList', id ? { id } : undefined);
+  const p = d.post || null, L = d.limits || { images: 12, links: 5 };
+  const imgs = p ? p.images.slice() : [];
+  let want = '草稿', dirty = false;
+  const linkRow = (x, i) => `<div class="bl-link"><input type="text" maxlength="40" data-lt="${i}" placeholder="名稱，例如：讀書會簡報" value="${esc(x ? x.title : '')}"><input type="url" maxlength="500" data-lu="${i}" placeholder="https://" value="${esc(x ? x.url : '')}"></div>`;
+  const links = p ? p.links : [];
+  $app.innerHTML = `${backBtn('網誌')}<section class="card"><h2>${p ? '修改文章' : '寫新文章'}</h2>
+    ${p ? `<p class="muted small" style="margin-top:0">目前：${p.status === '發布' ? '已發布' : '草稿'}${p.updatedBy ? `・${esc(p.updatedBy)}最後修改` : ''}</p>` : ''}
+    <form id="fb">
+      <label>標題</label><input name="title" type="text" maxlength="60" required value="${esc(p ? p.title : '')}">
+      <label>分類（選填，可以自己打）</label><input name="category" type="text" maxlength="10" list="blCats" value="${esc(p ? p.category : '')}"><datalist id="blCats">${(d.hints || []).map((h) => `<option value="${esc(h)}">`).join('')}</datalist>
+      <label>署名（選填）</label><input name="byline" type="text" maxlength="30" placeholder="例如：團長" value="${esc(p ? p.byline : '')}">
+      <label>誰可以看</label><select class="full" name="audience"><option value="公開" ${p && p.audience === '登入' ? '' : 'selected'}>公開：官網上所有人都看得到</option><option value="登入" ${p && p.audience === '登入' ? 'selected' : ''}>只給團員與家長：要登入團部系統</option></select>
+      <label>內文</label>
+      <p class="muted small" style="margin-top:0">空一行就是新的一段。一行開頭打「## 」是小標。單獨一行打 [圖1] 會把第 1 張圖放在那裡，沒放進去的圖排在文章最後。網址用 https:// 開頭會變成連結。</p>
+      <textarea name="content" rows="16" maxlength="20000">${esc(p ? p.content : '')}</textarea>
+      <label>圖片（最多 ${L.images} 張，選了會自動縮小）</label>
+      <div class="bl-imgs" id="blImgs"></div>
+      <input type="file" id="blFile" accept="image/png,image/jpeg,image/webp" multiple>
+      <label>附件連結（選填，最多 ${L.links} 個）</label>
+      <p class="muted small" style="margin-top:0">簡報、PDF 請先放到雲端硬碟或 Canva，設成「知道連結的人可以檢視」，再把網址貼在這裡。報名表也可以放這裡。</p>
+      <div id="blLinks">${Array.from({ length: L.links }, (_, i) => linkRow(links[i], i)).join('')}</div>
+      <div class="row-flex"><button class="btn cta" type="submit" data-st="發布">${p && p.status === '發布' ? '儲存（維持發布）' : '發布'}</button><button class="btn ghost" type="submit" data-st="草稿">${p && p.status === '發布' ? '改回草稿' : '存成草稿'}</button><button class="btn ghost" type="button" id="blPrev">預覽</button></div>
+      <div class="out"></div></form></section>
+    <article class="card" id="blPrevBox" hidden></article>
+    ${p ? `<section class="card"><h2>刪除這篇</h2><p class="muted small">刪除後文章和圖片都找不回來。只是暫時不想讓人看到，請按上面的「改回草稿」。</p><button class="btn danger" id="blDel">刪除文章</button></section>` : ''}`;
+  wireBack({ name: 'blog', params: {} });
+  const form = $('#fb');
+  const drawImgs = () => {
+    $('#blImgs').innerHTML = imgs.map((src, i) => `<div class="bl-img"><img src="${src}" alt="圖${i + 1}"><b>[圖${i + 1}]</b><div class="row-flex" style="justify-content:center;gap:4px">${i ? `<button type="button" class="btn ghost small" data-bimup="${i}" style="margin-top:0">往前</button>` : ''}<button type="button" class="btn ghost small" data-bimdel="${i}" style="margin-top:0">拿掉</button></div></div>`).join('') || '<p class="muted small" style="margin:0">還沒有圖片。</p>';
+    $$('[data-bimdel]').forEach((b) => { b.onclick = () => { imgs.splice(+b.dataset.bimdel, 1); dirty = true; drawImgs(); }; });
+    $$('[data-bimup]').forEach((b) => { b.onclick = () => { const i = +b.dataset.bimup; [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]]; dirty = true; drawImgs(); }; });
+  };
+  drawImgs();
+  $('#blFile').onchange = async (ev) => {
+    const files = [...ev.target.files];
+    ev.target.value = '';
+    for (const f of files) {
+      if (imgs.length >= L.images) { toast(`圖片最多 ${L.images} 張`); break; }
+      try { imgs.push(await shrinkBlogImage(f)); dirty = true; } catch (e) { alert(e.message); }
+    }
+    drawImgs();
+  };
+  form.addEventListener('input', () => { dirty = true; });
+  leaveGuard = Object.assign(() => !dirty || confirm('文章還沒儲存，確定要離開嗎？'), { dirty: () => dirty });
+  $$('[data-st]', form).forEach((b) => { b.addEventListener('click', () => { want = b.dataset.st; }); });
+  const values = () => {
+    const fd = new FormData(form);
+    return {
+      title: fd.get('title'), category: fd.get('category'), byline: fd.get('byline'), audience: fd.get('audience'), content: fd.get('content'), images: imgs.slice(),
+      links: Array.from({ length: L.links }, (_, i) => ({ title: $(`[data-lt="${i}"]`).value.trim(), url: $(`[data-lu="${i}"]`).value.trim() })).filter((x) => x.title || x.url),
+    };
+  };
+  $('#blPrev').onclick = () => {
+    const v = values(), box = $('#blPrevBox');
+    box.innerHTML = '<p class="muted small" style="margin-top:0">預覽（還沒儲存）</p>' + blogArticleHtml(Object.assign({ date: p && p.date ? p.date : '' }, v));
+    box.hidden = false; box.scrollIntoView({ behavior: 'smooth' });
+  };
+  bindForm(form, async () => {
+    const r = await api('blogSave', Object.assign(values(), { id: p ? p.id : '', status: want }));
+    dirty = false; leaveGuard = null;
+    toast(r.status === '發布' ? '已發布' : '已存成草稿');
+    goAdmin('blog');
+  });
+  if ($('#blDel')) $('#blDel').onclick = (ev) => {
+    if (!confirm(`確定要刪除「${p.title}」嗎？刪除後找不回來。`)) return;
+    act(ev.currentTarget, async () => { await api('blogDelete', { id: p.id }); dirty = false; leaveGuard = null; toast('已刪除'); goAdmin('blog'); });
+  };
+}
+
 const PAGE_GROUPS = [
   [['roll', '點名'], ['calendar', '行事曆'], ['periods', '年度出席']],
   [['sign', '簽核'], ['reports', '家長回報'], ['award', '頒章'], ['honor', '榮譽章'], ['overview', '進程總覽'], ['print', '列印']],
   [['cubs', '團員名單'], ['requests', '帳號申請'], ['squads', '小隊'], ['attOverview', '出席總覽'], ['renew', '續團確認']],
-  [['notices', '公佈欄'], ['events', '活動報名']],
+  [['notices', '公佈欄'], ['events', '活動報名'], ['blog', '網誌']],
   [['admins', '分團管理員'], ['accounts', '所有帳號'], ['staff', '分團身分'], ['perms', '權限設定']],
   [['settings', '一般設定'], ['website', '官網設定'], ['items', '項目管理'], ['privacy', '個資處理'], ['io', '匯入匯出'], ['backup', '備份'], ['regis', '三項登記'], ['handover', '移交中心']],
 ];
@@ -3724,6 +3910,8 @@ function pageOk(k) {
     case 'attOverview': return hasTab('tab_home', true);
     case 'notices': return hasTab('tab_notices', true);
     case 'events': return hasTab('tab_events', L);
+    // 網誌（附錄第 123 點）：和全團公告同一層級，最高管理員、總團（沒有最高管理員時的團長）
+    case 'blog': return isTopAdmin() || (!!state.me && !state.me.ownerExists && L);
     case 'admins': return hasTab('tab_admins', L);
     // 所有帳號：有「帳號管理」的看全部；各分團團長看自己分團的家長與服務員，只能產生臨時碼（附錄第 115 點）
     case 'accounts': return hasTab('tab_accounts', canShared('帳號管理')) || (!isTopAdmin() && hasTab('tab_tempcode', L));
@@ -4191,6 +4379,23 @@ const ADMIN_PAGES = {
       const n = d.notices.find((x) => x.id === b.dataset.nvis);
       b.onclick = () => act(b, async () => { await api('noticeSave', { id: n.id, title: n.title, content: n.content, meetingId: n.meetingId, pinned: n.pinned, visible: !n.visible }); done(n.visible ? '已下架' : '已重新上架'); });
     });
+  },
+
+  // ───── 網誌（附錄第 123 點；最高管理員、總團寫。「公開」的文章不用登入就看得到，出現在官網的「網誌」） ─────
+  async blog(params) {
+    if (params.edit) return blogEditor(params.edit === 'new' ? '' : params.edit);
+    const d = await api('blogList');
+    const pubUrl = (p) => (!IN_GAS && p.status === '發布' && p.audience === '公開' ? webRoot() + 'blog/?id=' + encodeURIComponent(p.id) : '');
+    $app.innerHTML = `${backBtn()}<section class="card"><h2>網誌</h2>
+      <div class="msg warn small">「公開」的文章不用登入就看得到，會出現在官網的「網誌」；「只給團員與家長」的文章要登入團部系統才看得到。兩種都請不要寫孩子或一般人的全名，提到家長或服務員時寫職稱或稱呼就好。</div>
+      <p class="muted small">先存成草稿，看過預覽再發布。草稿只有這裡看得到。</p>
+      <button class="btn cta" id="blNew">寫新文章</button></section>
+      <section class="card"><h2>全部文章（${d.posts.length}）</h2>${d.posts.map((p) => `<div class="list-row"><span class="grow"><span class="t">${esc(p.title)}</span> <span class="pill ${p.status === '發布' ? 'st-已頒發' : 'st-未開始'}">${p.status === '發布' ? '已發布' : '草稿'}</span>${p.audience === '登入' ? ' <span class="pill st-進行中">團員家長限定</span>' : ''}
+        <br><span class="s">${esc([p.category, p.status === '發布' && p.date ? fmtDate(p.date) + ' 發布' : '', p.updated ? '最後修改 ' + fmtDate(p.updated) : '', p.images ? p.images + ' 張圖' : ''].filter(Boolean).join('・'))}</span></span>
+        <button class="btn ghost small" data-bed="${esc(p.id)}">修改</button>${pubUrl(p) ? `<a class="btn ghost small" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(pubUrl(p))}">看官網</a>` : ''}</div>`).join('') || '<p class="muted">還沒有文章。</p>'}</section>`;
+    wireBack();
+    $('#blNew').onclick = () => goAdmin('blog', { edit: 'new' });
+    $$('[data-bed]').forEach((b) => { b.onclick = () => goAdmin('blog', { edit: b.dataset.bed }); });
   },
 
   // ───── 活動報名與繳費紀錄（團長；SPEC 附錄第 50 點） ─────
@@ -5986,6 +6191,7 @@ if (IN_GAS) renderCatalog = navWrap('renderCatalog', renderCatalog); // GitHub �
 if (IN_GAS) renderSectionPage = navWrap('renderSectionPage', renderSectionPage);
 renderEventForm = navWrap('renderEventForm', renderEventForm);
 renderDownloads = navWrap('renderDownloads', renderDownloads);
+renderBlog = navWrap('renderBlog', renderBlog);
 renderParent = navWrap('renderParent', renderParent);
 renderAdmin = navWrap('renderAdmin', renderAdmin);
 NAV_GUEST.forEach((n) => { if (n === 'renderLogin') renderLogin = navWrap(n, renderLogin); else if (n === 'renderForgot') renderForgot = navWrap(n, renderForgot);
