@@ -62,11 +62,19 @@ nav#nav a[aria-current="page"], nav#nav a[aria-current="true"] { font-weight: 70
 .login { padding: 8px 16px; font-size: 17px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
 /* 頁首「加入我們」：實色主按鈕（深綠底白字，至少 44px 高；用比標題列再深一階的綠，A 主題才看得出是顆按鈕） */
 .head-join { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; font-size: 17px; font-weight: 600; background: #1e3d26; color: #fff; border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
-@media (min-width: 1080px) {
-  .bar { flex-wrap: nowrap; }
+/* 選單項目一律不換行（「關於我們」不會被拆成「關於我／們」）。
+   八個項目＋團名＋兩顆按鈕一排要約 1100px，所以 1200px 以上才攤開，比較窄時收進「選單」按鈕。 */
+nav#nav a { white-space: nowrap; }
+.head-join, .login { flex: none; }
+@media (min-width: 1200px) {
+  .bar { flex-wrap: nowrap; max-width: 1320px; }
   .menu { display: none; }
-  nav#nav { display: flex; flex-direction: row; width: auto; order: 0; flex: 1; justify-content: center; gap: 4px; }
-  nav#nav a { border: 0; padding: 6px 10px; font-size: 17px; }
+  nav#nav { display: flex; flex-direction: row; width: auto; order: 0; flex: 1 1 auto; min-width: 0; justify-content: center; gap: 0; }
+  nav#nav a { border: 0; padding: 6px 8px; font-size: 16px; }
+}
+@media (min-width: 1360px) {
+  nav#nav { gap: 2px; }
+  nav#nav a { padding: 6px 10px; font-size: 17px; }
 }
 
 /* 大標題 */
