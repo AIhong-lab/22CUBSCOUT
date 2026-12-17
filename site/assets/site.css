@@ -400,3 +400,18 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
   .head-join { padding: 6px 12px; font-size: 16px; }
   .bar .login { padding: 6px 12px; font-size: 16px; }
 }
+
+/* 網誌（附錄第 123 點） */
+a.row.brow { color: var(--ink); text-decoration: none; }
+a.row.brow:hover b, a.row.brow:focus-visible b { text-decoration: underline; }
+a.row.brow b { font-size: 19px; color: var(--brand); }
+.row .t small.bex { color: var(--ink); margin-top: 4px; }
+.bmeta { margin-top: -4px; }
+.bmeta .tag { font-size: 16px; }
+.blogtext { font-size: 18px; line-height: 1.8; overflow-wrap: anywhere; }
+.blogtext p { margin: 0 0 14px; }
+.blogtext a { word-break: break-all; }
+.bimg { margin: 0 0 16px; }
+.bimg img { display: block; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+.blinks { padding-left: 20px; }
+.blinks li { margin: 6px 0; }
