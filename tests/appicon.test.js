@@ -1,4 +1,4 @@
-// 2026-12-18 手機 App 圖示換成團徽（SPEC 附錄第 123 點）：四張圖示尺寸對、不透明；Service Worker 版本加 1；官網頁尾有加入主畫面的入口
+// 2026-12-18 手機 App 圖示換成團徽（SPEC 附錄第 124 點）：四張圖示尺寸對、不透明；Service Worker 版本加 1；官網頁尾有加入主畫面的入口
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

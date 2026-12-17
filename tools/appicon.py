@@ -1,5 +1,5 @@
 """
-產生手機桌面的 App 圖示（PWA，SPEC 附錄第 62、123 點）：web/icons/ 下的 PNG。
+產生手機桌面的 App 圖示（PWA，SPEC 附錄第 62、124 點）：web/icons/ 下的 PNG。
 圖案用去背團徽（site/assets/emblem-mark.png，只有三角形、不含「崇善童軍團」字），米色底（和 manifest 的 background_color 一樣）。
 iPhone 的圖示不能透明（透明處會變黑），所以四張都是不透明的 PNG。
 團徽原圖只有 200×176，放大到 512 會略糊；之後有更清楚的原檔，換掉 emblem-mark.png 再跑一次即可。
