@@ -1402,8 +1402,9 @@ const lineTipHtml = () => (IN_LINE ? '<div class="msg warn" id="lineTip">你正�
 const isStandalone = () => { try { return !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { return false; } };
 /** 「加入主畫面」說明；已經從主畫面打開、或由 GAS 提供時不顯示 */
 const homeTipHtml = () => (IN_GAS || isStandalone() ? '' : `<details class="tipbox" id="a2hs"><summary>把網站放到手機主畫面（像 App 一樣打開）</summary>
-  <p><b>iPhone（Safari）</b>：按下方的「分享」（方框加向上箭頭）→ 往下找「加入主畫面」→「新增」。</p>
-  <p><b>Android（Chrome）</b>：按右上角「⋮」→「加到主畫面」或「安裝應用程式」。</p>
+  <p><b>iPhone（Safari）</b>：按「分享」（方框加向上箭頭；新版 iOS 要先按網址列旁的「⋯」才看得到）→ 往下找「加入主畫面」→「新增」。</p>
+  <p><b>Android（Chrome）</b>：按右上角「⋮」→「加到主畫面」或「安裝應用程式」→「安裝」。</p>
+  <p>加好後桌面會多一個團徽圖示，名稱是「22團」，點開就是全螢幕。iPhone 從圖示打開要再登入一次，登入時勾「記住我」，之後就不用每次輸入。</p>
   ${IN_LINE ? '<p>在 LINE 裡面不能加入主畫面，請先用上面的方法改用預設瀏覽器打開。</p>' : ''}</details>`);
 /** 有未儲存資料的頁面設定這個函式；回傳 false 表示使用者選擇留下 */
 let leaveGuard = null;
