@@ -314,7 +314,7 @@ ${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n
 ${p.body(r)}
 </div>
 </main>
-<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
+<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p><p>想像 App 一樣用手機打開：先到<a href="${r}web/#login">團部系統的登入畫面</a>，照下方「把網站放到手機主畫面」的說明加入。</p></div></footer>
 </body>
 </html>
 `;
