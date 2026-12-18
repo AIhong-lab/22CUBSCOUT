@@ -159,3 +159,65 @@ test('③ 更新舊的列時，文字欄寫入等號開頭的字會先設成純�
   assert.ok(sh.textCols.has(3), '稱呼欄變成純文字');
   assert.ok(!sh.textCols.has(4), '其他欄不動');
 });
+
+// ④（必修第 1 項）公開資料的權限由後端擋
+function permEnv() {
+  const env = loadGas();
+  const r = env.ctx.setupCore_();
+  const call = (token, action, data = {}) => env.api({ action, token, ...data });
+  const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' }).token;
+  call(L, 'noticeSave', { title: '測試公告', content: '測試內容', target: '全團' });
+  const set = (id, level) => { const s = call(L, 'permSettingsSave', { updates: [{ id, level }] }); assert.equal(s.ok, true, JSON.stringify(s)); };
+  return { env, call, L, set };
+}
+
+test('① 公佈欄設成「已登入」：訪客拿不到公告，登入的人拿得到', () => {
+  const { env, call, L, set } = permEnv();
+  assert.ok(env.api({ action: 'notices' }).notices.length >= 1, '預設公開');
+  set('pub_notices', '已登入');
+  assert.equal(env.api({ action: 'notices' }).notices.length, 0, '訪客');
+  assert.equal(env.api({ action: 'siteInfo', bundle: true }).notices.length, 0, '一趟拿齊的也擋');
+  assert.equal(env.api({ action: 'publicHome' }).notices.length, 0);
+  assert.ok(call(L, 'notices').notices.length >= 1, '登入的人');
+  assert.equal(call('壞掉的登入', 'notices').notices.length, 0, '登入過期當成訪客，不會出錯');
+});
+
+test('① 行事曆、簡介、進程、技能章設成「僅管理員」或「停用」：訪客拿不到', () => {
+  const { env, set } = permEnv();
+  set('pub_calendar', '僅管理員');
+  set('pub_about', '停用');
+  const s = env.api({ action: 'siteInfo' });
+  assert.deepEqual(s.meetings, []);
+  assert.deepEqual(s.events, []);
+  assert.equal(s.calendar, null);
+  assert.equal(s.activity, '');
+  assert.equal(s.about, '');
+  const h = env.api({ action: 'publicHome' }).site;
+  assert.deepEqual(h.meetings, []);
+  assert.equal(h.about, '');
+  const full = (() => { const e2 = loadGas(); e2.ctx.setupCore_(); return e2.api({ action: 'catalog' }); })();
+  assert.ok(full.units.some((u) => u.category === '進程') && full.units.some((u) => u.category === '技能章'));
+  set('pub_progress', '停用');
+  let c = env.api({ action: 'catalog' });
+  assert.ok(c.units.length && c.units.every((u) => u.category === '技能章'), '只剩技能章');
+  set('pub_progress', '公開');
+  set('pub_badges', '已登入');
+  c = env.api({ action: 'catalog' });
+  assert.ok(c.units.length && c.units.every((u) => u.category === '進程'), '只剩進程');
+});
+
+test('① 網頁由 Apps Script 直接提供時，內嵌的首頁資料也照權限', () => {
+  const { env, set } = permEnv();
+  set('pub_notices', '停用');
+  set('pub_badges', '停用');
+  const b = env.ctx.bootData_();
+  assert.equal(b.notices.length, 0);
+  assert.ok(b.catalog.units.every((u) => u.category !== '技能章'));
+});
+
+test('① 全部公開（預設）時，公開資料跟原本一樣、不用查登入', () => {
+  const { env, call, L } = permEnv();
+  const a = env.api({ action: 'siteInfo', bundle: true });
+  assert.ok(a.notices.length >= 1);
+  assert.equal(JSON.stringify(call(L, 'catalog').units), JSON.stringify(env.api({ action: 'catalog' }).units));
+});

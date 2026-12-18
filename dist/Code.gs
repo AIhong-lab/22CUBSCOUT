@@ -3155,7 +3155,9 @@ function bootData_() {
   if (JSON.stringify(images).length > 300000) images = null;
   var url = '';
   try { url = ScriptApp.getService().getUrl() || ''; } catch (e) { url = ''; }
-  return { catalog: apiCatalog_(), notices: apiNotices_().notices, site: apiSiteInfo_(), images: images, webUrl: url, publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
+  // 內嵌在網頁裡的是訪客看得到的部分（附錄第 125 點④）；登入後網頁會再向後端要
+  var tabs = Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs;
+  return { catalog: filterCatalogPublic_(apiCatalog_(), tabs), notices: tabs.pub_notices ? apiNotices_().notices : [], site: filterSitePublic_(apiSiteInfo_(), tabs), images: images, webUrl: url, publicTabs: tabs };
 }
 
 /** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
@@ -3268,8 +3270,58 @@ function dispatch_(req) {
     var who = requireAccount_(req.token, req._sec);
     return Object.assign({ ok: true }, AUTHED_ACTIONS[a](req, who));
   } else throw new ApiError(ERR.BAD_INPUT, '不支援的操作。');
-  return Object.assign({ ok: true }, fn(req));
+  var out = fn(req);
+  if (Object.prototype.hasOwnProperty.call(PUBLIC_FILTERS, a)) out = PUBLIC_FILTERS[a](out, publicTabsFor_(req));
+  return Object.assign({ ok: true }, out);
 }
+
+// ───────────── 公開資料的權限（附錄第 125 點④） ─────────────
+
+var PUBLIC_FEATURE_IDS = ['pub_about', 'pub_notices', 'pub_calendar', 'pub_progress', 'pub_badges'];
+/**
+ * 這次請求可以看哪些公開資料（「權限與分頁設定」的公開與成員內容）。全部公開（預設）時不查登入；
+ * 有設成「已登入」等的才看有沒有帶有效的登入，登入過期或沒帶就當訪客。
+ */
+function publicTabsFor_(req) {
+  var rules = loadPermRules_();
+  var tabs = Logic.resolvePermissions(rules, { loggedIn: false }).tabs;
+  if (PUBLIC_FEATURE_IDS.every(function (id) { return tabs[id]; })) return tabs;
+  if (!req || !req.token) return tabs;
+  var who;
+  try { who = requireAccount_(req.token, req._sec); } catch (e) { return tabs; }
+  // 家長、本人的判斷和 apiMe_ 一樣（成年的羅浮本人算家長）
+  var cubs = loadCubs_(), mine = [];
+  loadBindings_().forEach(function (b) {
+    if (b.accountId !== who.account.accountId) return;
+    var c = cubs.filter(function (x) { return x.cubId === b.cubId; })[0];
+    if (c) mine.push({ b: b, sec: c.section });
+  });
+  var isParent = mine.some(function (m) { return !isMinorSelf_(m.b, m.sec); });
+  var isScoutSelf = !who.admin && mine.length > 0 && !isParent;
+  return resolveWhoPerms_(who, isParent, isScoutSelf, who.section || (mine[0] ? mine[0].sec : '')).tabs;
+}
+/** 依權限拿掉不能看的部分（不改到快取裡的原物件） */
+function filterSitePublic_(site, tabs) {
+  var o = {};
+  Object.keys(site || {}).forEach(function (k) { o[k] = site[k]; });
+  if (!tabs.pub_about) o.about = '';
+  if (!tabs.pub_calendar) { o.activity = ''; o.meetings = []; o.events = []; if ('calendar' in o) o.calendar = null; }
+  if ('notices' in o && !tabs.pub_notices) o.notices = [];
+  return o;
+}
+function filterCatalogPublic_(cat, tabs) {
+  if (tabs.pub_progress && tabs.pub_badges) return cat;
+  var o = {};
+  Object.keys(cat || {}).forEach(function (k) { o[k] = cat[k]; });
+  o.units = (cat.units || []).filter(function (u) { return u.category === Logic.CATEGORY.BADGE ? tabs.pub_badges : tabs.pub_progress; });
+  return o;
+}
+var PUBLIC_FILTERS = {
+  notices: function (out, tabs) { return tabs.pub_notices ? out : { notices: [] }; },
+  siteInfo: filterSitePublic_,
+  publicHome: function (out, tabs) { return { site: filterSitePublic_(out.site, tabs), notices: tabs.pub_notices ? out.notices : [], images: out.images }; },
+  catalog: filterCatalogPublic_
+};
 
 // ───────────── 告知同意 ─────────────
 
