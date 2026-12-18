@@ -317,7 +317,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const set = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
     const fb = safeUrl(d.fb);
     const fbA = $('#fbLink');
-    if (fbA) { if (fb) { fbA.href = fb; fbA.rel = 'noopener'; } else fbA.hidden = true; }
+    // 首頁 FB 卡片：讀到 FB 網址才顯示（附錄第 125 點⑦）；讀不到就一直藏著，不會連到別頁
+    if (fbA) { if (fb) { fbA.href = fb; fbA.rel = 'noopener'; fbA.hidden = false; } else fbA.hidden = true; }
 
     // 行事曆：有設定團長的行事曆試算表就用它（只有日期、團群、地點，附錄第 109 點）；沒有就用系統裡的集會
     const cal = d.calendar && d.calendar.ok ? d.calendar.items.filter((x) => (x.end || x.date || x.sort) >= today && shownUnit(o, x.groups.length ? x.groups : ['全團']) && forFamily(x)) : null;
@@ -370,6 +371,9 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     // 註冊教學「還沒入團的家長」：有勾顯示的聯絡方式才帶出來
     const rc = $('#regContact'), contact = shownInfo(o, ['contact'])[0];
     if (rc) { rc.innerHTML = contact ? `<p><b>聯絡方式</b></p>${para(contact[2])}` : ''; rc.hidden = !contact; }
+    // A4 列印版「有問題請找」：有勾顯示的聯絡方式就印出來；沒有就留空格給團長手寫（附錄第 125 點⑦）
+    const pc = $('#printContact');
+    if (pc && contact) { pc.innerHTML = para(contact[2]); pc.hidden = false; set('#printAsk', '有問題請找：'); }
     // 花絮、下載
     const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('花絮整理中，下次活動後會放上來。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));

@@ -242,3 +242,21 @@ test('⑥ 註冊教學（圖解與 A4 列印版）沒有「連結 LINE」', () =
     assert.ok(!/LINE 官方帳號/.test(page), f);
   }
 });
+
+// ⑦ 後台沒填聯絡方式時，新家長不會看到「先和我們聯絡」卻找不到人
+test('⑦ 沒有聯絡方式時：加入步驟、註冊教學改寫團集會找團長；A4 那格請團長手寫；FB 卡片預設藏著', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const page = (f) => fs.readFileSync(path.join(__dirname, '..', 'site', f), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'site', 'assets', 'site.js'), 'utf8');
+  const join = page('join/index.html'), reg = page('join/register/index.html'), print = page('join/register/print/index.html'), home = page('index.html');
+  for (const [f, p] of [['join', join], ['register', reg]]) {
+    assert.ok(!p.includes('先和我們聯絡'), f + ' 沒有「先和我們聯絡」');
+    assert.ok(p.includes('團集會時直接找團長'), f + ' 有團集會找團長');
+    assert.ok(p.includes('「行事曆」頁'), f + ' 指到行事曆（純文字，附錄第 121 點不做小連結）');
+  }
+  assert.match(print, /<div class="ask"><p id="printAsk">有問題請找（請手寫聯絡方式）：<\/p><div id="printContact" class="text" hidden><\/div><\/div>/);
+  assert.match(home, /<a class="card" id="fbLink" href="about\/" hidden>FB 粉絲專頁<\/a>/, 'FB 卡片讀到網址才顯示');
+  assert.match(js, /fbA\.hidden = false/);
+  assert.match(js, /#printContact/);
+  assert.match(js, /set\('#printAsk', '有問題請找：'\)/);
+});
