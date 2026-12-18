@@ -232,3 +232,13 @@ test('⑤ 註冊教學「網站會收集哪些資料？」列出出席、請假�
   const privacy = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'PRIVACY.md'), 'utf8');
   for (const w of ['小隊', '入團日期', '出席', '請假', '活動報名']) assert.ok(privacy.includes(w), '個資說明本來就有：' + w);
 });
+
+// ⑥ LINE 官方帳號暫停（附錄第 122 點）：註冊教學不叫家長連結 LINE
+test('⑥ 註冊教學（圖解與 A4 列印版）沒有「連結 LINE」', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  for (const f of ['join/register/index.html', 'join/register/print/index.html']) {
+    const page = fs.readFileSync(path.join(__dirname, '..', 'site', f), 'utf8');
+    assert.ok(!/連結 (22 團 )?LINE/.test(page), f);
+    assert.ok(!/LINE 官方帳號/.test(page), f);
+  }
+});
