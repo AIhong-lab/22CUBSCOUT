@@ -58,8 +58,9 @@ const REG_STEPS = [
     p: '<p>核准後登入，首頁最上面是孩子的卡片，正下方是「<b>下次集會</b>」。<b>不能來的話，按「我要請假」</b>，點名時服務員就會看到；計畫改變，在同一個地方按「取消請假」。更後面的集會要請假、或想看每一場的出席，按「看出席紀錄 ›」。下方分頁「<b>孩子的進度</b>」可以看每一級要做什麼；「章」（徽章）列出孩子已經開始做的章。<b>還沒開始的章，按「看全部技能章與合格標準 ›」到官網看</b>，官網的「進程與技能章」也看得到。</p>', img: [['6-home', '家長首頁'], ['7-progress', '孩子的章與「看全部技能章與合格標準」']] },
   { t: '報名活動', s: '首頁「活動報名」按「報名」，點孩子名字快速帶入後送出',
     p: '<p>首頁的「活動報名」列出可以報名的活動，按「<b>報名</b>」，上方「快速帶入」點孩子的名字就會填好姓名和身分別，一次可以幫全家報名。網站不收款，請照活動頁的「繳費方式」繳費。</p>', img: [['8-event', '活動報名表']] },
-  { t: '我的', s: '「我的」可以新增孩子、改密碼、連結 LINE、登出',
-    p: '<p>「<b>我的</b>」可以新增孩子、修改稱呼與密碼、連結 22 團 LINE 官方帳號（之後在 LINE 傳「進度」「請假」就能查）、看個資說明、登出。</p>', img: [['9-mine', '我的']] },
+  // LINE 官方帳號暫停中（附錄第 122、125 點⑥）：不寫「連結 LINE」；恢復使用時再加回來
+  { t: '我的', s: '「我的」可以新增孩子、改密碼、登出',
+    p: '<p>「<b>我的</b>」可以新增孩子、修改稱呼與密碼、看個資說明、登出。</p>', img: [['9-mine', '我的']] },
 ];
 
 /**
@@ -151,7 +152,7 @@ ${photo(r, 'home-hero')}
 <section class="card" data-block="events" data-p="events"><h2>活動報名</h2><div id="homeEvents" class="dyn">${SKEL}</div><a class="more" href="${r}events/">所有活動</a></section>
 <section class="join" data-block="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>歡迎先來體驗一次集會，再決定要不要入團。</p></div><a class="btn" href="${r}join/">看加入方式</a></section>
 <section data-block="links"><div class="links">
-<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="${r}web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="${r}about/">FB 粉絲專頁</a>
+<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="${r}web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="${r}about/" hidden>FB 粉絲專頁</a>
 </div></section>
 </div>` },
     // 關於我們（附錄第 117 點）：22 團的介紹；分團介紹只放在「加入我們」
@@ -172,7 +173,7 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <div class="note"><p>年齡交界（8 歲、11～12 歲、14～15 歲、17～18 歲）兩個分團都可以。怎麼選：</p>
 <ul><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul></div></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
-<li><b>先聊聊</b>：<span id="joinHow">先和我們聯絡</span>，告訴我們孩子幾歲、讀幾年級，我們幫你找適合的分團。</li>
+<li><b>先聊聊</b>：<span id="joinHow">團集會時直接找團長（集會時間在「行事曆」頁）</span>，告訴我們孩子幾歲、讀幾年級，我們幫你找適合的分團。</li>
 <li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。<br><span class="muted">幼童軍正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。</span></li>
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。</li></ol>
@@ -186,7 +187,7 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <p class="note">請準備：孩子的<b>全名</b>（要和團裡登記的一樣）、孩子在哪個分團，以及一組你記得住的帳號和密碼。</p>
 <p class="cta"><a class="btn p" href="${r}web/#signup">開始註冊</a><a class="btn s" href="${r}join/register/print/">列印版（A4，有 QR Code）</a></p></section>
 <section class="card" id="newFamily"><h2>還沒入團的家長</h2>
-<p>孩子還沒加入 22 團的話，請<b>先帶孩子來體驗幾次團集會</b>，和團長聊過、決定入團後，再照下面的步驟註冊。體驗的時間與地點，請先和我們聯絡。</p>
+<p>孩子還沒加入 22 團的話，請<b>先帶孩子來體驗幾次團集會</b>，和團長聊過、決定入團後，再照下面的步驟註冊。體驗的時間在「行事曆」頁，團集會時直接找團長。</p>
 <div id="regContact" class="text" hidden></div>
 <p class="cta"><a class="btn s" href="${r}join/">看加入我們</a></p>
 <p class="note">這份教學（含 A4 列印版）同時給已經在團和剛要加入的家長看，步驟都一樣。</p></section>
@@ -197,7 +198,7 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <dt>有兩個孩子在不同分團？</dt><dd>註冊時按「＋ 再加一位孩子」，每位孩子各選分團，一次申請就好。已經註冊的，到「我的 → 新增孩子」。</dd>
 <dt>從 LINE 點開網站，登入後又被登出？</dt><dd>LINE 裡的瀏覽器有時不會記住登入。按右上角「⋯」→「用預設瀏覽器開啟」，用 Safari 或 Chrome 登入並勾「記住我」（只在自己的手機勾）。</dd>
 <dt>想變成手機桌面上的圖示？</dt><dd>iPhone 用 Safari 打開系統，按下方「分享」→「加入主畫面」；Android 用 Chrome 打開，右上角「⋮」→「安裝應用程式」或「加到主畫面」。</dd>
-<dt>網站會收集哪些資料？</dt><dd>只有帳號、你的稱呼和孩子的姓名與進度紀錄；不收電話、地址、生日、身分證字號。註冊時會先請你看「個資說明」。</dd>
+<dt>網站會收集哪些資料？</dt><dd>你的帳號和稱呼，以及孩子的姓名、分團、小隊、入團日期、進程、出席和請假紀錄。報名活動時，會記下你在報名表填的姓名、身分別和回答。不收孩子的生日、身分證字號、電話、地址。註冊時會先請你看完整的「個資說明」。</dd>
 </dl><p><a class="btn s" href="${r}join/">回加入我們</a></p></section></div>` },
     { id: 'register', dir: 'join/register/print', title: '家長註冊教學（列印版）', desc: TEAM_NAME + '團部系統家長註冊教學的 A4 列印版。',
       body: (r) => `<div class="wrap printsheet"><p class="noprint cta"><button class="btn p" type="button" data-print>列印這一頁</button><a class="btn s" href="${r}join/register/">回圖解教學</a></p>
@@ -207,7 +208,7 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <ol class="a4steps">${REG_STEPS.map((st) => `<li><b>${st.t}</b>：${st.s}</li>`).join('')}</ol>
 <p class="a4note">還沒入團的家長：請先帶孩子來體驗團集會，決定入團後再註冊。已經在團的家長，現在就可以註冊。</p>
 <p class="a4note"><b>團長會在一週內審核，核准後登入就會看到孩子。</b></p>
-<div class="ask"><p>有問題請找：</p></div>
+<div class="ask"><p id="printAsk">有問題請找（請手寫聯絡方式）：</p><div id="printContact" class="text" hidden></div></div>
 <p class="small">忘記密碼請聯絡團長拿「臨時碼」。圖解版：${SITE_URL}join/register/</p></article></div>` },
     // 白話小詞典（附錄第 114 點）：id 不在官網設定的頁面開關裡，所以一定看得到
     { id: 'glossary', dir: 'join/glossary', title: '白話小詞典', desc: TEAM_NAME + '家長常聽到的童軍用語：團集會、小隊、進程（闖關）、技能章、綁定、服務員等。',

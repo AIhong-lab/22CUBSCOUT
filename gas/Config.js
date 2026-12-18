@@ -130,12 +130,14 @@ TEXT_COLUMNS[SHEET.EVENT_REGS] = [1, 2, 3, 4, 5, 6, 14];
 TEXT_COLUMNS[SHEET.UNIT_IMAGES] = [1, 2, 3];
 TEXT_COLUMNS[SHEET.HONOR] = [1, 2, 6, 7, 8, 10, 12, 13, 14, 16, 17];
 TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
+// 操作日誌會寫進使用者輸入的稱呼、帳號、內容（附錄第 125 點③）
+TEXT_COLUMNS[SHEET.LOG] = [2, 3, 4, 5, 6];
 
 /**
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-11c';
+var APP_VERSION = '2026-12-18a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {

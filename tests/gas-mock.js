@@ -92,7 +92,7 @@ function loadGas(opts = {}) {
   const root = path.join(__dirname, '..');
   const ss = new Spreadsheet();
   ss.getOwner = () => (flags.fileOwner ? { getEmail: () => flags.fileOwner } : null);
-  const props = {};
+  const props = opts.signupGuard ? {} : { SIGNUP_GUARD: 'off' }; // 註冊防機器人（附錄第 125 點①）：模擬環境預設關掉，要測時 loadGas({ signupGuard: true })
   let clock = opts.now || Date.parse('2026-11-14T02:00:00Z'); // 台灣時間 10:00
   const RealDate = Date;
   class FakeDate extends RealDate {

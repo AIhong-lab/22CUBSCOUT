@@ -1426,6 +1426,8 @@ var Logic = (function () {
     s = clean(s);
     if (!s) return { ok: false, error: '請填寫稱呼，例如「王小明媽媽」' };
     if (s.length > 30) return { ok: false, error: '稱呼最多 30 個字' };
+    // 附錄第 125 點③：這幾個符號開頭會被試算表當成公式
+    if (/^[=+\-@]/.test(s)) return { ok: false, error: '稱呼不能用「=」「+」「-」「@」開頭' };
     return { ok: true };
   }
 
@@ -2381,12 +2383,14 @@ TEXT_COLUMNS[SHEET.EVENT_REGS] = [1, 2, 3, 4, 5, 6, 14];
 TEXT_COLUMNS[SHEET.UNIT_IMAGES] = [1, 2, 3];
 TEXT_COLUMNS[SHEET.HONOR] = [1, 2, 6, 7, 8, 10, 12, 13, 14, 16, 17];
 TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
+// 操作日誌會寫進使用者輸入的稱呼、帳號、內容（附錄第 125 點③）
+TEXT_COLUMNS[SHEET.LOG] = [2, 3, 4, 5, 6];
 
 /**
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-11c';
+var APP_VERSION = '2026-12-18a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -2612,11 +2616,23 @@ function appendRows_(name, rows) {
   var need = start + data.length - 1 - sh.getMaxRows();
   if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need);
   // [修補] 寫入前先確保 TEXT_COLUMNS 為純文字格式，避免新擴充列把日期或全數字代碼自動轉型
-  (TEXT_COLUMNS[name] || []).forEach(function (col) {
-    if (col <= width) sh.getRange(start, col, data.length, 1).setNumberFormat('@');
+  // 相鄰的欄合併成一次設定（附錄第 125 點③：操作日誌 2～6 欄只要一次）
+  textColumnRuns_(name, width).forEach(function (run) {
+    sh.getRange(start, run[0], data.length, run[1]).setNumberFormat('@');
   });
   sh.getRange(start, 1, data.length, width).setValues(data);
   invalidate_(name);
+}
+
+/** TEXT_COLUMNS 裡相鄰的欄合併：回傳 [[起始欄, 欄數], …] */
+function textColumnRuns_(name, width) {
+  var cols = (TEXT_COLUMNS[name] || []).filter(function (c) { return c <= width; }).slice().sort(function (a, b) { return a - b; });
+  var runs = [];
+  cols.forEach(function (c) {
+    var last = runs[runs.length - 1];
+    if (last && last[0] + last[1] === c) last[1]++; else runs.push([c, 1]);
+  });
+  return runs;
 }
 
 /** 更新多列：updates = [{row, values}]；相鄰列合併成一次 setValues */
@@ -2633,6 +2649,10 @@ function updateRows_(name, updates) {
       var x = u.values.slice(0, width);
       while (x.length < width) x.push('');
       return x;
+    });
+    // 附錄第 125 點③：舊的列可能還沒設純文字（附錄第 78 點以前建立的）。文字欄這次要寫入 = + - @ 開頭的字時先設成純文字，不會被當成公式
+    (TEXT_COLUMNS[name] || []).forEach(function (col) {
+      if (col <= width && block.some(function (x) { return typeof x[col - 1] === 'string' && /^[=+\-@]/.test(x[col - 1]); })) sh.getRange(sorted[i].row, col, block.length, 1).setNumberFormat('@');
     });
     sh.getRange(sorted[i].row, 1, block.length, width).setValues(block);
     i = j + 1;
@@ -3135,7 +3155,9 @@ function bootData_() {
   if (JSON.stringify(images).length > 300000) images = null;
   var url = '';
   try { url = ScriptApp.getService().getUrl() || ''; } catch (e) { url = ''; }
-  return { catalog: apiCatalog_(), notices: apiNotices_().notices, site: apiSiteInfo_(), images: images, webUrl: url, publicTabs: Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs };
+  // 內嵌在網頁裡的是訪客看得到的部分（附錄第 125 點④）；登入後網頁會再向後端要
+  var tabs = Logic.resolvePermissions(loadPermRules_(), { loggedIn: false }).tabs;
+  return { catalog: filterCatalogPublic_(apiCatalog_(), tabs), notices: tabs.pub_notices ? apiNotices_().notices : [], site: filterSitePublic_(apiSiteInfo_(), tabs), images: images, webUrl: url, publicTabs: tabs };
 }
 
 /** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
@@ -3248,8 +3270,58 @@ function dispatch_(req) {
     var who = requireAccount_(req.token, req._sec);
     return Object.assign({ ok: true }, AUTHED_ACTIONS[a](req, who));
   } else throw new ApiError(ERR.BAD_INPUT, '不支援的操作。');
-  return Object.assign({ ok: true }, fn(req));
+  var out = fn(req);
+  if (Object.prototype.hasOwnProperty.call(PUBLIC_FILTERS, a)) out = PUBLIC_FILTERS[a](out, publicTabsFor_(req));
+  return Object.assign({ ok: true }, out);
 }
+
+// ───────────── 公開資料的權限（附錄第 125 點④） ─────────────
+
+var PUBLIC_FEATURE_IDS = ['pub_about', 'pub_notices', 'pub_calendar', 'pub_progress', 'pub_badges'];
+/**
+ * 這次請求可以看哪些公開資料（「權限與分頁設定」的公開與成員內容）。全部公開（預設）時不查登入；
+ * 有設成「已登入」等的才看有沒有帶有效的登入，登入過期或沒帶就當訪客。
+ */
+function publicTabsFor_(req) {
+  var rules = loadPermRules_();
+  var tabs = Logic.resolvePermissions(rules, { loggedIn: false }).tabs;
+  if (PUBLIC_FEATURE_IDS.every(function (id) { return tabs[id]; })) return tabs;
+  if (!req || !req.token) return tabs;
+  var who;
+  try { who = requireAccount_(req.token, req._sec); } catch (e) { return tabs; }
+  // 家長、本人的判斷和 apiMe_ 一樣（成年的羅浮本人算家長）
+  var cubs = loadCubs_(), mine = [];
+  loadBindings_().forEach(function (b) {
+    if (b.accountId !== who.account.accountId) return;
+    var c = cubs.filter(function (x) { return x.cubId === b.cubId; })[0];
+    if (c) mine.push({ b: b, sec: c.section });
+  });
+  var isParent = mine.some(function (m) { return !isMinorSelf_(m.b, m.sec); });
+  var isScoutSelf = !who.admin && mine.length > 0 && !isParent;
+  return resolveWhoPerms_(who, isParent, isScoutSelf, who.section || (mine[0] ? mine[0].sec : '')).tabs;
+}
+/** 依權限拿掉不能看的部分（不改到快取裡的原物件） */
+function filterSitePublic_(site, tabs) {
+  var o = {};
+  Object.keys(site || {}).forEach(function (k) { o[k] = site[k]; });
+  if (!tabs.pub_about) o.about = '';
+  if (!tabs.pub_calendar) { o.activity = ''; o.meetings = []; o.events = []; if ('calendar' in o) o.calendar = null; }
+  if ('notices' in o && !tabs.pub_notices) o.notices = [];
+  return o;
+}
+function filterCatalogPublic_(cat, tabs) {
+  if (tabs.pub_progress && tabs.pub_badges) return cat;
+  var o = {};
+  Object.keys(cat || {}).forEach(function (k) { o[k] = cat[k]; });
+  o.units = (cat.units || []).filter(function (u) { return u.category === Logic.CATEGORY.BADGE ? tabs.pub_badges : tabs.pub_progress; });
+  return o;
+}
+var PUBLIC_FILTERS = {
+  notices: function (out, tabs) { return tabs.pub_notices ? out : { notices: [] }; },
+  siteInfo: filterSitePublic_,
+  publicHome: function (out, tabs) { return { site: filterSitePublic_(out.site, tabs), notices: tabs.pub_notices ? out.notices : [], images: out.images }; },
+  catalog: filterCatalogPublic_
+};
 
 // ───────────── 告知同意 ─────────────
 
@@ -3415,6 +3487,35 @@ function apiUsernameCheck_(req) {
   return { available: true };
 }
 PUBLIC_ACTIONS.usernameCheck = apiUsernameCheck_;
+
+/**
+ * 註冊防機器人（附錄第 125 點①）：打開註冊表單時先領一張「註冊票」（暫存 6 小時、只能用一次），送出時附上。
+ * 拿票後不到 3 秒就送出、隱藏的「網站」欄有填字、沒有票或票已失效，都不建立帳號。
+ * 領票全站每分鐘最多 60 張。指令碼屬性 SIGNUP_GUARD 設成 off 可以暫時關掉（緊急用，平常不要設）。
+ * 用綁定碼、邀請碼註冊的不用票（代碼本身就擋住了）。
+ */
+var SIGNUP_MIN_MS = 3000, SIGNUP_TICKET_SEC = 21600, SIGNUP_TICKETS_PER_MIN = 60;
+function apiSignupTicket_() {
+  var cache = CacheService.getScriptCache(), key = 'STKN_' + Math.floor(Date.now() / 60000), n = Number(cache.get(key)) || 0;
+  if (n >= SIGNUP_TICKETS_PER_MIN) throw new ApiError(ERR.LOCKED, '目前註冊的人太多，請稍後再試。');
+  cache.put(key, String(n + 1), 120);
+  var t = randomHex_(24);
+  cache.put('SIGNUP_' + t, String(Date.now()), SIGNUP_TICKET_SEC);
+  return { ticket: t };
+}
+PUBLIC_ACTIONS.signupTicket = apiSignupTicket_;
+
+/** 在註冊的鎖裡面呼叫（同一張票不會被兩個同時送出的註冊用掉） */
+function checkSignupGuard_(req) {
+  if (PropertiesService.getScriptProperties().getProperty('SIGNUP_GUARD') === 'off') return;
+  if (Logic.clean(req.website)) throw new ApiError(ERR.BAD_INPUT, '送出失敗，請重新整理頁面後再試一次。');
+  var t = String(req.signupTicket || '');
+  if (!/^[0-9a-f]{24}$/.test(t)) throw new ApiError(ERR.BAD_INPUT, '註冊頁面需要更新，請重新整理頁面後再試一次。');
+  var cache = CacheService.getScriptCache(), key = 'SIGNUP_' + t, at = Number(cache.get(key));
+  if (!at) throw new ApiError(ERR.BAD_INPUT, '註冊頁面開太久了，請確認資料後再送出一次。');
+  if (Date.now() - at < SIGNUP_MIN_MS) throw new ApiError(ERR.BAD_INPUT, '送出得太快了，請確認資料後再按一次。');
+  cache.remove(key);
+}
 
 function apiRegister_(req) {
   // 沒有代碼：新的註冊方式（送出申請，團長審核）；有代碼：舊方式（第一位團長邀請碼、既有綁定碼仍可用）
@@ -3611,6 +3712,7 @@ function apiUnbind_(req, who) {
  */
 function registerByRequest_(req) {
   return withLock_(function () {
+    checkSignupGuard_(req);
     var settings = loadSettings_().values;
     var identity = Logic.clean(req.identity);
     if (identity === Logic.IDENTITY.ROVER_SELF) return registerRoverSelf_(req, settings);
