@@ -1457,9 +1457,13 @@ function confetti() {
     setTimeout(() => c.remove(), 2000);
   }
 }
+/** CSV 防公式（附錄第 125 點②）：文字開頭是 = + - @ 或 Tab、換行時前面加 '，用 Excel 打開不會被當成公式執行。數字（含負數）和只有一個「-」照舊 */
+const csvSafe = (v) => { if (v == null) return ''; const t = String(v); return typeof v !== 'number' && t !== '-' && /^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t) ? "'" + t : t; };
+/** 匯入時拿掉匯出加上的 '（只拿掉後面接 = + - @ 的） */
+const unguardCell = (t) => (/^'[=+\-@\t\r]/.test(t) ? t.slice(1) : t);
 /** 下載 CSV（Excel 可開；加 BOM 讓中文不亂碼） */
 function downloadCsv(filename, rows) {
-  const csv = rows.map((r) => r.map((v) => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(',')).join('\r\n');
+  const csv = rows.map((r) => r.map((v) => { const t = csvSafe(v); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = filename; document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
@@ -1474,7 +1478,7 @@ function parseTable(text) {
   const sep = first.includes('\t') ? '\t' : first.includes(',') ? ',' : first.includes('，') ? '，' : /\s/.test(first.trim()) ? ' ' : ',';
   const rows = [];
   let row = [], cell = '', q = false;
-  const pushCell = () => { row.push(cell.trim()); cell = ''; };
+  const pushCell = () => { row.push(unguardCell(cell.trim())); cell = ''; };
   const pushRow = () => { pushCell(); if (row.some((x) => x !== '')) rows.push(row); row = []; };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -5876,7 +5880,7 @@ const ADMIN_PAGES = {
         s.assistants.forEach((x) => lines.push([s.fullName, String(s.activeCubs), x.title || '服務員', x.name, x.username, x.lineLinked ? '已綁定' : '未綁定']));
         if (!s.leaders.length && !s.assistants.length) lines.push([s.fullName, String(s.activeCubs), '（尚無幹部）', '', '', '']);
       });
-      const csv = '\ufeff' + lines.map((r) => r.map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      const csv = '\ufeff' + lines.map((r) => r.map((v) => '"' + csvSafe(v || '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       a.download = '22團_交接清冊_' + new Date().toISOString().slice(0, 10) + '.csv';

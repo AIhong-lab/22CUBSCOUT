@@ -90,3 +90,35 @@ test('① 網頁：註冊表單有隱藏欄、領票、送出時帶票；後端�
   assert.match(html, /signupTicket: ctx\.signupTicket/);
   assert.match(html, /website: ctx\.website/);
 });
+
+// ② 下載的 CSV 擋公式：網頁裡的 csvSafe 拿出來單獨測
+function webFn(name) {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'web', 'index.html'), 'utf8');
+  const m = html.match(new RegExp('^const ' + name + ' = .*;$', 'm'));
+  assert.ok(m, '網頁要有 ' + name);
+  return { fn: new Function(m[0] + '\nreturn ' + name + ';')(), html };
+}
+
+test('② CSV：= + - @ Tab 開頭的文字前面加 \'，數字與負數照舊', () => {
+  const { fn: csvSafe } = webFn('csvSafe');
+  assert.equal(csvSafe('=HYPERLINK("http://x","點我")'), '\'=HYPERLINK("http://x","點我")');
+  assert.equal(csvSafe('+886912'), "'+886912");
+  assert.equal(csvSafe('-1+cmd'), "'-1+cmd");
+  assert.equal(csvSafe('@SUM(A1)'), "'@SUM(A1)");
+  assert.equal(csvSafe('\t=1'), "'\t=1");
+  assert.equal(csvSafe('-'), '-', '只有一個減號（空白欄）照舊');
+  assert.equal(csvSafe('-3'), '-3');
+  assert.equal(csvSafe(-3), '-3');
+  assert.equal(csvSafe(0), '0');
+  assert.equal(csvSafe(null), '');
+  assert.equal(csvSafe('測試小狼甲'), '測試小狼甲');
+});
+
+test('② 網頁所有自己組 CSV 的地方都經過 csvSafe；匯入時拿掉匯出加的 \'', () => {
+  const { fn: unguardCell, html } = webFn('unguardCell');
+  assert.match(html, /function downloadCsv\(filename, rows\) \{\n  const csv = rows\.map\(\(r\) => r\.map\(\(v\) => \{ const t = csvSafe\(v\);/);
+  assert.match(html, /lines\.map\(\(r\) => r\.map\(\(v\) => '"' \+ csvSafe\(v \|\| ''\)/);
+  assert.equal(unguardCell("'=1"), '=1');
+  assert.equal(unguardCell("'abc"), "'abc", '一般的撇號不動');
+  assert.match(html, /row\.push\(unguardCell\(cell\.trim\(\)\)\)/);
+});
