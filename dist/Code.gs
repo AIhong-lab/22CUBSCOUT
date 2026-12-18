@@ -1426,6 +1426,8 @@ var Logic = (function () {
     s = clean(s);
     if (!s) return { ok: false, error: '請填寫稱呼，例如「王小明媽媽」' };
     if (s.length > 30) return { ok: false, error: '稱呼最多 30 個字' };
+    // 附錄第 125 點③：這幾個符號開頭會被試算表當成公式
+    if (/^[=+\-@]/.test(s)) return { ok: false, error: '稱呼不能用「=」「+」「-」「@」開頭' };
     return { ok: true };
   }
 
@@ -2381,6 +2383,8 @@ TEXT_COLUMNS[SHEET.EVENT_REGS] = [1, 2, 3, 4, 5, 6, 14];
 TEXT_COLUMNS[SHEET.UNIT_IMAGES] = [1, 2, 3];
 TEXT_COLUMNS[SHEET.HONOR] = [1, 2, 6, 7, 8, 10, 12, 13, 14, 16, 17];
 TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
+// 操作日誌會寫進使用者輸入的稱呼、帳號、內容（附錄第 125 點③）
+TEXT_COLUMNS[SHEET.LOG] = [2, 3, 4, 5, 6];
 
 /**
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
@@ -2612,11 +2616,23 @@ function appendRows_(name, rows) {
   var need = start + data.length - 1 - sh.getMaxRows();
   if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need);
   // [修補] 寫入前先確保 TEXT_COLUMNS 為純文字格式，避免新擴充列把日期或全數字代碼自動轉型
-  (TEXT_COLUMNS[name] || []).forEach(function (col) {
-    if (col <= width) sh.getRange(start, col, data.length, 1).setNumberFormat('@');
+  // 相鄰的欄合併成一次設定（附錄第 125 點③：操作日誌 2～6 欄只要一次）
+  textColumnRuns_(name, width).forEach(function (run) {
+    sh.getRange(start, run[0], data.length, run[1]).setNumberFormat('@');
   });
   sh.getRange(start, 1, data.length, width).setValues(data);
   invalidate_(name);
+}
+
+/** TEXT_COLUMNS 裡相鄰的欄合併：回傳 [[起始欄, 欄數], …] */
+function textColumnRuns_(name, width) {
+  var cols = (TEXT_COLUMNS[name] || []).filter(function (c) { return c <= width; }).slice().sort(function (a, b) { return a - b; });
+  var runs = [];
+  cols.forEach(function (c) {
+    var last = runs[runs.length - 1];
+    if (last && last[0] + last[1] === c) last[1]++; else runs.push([c, 1]);
+  });
+  return runs;
 }
 
 /** 更新多列：updates = [{row, values}]；相鄰列合併成一次 setValues */
@@ -2633,6 +2649,10 @@ function updateRows_(name, updates) {
       var x = u.values.slice(0, width);
       while (x.length < width) x.push('');
       return x;
+    });
+    // 附錄第 125 點③：舊的列可能還沒設純文字（附錄第 78 點以前建立的）。文字欄這次要寫入 = + - @ 開頭的字時先設成純文字，不會被當成公式
+    (TEXT_COLUMNS[name] || []).forEach(function (col) {
+      if (col <= width && block.some(function (x) { return typeof x[col - 1] === 'string' && /^[=+\-@]/.test(x[col - 1]); })) sh.getRange(sorted[i].row, col, block.length, 1).setNumberFormat('@');
     });
     sh.getRange(sorted[i].row, 1, block.length, width).setValues(block);
     i = j + 1;

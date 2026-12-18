@@ -122,3 +122,40 @@ test('② 網頁所有自己組 CSV 的地方都經過 csvSafe；匯入時拿掉
   assert.equal(unguardCell("'abc"), "'abc", '一般的撇號不動');
   assert.match(html, /row\.push\(unguardCell\(cell\.trim\(\)\)\)/);
 });
+
+// ③ 操作日誌與稱呼擋公式
+test('③ 稱呼不能用 = + - @ 開頭（註冊與修改稱呼都擋）', () => {
+  const env = loadGas();
+  const r = env.ctx.setupCore_();
+  const L = env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' }).token;
+  const bad = env.api({ action: 'updateNickname', token: L, nickname: '=IMPORTXML("http://x","a")' });
+  assert.equal(bad.ok, false);
+  assert.match(bad.message, /開頭/);
+  for (const c of ['+', '-', '@']) assert.equal(env.ctx.Logic.validateNickname(c + '媽媽').ok, false, c);
+  assert.equal(env.ctx.Logic.validateNickname('王小明媽媽').ok, true);
+  const v = env.api({ action: 'consentText' }).version;
+  const reg = env.api({ action: 'register', identity: '家長', childNames: ['測試小狼丁'], childSections: ['小狼'], username: 'mom_eq', password: 'mompass123', nickname: '=1+1', consentVersion: v });
+  assert.equal(reg.ok, false);
+  assert.match(reg.message, /開頭/);
+});
+
+test('③ 操作日誌的文字欄都是純文字（寫進去的等號不會變成公式）', () => {
+  const env = loadGas();
+  env.ctx.setupCore_();
+  env.ctx.logOp_('U0001', '修改稱呼', 'someone', '舊', '=HYPERLINK("http://x.example")');
+  const cols = env.sheet('操作日誌').textCols;
+  for (const c of [2, 3, 4, 5, 6]) assert.ok(cols.has(c), '第 ' + c + ' 欄');
+});
+
+test('③ 更新舊的列時，文字欄寫入等號開頭的字會先設成純文字', () => {
+  const env = loadGas();
+  const r = env.ctx.setupCore_();
+  env.api({ action: 'register', code: r.firstLeaderInvite.code, childName: '', username: 'leader01', password: 'leaderpass1', nickname: '團長' });
+  const sh = env.sheet('帳號');
+  sh.textCols.clear(); // 模擬附錄第 78 點以前建立、還沒設純文字的舊列
+  const row = sh.getRange(2, 1, 1, sh.getLastColumn()).getValues()[0];
+  row[2] = '=1+1';
+  env.ctx.updateRows_('帳號', [{ row: 2, values: row }]);
+  assert.ok(sh.textCols.has(3), '稱呼欄變成純文字');
+  assert.ok(!sh.textCols.has(4), '其他欄不動');
+});
