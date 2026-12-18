@@ -197,7 +197,7 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <dt>有兩個孩子在不同分團？</dt><dd>註冊時按「＋ 再加一位孩子」，每位孩子各選分團，一次申請就好。已經註冊的，到「我的 → 新增孩子」。</dd>
 <dt>從 LINE 點開網站，登入後又被登出？</dt><dd>LINE 裡的瀏覽器有時不會記住登入。按右上角「⋯」→「用預設瀏覽器開啟」，用 Safari 或 Chrome 登入並勾「記住我」（只在自己的手機勾）。</dd>
 <dt>想變成手機桌面上的圖示？</dt><dd>iPhone 用 Safari 打開系統，按下方「分享」→「加入主畫面」；Android 用 Chrome 打開，右上角「⋮」→「安裝應用程式」或「加到主畫面」。</dd>
-<dt>網站會收集哪些資料？</dt><dd>只有帳號、你的稱呼和孩子的姓名與進度紀錄；不收電話、地址、生日、身分證字號。註冊時會先請你看「個資說明」。</dd>
+<dt>網站會收集哪些資料？</dt><dd>你的帳號和稱呼，以及孩子的姓名、分團、小隊、入團日期、進程、出席和請假紀錄。報名活動時，會記下你在報名表填的姓名、身分別和回答。不收孩子的生日、身分證字號、電話、地址。註冊時會先請你看完整的「個資說明」。</dd>
 </dl><p><a class="btn s" href="${r}join/">回加入我們</a></p></section></div>` },
     { id: 'register', dir: 'join/register/print', title: '家長註冊教學（列印版）', desc: TEAM_NAME + '團部系統家長註冊教學的 A4 列印版。',
       body: (r) => `<div class="wrap printsheet"><p class="noprint cta"><button class="btn p" type="button" data-print>列印這一頁</button><a class="btn s" href="${r}join/register/">回圖解教學</a></p>

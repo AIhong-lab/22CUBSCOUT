@@ -221,3 +221,14 @@ test('① 全部公開（預設）時，公開資料跟原本一樣、不用查�
   assert.ok(a.notices.length >= 1);
   assert.equal(JSON.stringify(call(L, 'catalog').units), JSON.stringify(env.api({ action: 'catalog' }).units));
 });
+
+// ⑤ 註冊教學寫清楚收集哪些資料（要和 docs/PRIVACY.md 一致）
+test('⑤ 註冊教學「網站會收集哪些資料？」列出出席、請假與活動報名，沒有說「只有」', () => {
+  const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'site', 'join', 'register', 'index.html'), 'utf8');
+  const m = page.match(/<dt>網站會收集哪些資料？<\/dt><dd>(.*?)<\/dd>/);
+  assert.ok(m);
+  for (const w of ['分團', '小隊', '入團日期', '進程', '出席', '請假', '報名活動', '個資說明']) assert.ok(m[1].includes(w), w);
+  assert.ok(!/只有帳號/.test(m[1]));
+  const privacy = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'PRIVACY.md'), 'utf8');
+  for (const w of ['小隊', '入團日期', '出席', '請假', '活動報名']) assert.ok(privacy.includes(w), '個資說明本來就有：' + w);
+});
