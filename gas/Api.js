@@ -315,6 +315,35 @@ function apiUsernameCheck_(req) {
 }
 PUBLIC_ACTIONS.usernameCheck = apiUsernameCheck_;
 
+/**
+ * 註冊防機器人（附錄第 125 點①）：打開註冊表單時先領一張「註冊票」（暫存 6 小時、只能用一次），送出時附上。
+ * 拿票後不到 3 秒就送出、隱藏的「網站」欄有填字、沒有票或票已失效，都不建立帳號。
+ * 領票全站每分鐘最多 60 張。指令碼屬性 SIGNUP_GUARD 設成 off 可以暫時關掉（緊急用，平常不要設）。
+ * 用綁定碼、邀請碼註冊的不用票（代碼本身就擋住了）。
+ */
+var SIGNUP_MIN_MS = 3000, SIGNUP_TICKET_SEC = 21600, SIGNUP_TICKETS_PER_MIN = 60;
+function apiSignupTicket_() {
+  var cache = CacheService.getScriptCache(), key = 'STKN_' + Math.floor(Date.now() / 60000), n = Number(cache.get(key)) || 0;
+  if (n >= SIGNUP_TICKETS_PER_MIN) throw new ApiError(ERR.LOCKED, '目前註冊的人太多，請稍後再試。');
+  cache.put(key, String(n + 1), 120);
+  var t = randomHex_(24);
+  cache.put('SIGNUP_' + t, String(Date.now()), SIGNUP_TICKET_SEC);
+  return { ticket: t };
+}
+PUBLIC_ACTIONS.signupTicket = apiSignupTicket_;
+
+/** 在註冊的鎖裡面呼叫（同一張票不會被兩個同時送出的註冊用掉） */
+function checkSignupGuard_(req) {
+  if (PropertiesService.getScriptProperties().getProperty('SIGNUP_GUARD') === 'off') return;
+  if (Logic.clean(req.website)) throw new ApiError(ERR.BAD_INPUT, '送出失敗，請重新整理頁面後再試一次。');
+  var t = String(req.signupTicket || '');
+  if (!/^[0-9a-f]{24}$/.test(t)) throw new ApiError(ERR.BAD_INPUT, '註冊頁面需要更新，請重新整理頁面後再試一次。');
+  var cache = CacheService.getScriptCache(), key = 'SIGNUP_' + t, at = Number(cache.get(key));
+  if (!at) throw new ApiError(ERR.BAD_INPUT, '註冊頁面開太久了，請確認資料後再送出一次。');
+  if (Date.now() - at < SIGNUP_MIN_MS) throw new ApiError(ERR.BAD_INPUT, '送出得太快了，請確認資料後再按一次。');
+  cache.remove(key);
+}
+
 function apiRegister_(req) {
   // 沒有代碼：新的註冊方式（送出申請，團長審核）；有代碼：舊方式（第一位團長邀請碼、既有綁定碼仍可用）
   if (!Logic.clean(req.code)) return registerByRequest_(req);
@@ -510,6 +539,7 @@ function apiUnbind_(req, who) {
  */
 function registerByRequest_(req) {
   return withLock_(function () {
+    checkSignupGuard_(req);
     var settings = loadSettings_().values;
     var identity = Logic.clean(req.identity);
     if (identity === Logic.IDENTITY.ROVER_SELF) return registerRoverSelf_(req, settings);
