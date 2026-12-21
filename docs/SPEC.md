@@ -1378,3 +1378,11 @@ docs/TESTING.md（手動）至少涵蓋：
     - **說明**：點名頁下方 `rollTipHtml(sec)`「把○○點名放到手機主畫面」（三步驟；不在專用網址時第一步是打開專用網址的連結）。由 GAS 提供、已經從主畫面打開（`isStandalone()`）、沒有網路時不顯示。
     - iPhone 每個主畫面圖示的登入是分開的，第一次從圖示打開要登入一次（勾「記住我」）。Service Worker 不用改：網頁導覽一律給快取的 `./`，網頁自己讀 `?roll=`。
     - 測試 `tests/rollapp.test.js`。這次沒辦法在雲端跑 `npm run test:web`（沒有 Playwright 瀏覽器），也沒有實機加到主畫面試過；合併上線後要用 iPhone 與 Android 各試一次。
+128. **AEO／SEO：讓搜尋和 AI 找得到 22 團（2026-12-21，只改官網與發佈流程，後端仍是 `2026-12-18a`，不用重新部署 Apps Script）**：團長說「先做健檢」，看完健檢報告（Google 收錄 0 頁、全站沒寫北投、關於我們要等 JavaScript 載入、沒有結構化資料與 sitemap）回「先做 6 項都改」。
+    - **sitemap**：`tools/site-build.js` 多產生 `site/sitemap.xml`（`sitemap(pages())`；不放 noindex 的頁、列印版、下載專區，`SITEMAP_SKIP`）。GitHub 專案網站沒辦法放 robots.txt（只能在網域根目錄），團長到 Google Search Console、Bing Webmaster Tools 登記網站後手動提交這個網址。驗證用「HTML 標記」：把驗證碼填進 `SEARCH_VERIFY`（只收英數字、底線、減號），首頁才多一行 meta；空白不放。
+    - **地點**：`PLACE`／`PLACE_NOTE`（北投樹屋、近捷運北投站；來源是 22 團 FB 粉絲專頁與基金會網站寫的樹屋位置，小詞典已寫「平常在樹屋舉行」）。寫進首頁、關於我們、加入我們、五個分團與各分團頁的說明。地點有變時只改這兩個常數。
+    - **家長常問**：加入我們新增 `#joinFaq`（`JOIN_FAQ`，6 題，用家長會問的原句）：幾歲、在哪裡、一次多久、能不能先體驗、家長能不能一起來、怎麼報名。答案只用官網已經寫好的內容；收費、集會頻率等團長提供後再加。
+    - **結構化資料**：首頁 `#ldOrg`（Organization：正式名稱、別名、網址、團徽、成立 1964 年、地點北投區北投樹屋）；加入我們 `#ldFaq`（FAQPage，和畫面上的家長常問同一份，測試檢查一字不差）。`<` 一律寫成 `\u003c`。FB 網址不寫死，發佈時從後台補成 `sameAs`。
+    - **發佈時先寫進網頁**：`tools/site-prerender.js` 在 `.github/workflows/pages.yml` 複製網站後執行，向後端讀 `siteInfo`（和訪客一樣的公開資料），把關於我們、集會時間與地點卡、加入說明、聯絡與集會資訊、主標副標、頁尾資訊、FB 先寫進網頁；訪客打開後 site.js 照樣換成最新的。讀不到或格式不對就什麼都不改、照常發佈。整頁關掉的頁不寫；範本與沒勾顯示的不寫。發佈流程多一個每天台北凌晨 3 點的排程，團長在後台改的文字最晚隔天寫進網頁。
+    - **共用文字處理**：`esc`、`para`、`rich`、`isDraft`、`shownInfo`、`safeUrl` 從 site.js 搬到 `site/assets/site-text.js`（瀏覽器 `window.SiteText`、Node `require`），每一頁在 site.js 前面載入。**兩邊畫法要一樣，改這些函式只改 site-text.js**；新增會由 site.js 填入的區塊，要想清楚 site-prerender.js 要不要一起寫。
+    - 官網主標、副標、關於我們仍是團長在後台寫的，程式只照抄，不改字。測試 `tests/aeo.test.js`。這次沒辦法在雲端跑 `npm run test:web`（沒有 Playwright 瀏覽器），也還沒在 GitHub Actions 實際跑過發佈時寫入；合併後要看一次發佈紀錄有「已把官網設定的文字寫進 N 頁」，再用「檢視原始碼」確認關於我們有文字。

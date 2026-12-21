@@ -10,6 +10,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # 每天台北時間凌晨 3 點重新發佈一次：把團長在後台改過的官網文字寫進網頁（SPEC 附錄第 128 點）
+  schedule:
+    - cron: '0 19 * * *'
 
 permissions:
   contents: read
@@ -36,6 +39,8 @@ jobs:
           cp docs/line-richmenu.jpg _site/docs/line-richmenu.jpg
           touch _site/.nojekyll
           find _site -type f | sort
+      - name: 把官網設定的文字先寫進網頁（讀不到就維持原樣，附錄第 128 點）
+        run: node tools/site-prerender.js _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

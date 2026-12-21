@@ -57,7 +57,8 @@ test('官網：副標、加入的四個步驟、第一次來體驗（在加入�
   assert.ok(siteJs.includes('花絮整理中，下次活動後會放上來。'));
   assert.match(siteCss, /\.hero h1 \{ text-wrap: balance; \}/);
   assert.match(siteCss, /@media \(max-width: 699px\) \{ \.hero h1 \{ font-size: 28px; \} \}/, '首頁大圖區縮小（附錄第 120 點）');
-  assert.match(siteJs, /`<h2>\$\{esc\(head\)\}<\/h2>`/, '長文字的小標是真正的 h2');
+  // 附錄第 128 點起長文字的畫法在 site-text.js（和發佈時寫進網頁的程式共用）
+  assert.match(fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site-text.js'), 'utf8'), /`<h2>\$\{esc\(head\)\}<\/h2>`/, '長文字的小標是真正的 h2');
 });
 
 test('照片版位：沒有圖就整塊不出現；登入頁橫幅和檔案一致', () => {

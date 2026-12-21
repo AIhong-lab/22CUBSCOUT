@@ -22,7 +22,7 @@ function sitePages() {
 /** 會被換掉的檔案（相對 repo 根目錄）。新增會寫網址的檔案時要加進來 */
 const FILES = {
   web: ['gas/Menu.js', 'README.md', 'docs/HANDOVER.md', 'docs/MANUAL.md', 'docs/MANUAL-parent.md', 'docs/MANUAL-staff.md', 'docs/SETUP.md', 'docs/LAUNCH-CHECKLIST.md', 'docs/announce/1220-line.md', 'docs/announce/1227-reminder.md',
-    'tests/admin.test.js', 'tests/parentline.test.js', 'tools/site-build.js', 'web/index.html'].concat(sitePages()),
+    'tests/admin.test.js', 'tests/parentline.test.js', 'tools/site-build.js', 'web/index.html', 'site/sitemap.xml'].concat(sitePages()),
   gas: ['web/index.html', 'site/assets/site.js'],
   repo: ['README.md', 'docs/HANDOVER.md', 'docs/SETUP.md'],
 };
