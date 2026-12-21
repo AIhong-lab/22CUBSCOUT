@@ -26,6 +26,23 @@
 <meta name="apple-mobile-web-app-title" content="22團">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>臺北市22團崇善文教基金會童軍團</title>
+<script>
+// 分團點名專用網址（SPEC 附錄第 127 點）：web/?roll=cub 這種網址加到主畫面時，用那個分團的名稱與 manifest，
+// 從圖示打開就直接進那個分團今天的點名（start() 讀 window.__rollApp）。由 GAS 提供時沒有作用。
+(function () {
+  try {
+    var m = /[?&]roll=(beaver|cub|scout|venture|rover)(?:&|$)/.exec(location.search);
+    if (!m) return;
+    var SEC = { beaver: ['稚齡', '稚齡童軍'], cub: ['小狼', '幼童軍'], scout: ['童軍', '童軍'], venture: ['行義', '行義童軍'], rover: ['羅浮', '羅浮童軍'] }[m[1]];
+    var mf = document.querySelector('link[rel=manifest]');
+    if (mf) mf.setAttribute('href', 'manifest-roll-' + m[1] + '.json');
+    var ti = document.querySelector('meta[name=apple-mobile-web-app-title]');
+    if (ti) ti.setAttribute('content', SEC[1] + '點名');
+    document.title = '22團 ' + SEC[1] + '點名';
+    window.__rollApp = SEC[0];
+  } catch (e) { /* 讀不到就照一般網址 */ }
+})();
+</script>
 <script id="boot"></script>
 <script>
 'use strict';
@@ -2573,6 +2590,23 @@ const pendingRoll = {
   clear() { try { sessionStorage.removeItem('pendingRoll'); } catch (e) {} },
 };
 
+/** 現在是不是分團點名專用網址 web/?roll=cub（附錄第 127 點；頁首小程式設的 window.__rollApp）；回傳分團或空字串 */
+const rollAppSec = () => (!IN_GAS && SECTIONS.includes(window.__rollApp) ? window.__rollApp : '');
+/**
+ * 點名頁下方「把○○點名放到手機主畫面」（附錄第 127 點）。已經從主畫面打開、由 GAS 提供、沒有網路時不顯示。
+ * 專用網址只帶分團代號，不帶任何人的資料；打開後一樣要登入、一樣看後端給的權限。
+ */
+const rollTipHtml = (sec) => {
+  if (IN_GAS || isStandalone() || !SEC_INFO[sec]) return '';
+  const full = secFull(sec), here = rollAppSec() === sec;
+  return `<details class="tipbox" id="rollA2hs"><summary>把${esc(full)}點名放到手機主畫面</summary>
+  <p>加好後，團集會時一按「${esc(full)}點名」圖示，就直接打開${esc(full)}今天的點名。</p>
+  <p>1. ${here ? '這一頁已經是點名專用網址，直接做第 2 步。' : `先<a href="./?roll=${SEC_INFO[sec].slug}" id="rollAppLink">打開${esc(full)}點名專用網址</a>，再做第 2 步。`}</p>
+  <p>2. <b>iPhone（Safari）</b>：按「分享」（新版 iOS 要先按網址列旁的「⋯」）→「加入主畫面」→「新增」。<b>Android（Chrome）</b>：按右上角「⋮」→「加到主畫面」或「安裝應用程式」。</p>
+  <p>3. 第一次從圖示打開要登入一次，勾「記住我」，之後就不用每次輸入。兼任幾個分團，就照這樣各加一個。</p>
+  ${IN_LINE ? '<p>在 LINE 裡面不能加入主畫面，請先用手機的預設瀏覽器打開。</p>' : ''}</details>`;
+};
+
 /**
  * 離線點名（附錄第 86 點）：
  * - 有網路時打開點名頁，會把「登入身分、集會清單、那一場的名單」記在這台手機（rollCache）。
@@ -2627,6 +2661,13 @@ async function start() {
     try { pendingRoll.set(decodeURIComponent(rm[1])); } catch (e) {}
     setHash('');
     if (!store.get('token')) return renderLogin({ notice: '請先登入，登入後會直接打開點名畫面。' });
+  }
+  // 分團點名專用網址 web/?roll=cub（附錄第 127 點）：每次打開都直接進那個分團今天的點名。
+  // 網址的 ?roll= 留著不拿掉：iPhone 加到主畫面時記的是當下網址。沒有團長、服務員身分的人照常進家長畫面。
+  const rollApp = rollAppSec();
+  if (rollApp && !rm) {
+    pendingRoll.set(',' + rollApp);
+    if (!store.get('token')) return renderLogin({ notice: `請先登入，登入後會直接打開${secFull(rollApp)}的點名畫面。` });
   }
   const am = /^#award=(.+)$/.exec(h);
   if (am) {
@@ -4621,7 +4662,8 @@ const ADMIN_PAGES = {
         <div id="rows"></div>
         <div class="savebar"><div class="muted small" id="sum"></div><button class="btn green" id="save">儲存點名</button></div>
         <div class="row-flex">${secHasProgress() ? '<button class="linkbtn" id="rollPlan">這次要做的項目</button>' : ''}${isLeader() ? '<button class="linkbtn" id="cal">管理行事曆</button>' : ''}</div>
-        <div id="afterRoll"></div></section>
+        <div id="afterRoll"></div>
+        ${off ? '' : rollTipHtml(state.section)}</section>
       <section class="card" id="honorRoll" hidden></section>`;
     const inView = (c) => (squad === '全團' || c.squad === squad) && (!onlyReg || c.registered);
     const draw = () => {
