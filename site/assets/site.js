@@ -22,41 +22,13 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   const lastTheme = ls.get('site:theme');
   if (/^[ABC]$/.test(lastTheme || '')) document.documentElement.dataset.theme = lastTheme;
 
-  const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // 文字處理和發佈時先寫進網頁的程式共用（site-text.js，附錄第 128 點）
+  const { esc, para, rich, isDraft, shownInfo, safeUrl } = window.SiteText;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const md = (d) => { const x = String(d || ''); return x.length >= 10 ? `${+x.slice(5, 7)}/${+x.slice(8, 10)}` : x; };
   const wk = (d) => { const t = new Date(String(d).slice(0, 10) + 'T00:00:00'); return isNaN(t) ? '' : WEEK[t.getDay()]; };
   const unitName = (t) => (t === '全團' ? '全團' : FULL[t] || t || '');
-  /** 段落文字：跳脫後換行 */
-  const para = (t) => String(t || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-  /**
-   * 長文字（關於我們、集會時間、加入說明；附錄第 118 點）：一段的第一行很短、後面還有內容時，第一行當小標（真正的 h2）；
-   * 太長的段落在句號切開，每段大約不超過四行，手機上比較好讀。內容照樣先跳脫。
-   */
-  const isHead = (line, more) => more && line.length <= 16 && !/[。，；：:,.]$/.test(line);
-  const chunks = (t) => {
-    if (t.length <= 72) return [t];
-    const out = []; let cur = '';
-    t.split(/(?<=[。！？])/).forEach((x) => { if (cur && (cur + x).length > 72) { out.push(cur); cur = x; } else cur += x; });
-    if (cur) out.push(cur);
-    return out;
-  };
-  const rich = (t) => String(t || '').split(/\n{2,}/).map((p) => {
-    const lines = p.split('\n').map((x) => x.trim()).filter(Boolean);
-    if (!lines.length) return '';
-    const head = isHead(lines[0], lines.length > 1) ? lines.shift() : '';
-    return (head ? `<h2>${esc(head)}</h2>` : '') + lines.map((l) => chunks(l).map((c) => `<p>${esc(c)}</p>`).join('')).join('');
-  }).join('');
-  /** 還是範本、或還有【請填寫】的文字：訪客看到「準備中」 */
-  const isDraft = (t) => !String(t || '').trim() || /【(這是範本|請填寫)/.test(String(t));
-  /** 官網資訊四欄（附錄第 115 點）：只拿有勾「在官網顯示」、有內容、不是範本的；沒有就不顯示（不寫「準備中」） */
-  const INFO_LABEL = [['contact', '聯絡方式'], ['fee', '收費'], ['time', '集會時間'], ['place', '集會地點']];
-  const shownInfo = (o, keys) => INFO_LABEL.filter(([k]) => !keys || keys.indexOf(k) >= 0).map(([k, label]) => {
-    const x = ((o && o.info) || {})[k];
-    return x && x.show && !isDraft(x.text) ? [k, label, String(x.text)] : null;
-  }).filter(Boolean);
-  const safeUrl = (u) => (/^https:\/\//.test(String(u || '')) ? String(u) : '');
 
   async function post(action, data) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -317,7 +289,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     const set = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
     const fb = safeUrl(d.fb);
     const fbA = $('#fbLink');
-    if (fbA) { if (fb) { fbA.href = fb; fbA.rel = 'noopener'; } else fbA.hidden = true; }
+    // 首頁 FB 卡片：讀到 FB 網址才顯示（附錄第 125 點⑦）；讀不到就一直藏著，不會連到別頁
+    if (fbA) { if (fb) { fbA.href = fb; fbA.rel = 'noopener'; fbA.hidden = false; } else fbA.hidden = true; }
 
     // 行事曆：有設定團長的行事曆試算表就用它（只有日期、團群、地點，附錄第 109 點）；沒有就用系統裡的集會
     const cal = d.calendar && d.calendar.ok ? d.calendar.items.filter((x) => (x.end || x.date || x.sort) >= today && shownUnit(o, x.groups.length ? x.groups : ['全團']) && forFamily(x)) : null;
@@ -332,6 +305,13 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     } else if ($('#homeCal')) mountMonth($('#homeCal'), meetEntries(meetings), today, { max: 5, none: '這個月沒有排定的集會。' });
     set('#homeNews', newsRows(notices.slice(0, 5)) || empty(NO_NOTICE));
     set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty(NO_EVENT)) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名前請先登入團部系統。第一次來？先註冊一個帳號，大約 3 分鐘。</p>' : ''));
+    // 首頁不放空的區塊（2026-12-21 設計審查）：沒有公告、沒有報名中的活動時整張卡藏起來（公佈欄、活動報名頁照舊寫「目前沒有…」）；
+    // 公告藏起來時行事曆佔滿一整列。官網設定關掉的區塊（data-block）照舊由 applyConfig 決定
+    const hideEmpty = (sel, none) => { const el = $(sel), card = el && el.closest('section'); if (!card) return; if (none) { card.hidden = true; card.dataset.empty = '1'; } else if (card.dataset.empty) { delete card.dataset.empty; if (!o) card.hidden = false; } };
+    hideEmpty('#homeNews', !notices.length);
+    hideEmpty('#homeEvents', !events.some((e) => e.state === '報名中'));
+    const two = $('#homeTwo');
+    if (two) two.classList.toggle('solo', $$('section', two).filter((x) => !x.hidden).length < 2);
     // 分團頁
     const u = document.body.dataset.unit;
     if (u) {
@@ -365,11 +345,16 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       set('#infoFb', fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : '');
       $('#infoCard').hidden = !info.length && !fb;
       // 加入步驟第 1 步：有聯絡方式時直接說去哪裡找（附錄第 121 點）
-      if ($('#joinHow') && (info.length || fb)) set('#joinHow', '用這一頁最下面「聯絡與集會資訊」的方式找我們' + (fb ? '（FB 粉絲專頁可以私訊）' : ''));
+      // 只有 FB、沒有勾任何聯絡資訊時：先說私訊 FB，再留團集會找團長的退路（2026-12-21 設計審查）
+      if ($('#joinHow') && info.length) set('#joinHow', '用這一頁最下面「聯絡與集會資訊」的方式找我們' + (fb ? '（FB 粉絲專頁可以私訊）' : ''));
+      else if ($('#joinHow') && fb) set('#joinHow', '到這一頁最下面的 FB 粉絲專頁私訊我們，或團集會時直接找團長（集會時間在「行事曆」頁）');
     }
     // 註冊教學「還沒入團的家長」：有勾顯示的聯絡方式才帶出來
     const rc = $('#regContact'), contact = shownInfo(o, ['contact'])[0];
     if (rc) { rc.innerHTML = contact ? `<p><b>聯絡方式</b></p>${para(contact[2])}` : ''; rc.hidden = !contact; }
+    // A4 列印版「有問題請找」：有勾顯示的聯絡方式就印出來；沒有就留空格給團長手寫（附錄第 125 點⑦）
+    const pc = $('#printContact');
+    if (pc && contact) { pc.innerHTML = para(contact[2]); pc.hidden = false; set('#printAsk', '有問題請找：'); }
     // 花絮、下載
     const gal = ((o && o.gallery) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     set('#galleryList', gal.map((g) => `<div class="event"><div><b>${esc(g.title)}</b>${g.date ? `<p>${esc(g.date.replace(/-/g, '/'))}</p>` : ''}${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}</div><a class="btn s" rel="noopener" href="${esc(safeUrl(g.url))}">看相簿</a></div>`).join('') || (empty('花絮整理中，下次活動後會放上來。') + (fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">到 FB 粉絲專頁看照片</a></p>` : '')));

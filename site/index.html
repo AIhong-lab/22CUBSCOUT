@@ -7,19 +7,21 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 這個檔案由 tools/site-build.js 產生，不要直接改 -->
 <title>臺北市22團崇善文教基金會童軍團</title>
-<meta name="description" content="臺北市22團崇善文教基金會童軍團：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。行事曆、公告、活動報名和加入方式都在這裡。">
+<meta name="description" content="臺北市22團崇善文教基金會童軍團：團集會平常在臺北市北投區的北投樹屋（近捷運北投站）。稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。行事曆、公告、活動報名和加入方式都在這裡。">
 <link rel="icon" type="image/png" sizes="192x192" href="web/icons/icon-192.png">
 <link rel="apple-touch-icon" href="web/icons/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="臺北市22團崇善文教基金會童軍團">
 <meta property="og:title" content="臺北市22團崇善文教基金會童軍團">
-<meta property="og:description" content="臺北市22團崇善文教基金會童軍團：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。行事曆、公告、活動報名和加入方式都在這裡。">
+<meta property="og:description" content="臺北市22團崇善文教基金會童軍團：團集會平常在臺北市北投區的北投樹屋（近捷運北投站）。稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。行事曆、公告、活動報名和加入方式都在這裡。">
 <meta property="og:url" content="https://aihong-lab.github.io/22CUBSCOUT/">
 <meta property="og:image" content="https://aihong-lab.github.io/22CUBSCOUT/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<link rel="stylesheet" href="assets/site.css?v=84443524">
-<script src="assets/site.js?v=b87ce527"></script>
+<script type="application/ld+json" id="ldOrg">{"@context":"https://schema.org","@type":"Organization","name":"臺北市22團崇善文教基金會童軍團","alternateName":["崇善童軍北市22團","崇善童軍團","童子軍臺北市第二十二團"],"url":"https://aihong-lab.github.io/22CUBSCOUT/","logo":"https://aihong-lab.github.io/22CUBSCOUT/web/icons/icon-512.png","image":"https://aihong-lab.github.io/22CUBSCOUT/assets/og-image.png","foundingDate":"1964","description":"臺北市的童軍團，團集會平常在北投樹屋（近捷運北投站）。依年齡分成稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。","location":{"@type":"Place","name":"北投樹屋","address":{"@type":"PostalAddress","addressLocality":"北投區","addressRegion":"臺北市","addressCountry":"TW"}}}</script>
+<link rel="stylesheet" href="assets/site.css?v=c5e8b0fb">
+<script src="assets/site-text.js?v=e0222a3e"></script>
+<script src="assets/site.js?v=3674adaf"></script>
 </head>
 <body data-page="home" data-root="">
 <a class="skip" href="#main">跳到主要內容</a>
@@ -27,7 +29,6 @@
 <a class="brand" href=""><b>22</b><span><i>臺北市<wbr>22團</i><i>崇善文教基金會童軍團</i></span></a>
 <button class="menu" type="button" aria-expanded="false" aria-controls="nav">選單</button>
 <nav id="nav"><a data-p="about" href="about/">關於我們</a><a data-p="join" href="join/">加入我們</a><a data-p="calendar" href="calendar/">行事曆</a><a data-p="news" href="news/">公佈欄</a><a data-p="blog" href="blog/">網誌</a><a data-p="events" href="events/">活動報名</a><a data-p="progress" href="progress/">進程與技能章</a><a data-p="gallery" href="gallery/">活動花絮</a><a data-p="downloads" href="downloads/">下載專區</a></nav>
-<a class="head-join" href="join/">加入我們</a>
 <a class="login" id="loginBtn" href="web/#login" aria-label="登入，將前往家長系統">登入</a>
 </div></header>
 <main id="main" tabindex="-1">
@@ -35,21 +36,21 @@
 <div id="content">
 <section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1>
 <p id="heroSub">孩子可以先來玩幾次，喜歡再決定入團。</p>
-<div class="cta"><a class="btn p" data-p="join" href="join/">加入我們</a><a class="btn s" data-p="about" href="about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
+<div class="cta"><a class="btn p" data-p="join" href="join/">加入我們</a><a class="hero-link" data-p="about" href="about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
 
 <div class="wrap stack">
-<div class="two">
+<div class="two" id="homeTwo">
 <section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆</h2><div id="homeCal" class="dyn"><div class="skel" role="status"><span class="vh">載入中…</span><i></i><i></i><i></i></div></div><div id="calDay" class="mcal-day" aria-live="polite" hidden></div><a class="more" href="calendar/">完整行事曆</a></section>
 <section class="card" data-block="news" data-p="news"><h2>最新公告</h2><div id="homeNews" class="dyn"><div class="skel" role="status"><span class="vh">載入中…</span><i></i><i></i><i></i></div></div><a class="more" href="news/">所有公告</a></section>
 </div>
 <section class="card" data-block="events" data-p="events"><h2>活動報名</h2><div id="homeEvents" class="dyn"><div class="skel" role="status"><span class="vh">載入中…</span><i></i><i></i><i></i></div></div><a class="more" href="events/">所有活動</a></section>
 <section class="join" data-block="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>歡迎先來體驗一次集會，再決定要不要入團。</p></div><a class="btn" href="join/">看加入方式</a></section>
 <section data-block="links"><div class="links">
-<a class="card" data-p="gallery" href="gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="about/">FB 粉絲專頁</a>
+<a class="card" data-p="gallery" href="gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="about/" hidden>FB 粉絲專頁</a>
 </div></section>
 </div>
 </div>
 </main>
-<footer><div class="wrap"><p><b>臺北市22團崇善文教基金會童軍團</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="web/">團部系統（家長、服務員登入）</a></p></div></footer>
+<footer><div class="wrap"><p><b>臺北市22團崇善文教基金會童軍團</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="web/">團部系統（家長、服務員登入）</a></p><p>想像 App 一樣用手機打開：先到<a href="web/#login">團部系統的登入畫面</a>，畫面下方有「把網站放到手機主畫面」的說明。</p></div></footer>
 </body>
 </html>

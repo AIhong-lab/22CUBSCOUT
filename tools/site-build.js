@@ -8,6 +8,15 @@
 const TEAM_NAME = '臺北市22團崇善文教基金會童軍團';
 /** 網站根目錄網址（分享到 LINE、FB 時的預覽圖要完整網址）；搬家時由 tools/move-site.js 一起換（附錄第 104、106 點） */
 const SITE_URL = 'https://aihong-lab.github.io/22CUBSCOUT/';
+/** 團集會的地點（附錄第 128 點）：寫進每一頁的說明、「加入我們」的家長常問與結構化資料，讓搜尋和 AI 對得上「北投」。
+ *  地點有變時只改這裡，再 npm run build */
+const PLACE = '北投樹屋';
+const PLACE_NOTE = '北投樹屋（近捷運北投站）';
+/**
+ * 搜尋引擎驗證碼（附錄第 128 點）：團長在 Google Search Console／Bing Webmaster Tools 選「HTML 標記」驗證時，
+ * 把 content="…" 引號裡那串填在這裡，npm run build 後首頁會多一行 meta。只能是英數字、底線、減號。空白＝不放。
+ */
+const SEARCH_VERIFY = { google: '', bing: '' };
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -30,7 +39,7 @@ const UNITS = [
     long: '稚齡童軍是孩子進童軍的第一站。服務員帶孩子玩遊戲、聽故事、做手作、到戶外看看，學著照顧自己，也學著和別人相處。進程分為地球、星星、月亮、太陽四級。' },
   { sec: '小狼', name: '幼童軍', slug: 'cub', ages: '8～12 歲', short: '分小隊活動，一級一級學新本領。',
     prog: { card: '剛入團後依序是羚羊、狼、鹿、豹四級；技能章依興趣挑戰。', ready: true, badge: '技能章', search: '例如：結繩、國旗、游泳', intro: '從剛入團（黃領巾）開始，依序完成羚羊、狼、鹿、豹四級，完成該級項目並經評核後頒授。項目下方的「本團細項」可以展開看細節。技能章分服務類、健身類、技巧類。', src: '內容依據中華民國童軍總會〈幼童軍活動進程〉與〈幼童軍技能章合格標準〉；「本團細項」由本團自訂。' },
-    long: '幼童軍分小隊活動。從剛入團開始，依序完成羚羊、狼、鹿、豹四級，也可以挑戰各種技能章。集會有遊戲、繩結、手作、戶外活動，也會出去服務。' },
+    long: '幼童軍分小隊活動。從剛入團開始，依序完成羚羊、狼、鹿、豹四級，也可以挑戰各種技能章。集會有遊戲、繩結、手作、戶外活動，也會出去服務。正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。' },
   { sec: '童軍', name: '童軍', slug: 'scout', ages: '11～15 歲', short: '露營、野炊、繩結，練習自己規劃與領導。',
     prog: { card: '初級、中級、高級、獅級、長城、國花；專科章依興趣挑戰。', badge: '專科章', search: '例如：露營、結繩、急救', intro: '依序完成初級、中級、高級、獅級、長城、國花：童軍從初級開始，行義童軍從高級接著往上（兩個分團共用同一套）。專科章依興趣挑戰。', src: '內容依據中華民國童軍總會〈童軍、行義童軍訓練進程〉與〈童軍、行義童軍專科章考驗標準〉。' },
     long: '童軍的活動由小隊自己分工、自己規劃。露營、野炊、繩結、看地圖、用指北針，都是基本功。進程和專科章，照自己的興趣和能力一個一個拿。' },
@@ -58,8 +67,9 @@ const REG_STEPS = [
     p: '<p>核准後登入，首頁最上面是孩子的卡片，正下方是「<b>下次集會</b>」。<b>不能來的話，按「我要請假」</b>，點名時服務員就會看到；計畫改變，在同一個地方按「取消請假」。更後面的集會要請假、或想看每一場的出席，按「看出席紀錄 ›」。下方分頁「<b>孩子的進度</b>」可以看每一級要做什麼；「章」（徽章）列出孩子已經開始做的章。<b>還沒開始的章，按「看全部技能章與合格標準 ›」到官網看</b>，官網的「進程與技能章」也看得到。</p>', img: [['6-home', '家長首頁'], ['7-progress', '孩子的章與「看全部技能章與合格標準」']] },
   { t: '報名活動', s: '首頁「活動報名」按「報名」，點孩子名字快速帶入後送出',
     p: '<p>首頁的「活動報名」列出可以報名的活動，按「<b>報名</b>」，上方「快速帶入」點孩子的名字就會填好姓名和身分別，一次可以幫全家報名。網站不收款，請照活動頁的「繳費方式」繳費。</p>', img: [['8-event', '活動報名表']] },
-  { t: '我的', s: '「我的」可以新增孩子、改密碼、連結 LINE、登出',
-    p: '<p>「<b>我的</b>」可以新增孩子、修改稱呼與密碼、連結 22 團 LINE 官方帳號（之後在 LINE 傳「進度」「請假」就能查）、看個資說明、登出。</p>', img: [['9-mine', '我的']] },
+  // LINE 官方帳號暫停中（附錄第 122、125 點⑥）：不寫「連結 LINE」；恢復使用時再加回來
+  { t: '我的', s: '「我的」可以新增孩子、改密碼、登出',
+    p: '<p>「<b>我的</b>」可以新增孩子、修改稱呼與密碼、看個資說明、登出。</p>', img: [['9-mine', '我的']] },
 ];
 
 /**
@@ -131,39 +141,72 @@ const WELCOME_CARDS = [
   ['第一次來要準備什麼', '穿方便活動的衣服和運動鞋，帶水壺就可以。制服等決定入團後再準備。家長可以留下來一起看。'],
 ];
 
+/**
+ * 「加入我們」的家長常問（附錄第 128 點）：用家長會問的原句寫，搜尋和 AI 摘要比較會直接引用。
+ * 內容都取自官網已經寫好的說明（年齡、地點、團集會、體驗、加入步驟）；收費和集會頻率等團長提供再加。
+ * 同一份也放進結構化資料 FAQPage，所以答案只用純文字。
+ */
+const JOIN_FAQ = [
+  ['孩子幾歲可以參加童軍？', `5 到 26 歲都可以。依年齡分成${UNITS.map((u) => `${u.name}（${u.ages}）`).join('、')}五個分團；年齡交界的孩子兩個分團都可以選。`],
+  ['團集會在哪裡？', `平常在${PLACE_NOTE}。露營、健行等大活動另外公告時間與地點。`],
+  ['團集會一次多久？日期在哪裡看？', '每次大約兩小時。各分團的日期排在「行事曆」頁。'],
+  ['可以先體驗再決定嗎？', '可以。先帶孩子來參加一兩次團集會，看看孩子喜不喜歡，再決定要不要入團。'],
+  ['家長可以一起來嗎？', '可以，家長可以留下來一起看。第一次來穿方便活動的衣服和運動鞋，帶水壺就可以。'],
+  ['要怎麼報名入團？', '先來體驗，決定入團後在團部系統註冊帳號，填孩子的姓名與分團，等團長審核。審核通過後就能在網站上看進度、請假、報名活動。'],
+];
+
+/** 結構化資料（JSON-LD，附錄第 128 點）：給搜尋引擎與 AI 看的團名、地點、問答。< 換成 \u003c，內容不會提早結束 script */
+const ldJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+/** 首頁的團體資料：別名取自「關於我們」與 FB 粉絲專頁的名稱；FB 網址由發佈時的 tools/site-prerender.js 從後台補上（sameAs） */
+function orgLd() {
+  return { '@context': 'https://schema.org', '@type': 'Organization', name: TEAM_NAME,
+    alternateName: ['崇善童軍北市22團', '崇善童軍團', '童子軍臺北市第二十二團'],
+    url: SITE_URL, logo: SITE_URL + 'web/icons/icon-512.png', image: SITE_URL + 'assets/og-image.png', foundingDate: '1964',
+    description: `臺北市的童軍團，團集會平常在${PLACE_NOTE}。依年齡分成稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。`,
+    location: { '@type': 'Place', name: PLACE, address: { '@type': 'PostalAddress', addressLocality: '北投區', addressRegion: '臺北市', addressCountry: 'TW' } } };
+}
+/** 「加入我們」的問答（和畫面上的家長常問同一份） */
+function faqLd() {
+  return { '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: JOIN_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
+}
+
 /** 載入中的骨架佔位（灰色條狀；「載入中…」留給報讀軟體，fail() 仍認得；讀不到時 site.js 換成錯誤＋重試按鈕） */
 const SKEL = '<div class="skel" role="status"><span class="vh">載入中…</span><i></i><i></i><i></i></div>';
 
 /** 每一頁：id（和後端 OFFICIAL_PAGES 一致，home 一定開）、路徑、標題、描述、內容 */
 function pages() {
-  const unitCards = (root) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.short}</p></a>`).join('')}</div>`;
+  // ages＝false：「加入我們」頁下面有年齡對照表，卡片不再重複寫年齡（2026-12-21 設計審查）
+  const unitCards = (root, ages = true) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b>${ages ? `<small>${u.ages}</small>` : ''}<p>${u.short}</p></a>`).join('')}</div>`;
   const list = [
-    { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。行事曆、公告、活動報名和加入方式都在這裡。',
+    { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：團集會平常在臺北市北投區的' + PLACE_NOTE + '。稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。行事曆、公告、活動報名和加入方式都在這裡。',
+      ld: [orgLd()],
       body: (r) => `<section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1>
 <p id="heroSub">孩子可以先來玩幾次，喜歡再決定入團。</p>
-<div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="about" href="${r}about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
+<div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="hero-link" data-p="about" href="${r}about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
 ${photo(r, 'home-hero')}
 <div class="wrap stack">
-<div class="two">
+<div class="two" id="homeTwo">
 <section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆</h2><div id="homeCal" class="dyn">${SKEL}</div><div id="calDay" class="mcal-day" aria-live="polite" hidden></div><a class="more" href="${r}calendar/">完整行事曆</a></section>
 <section class="card" data-block="news" data-p="news"><h2>最新公告</h2><div id="homeNews" class="dyn">${SKEL}</div><a class="more" href="${r}news/">所有公告</a></section>
 </div>
 <section class="card" data-block="events" data-p="events"><h2>活動報名</h2><div id="homeEvents" class="dyn">${SKEL}</div><a class="more" href="${r}events/">所有活動</a></section>
 <section class="join" data-block="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>歡迎先來體驗一次集會，再決定要不要入團。</p></div><a class="btn" href="${r}join/">看加入方式</a></section>
 <section data-block="links"><div class="links">
-<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="${r}web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="${r}about/">FB 粉絲專頁</a>
+<a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="${r}web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="${r}about/" hidden>FB 粉絲專頁</a>
 </div></section>
 </div>` },
     // 關於我們（附錄第 117 點）：22 團的介紹；分團介紹只放在「加入我們」
-    { id: 'about', dir: 'about', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色與集會。',
+    { id: 'about', dir: 'about', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色，以及在' + PLACE + '的團集會。',
       body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card"><div id="aboutText" class="text dyn">${SKEL}</div></section>
 <section class="card" id="activityCard" hidden><h2>集會時間與地點</h2><div id="activityText" class="text"></div></section>
 <section class="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>五個分團的介紹、年齡與加入方式都在「加入我們」。</p></div><a class="btn" href="${r}join/">看加入我們</a></section></div>` },
-    { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：各分團招收對象、體驗流程、線上申請與聯絡方式。',
+    { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：5 到 26 歲分成五個分團，團集會在' + PLACE_NOTE + '。各分團招收對象、體驗流程、線上申請與家長常問。',
+      ld: [faqLd()],
       body: (r) => `<div class="wrap stack"><section class="card"><h1>加入我們</h1>
 <p>${TEAM_NAME}依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p></section>
 ${photo(r, 'join')}
-<section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">5 歲到 26 歲，分成五個分團。</p>${unitCards(r)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
+<section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">5 歲到 26 歲，分成五個分團。</p>${unitCards(r, false)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
 <section id="welcome"><h2>第一次來體驗</h2><div class="three">
 ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p></div>`).join('\n')}
 </div></section>
@@ -172,11 +215,12 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <div class="note"><p>年齡交界（8 歲、11～12 歲、14～15 歲、17～18 歲）兩個分團都可以。怎麼選：</p>
 <ul><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul></div></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
-<li><b>先聊聊</b>：<span id="joinHow">先和我們聯絡</span>，告訴我們孩子幾歲、讀幾年級，我們幫你找適合的分團。</li>
-<li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。<br><span class="muted">幼童軍正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。</span></li>
+<li><b>先聊聊</b>：<span id="joinHow">團集會時直接找團長（集會時間在「行事曆」頁）</span>，告訴我們孩子幾歲、讀幾年級，我們幫你找適合的分團。</li>
+<li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。</li>
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。</li></ol>
 <p class="cta"><a class="btn p" id="joinSignup" href="${r}web/#signup">註冊新帳號</a><a class="btn s" id="joinLogin" href="${r}web/#login">登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a><a class="btn s" href="${r}join/glossary/">白話小詞典</a></p></section>
+<section class="card" id="joinFaq"><h2>家長常問</h2><dl class="faq">${JOIN_FAQ.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('')}</dl></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
 <section class="card" id="infoCard" hidden><h2>聯絡與集會資訊</h2><dl class="faq" id="infoList"></dl><div id="infoFb"></div></section></div>` },
     // 家長註冊教學（附錄第 113 點）：截圖由 tools/register-shots.js 用虛構資料產生；id 不在官網設定的頁面開關裡，所以一定看得到
@@ -186,7 +230,7 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <p class="note">請準備：孩子的<b>全名</b>（要和團裡登記的一樣）、孩子在哪個分團，以及一組你記得住的帳號和密碼。</p>
 <p class="cta"><a class="btn p" href="${r}web/#signup">開始註冊</a><a class="btn s" href="${r}join/register/print/">列印版（A4，有 QR Code）</a></p></section>
 <section class="card" id="newFamily"><h2>還沒入團的家長</h2>
-<p>孩子還沒加入 22 團的話，請<b>先帶孩子來體驗幾次團集會</b>，和團長聊過、決定入團後，再照下面的步驟註冊。體驗的時間與地點，請先和我們聯絡。</p>
+<p>孩子還沒加入 22 團的話，請<b>先帶孩子來體驗幾次團集會</b>，和團長聊過、決定入團後，再照下面的步驟註冊。體驗的時間在「行事曆」頁，團集會時直接找團長。</p>
 <div id="regContact" class="text" hidden></div>
 <p class="cta"><a class="btn s" href="${r}join/">看加入我們</a></p>
 <p class="note">這份教學（含 A4 列印版）同時給已經在團和剛要加入的家長看，步驟都一樣。</p></section>
@@ -197,7 +241,7 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <dt>有兩個孩子在不同分團？</dt><dd>註冊時按「＋ 再加一位孩子」，每位孩子各選分團，一次申請就好。已經註冊的，到「我的 → 新增孩子」。</dd>
 <dt>從 LINE 點開網站，登入後又被登出？</dt><dd>LINE 裡的瀏覽器有時不會記住登入。按右上角「⋯」→「用預設瀏覽器開啟」，用 Safari 或 Chrome 登入並勾「記住我」（只在自己的手機勾）。</dd>
 <dt>想變成手機桌面上的圖示？</dt><dd>iPhone 用 Safari 打開系統，按下方「分享」→「加入主畫面」；Android 用 Chrome 打開，右上角「⋮」→「安裝應用程式」或「加到主畫面」。</dd>
-<dt>網站會收集哪些資料？</dt><dd>只有帳號、你的稱呼和孩子的姓名與進度紀錄；不收電話、地址、生日、身分證字號。註冊時會先請你看「個資說明」。</dd>
+<dt>網站會收集哪些資料？</dt><dd>你的帳號和稱呼，以及孩子的姓名、分團、小隊、入團日期、進程、出席和請假紀錄。報名活動時，會記下你在報名表填的姓名、身分別和回答。不收孩子的生日、身分證字號、電話、地址。註冊時會先請你看完整的「個資說明」。</dd>
 </dl><p><a class="btn s" href="${r}join/">回加入我們</a></p></section></div>` },
     { id: 'register', dir: 'join/register/print', title: '家長註冊教學（列印版）', desc: TEAM_NAME + '團部系統家長註冊教學的 A4 列印版。',
       body: (r) => `<div class="wrap printsheet"><p class="noprint cta"><button class="btn p" type="button" data-print>列印這一頁</button><a class="btn s" href="${r}join/register/">回圖解教學</a></p>
@@ -207,7 +251,7 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <ol class="a4steps">${REG_STEPS.map((st) => `<li><b>${st.t}</b>：${st.s}</li>`).join('')}</ol>
 <p class="a4note">還沒入團的家長：請先帶孩子來體驗團集會，決定入團後再註冊。已經在團的家長，現在就可以註冊。</p>
 <p class="a4note"><b>團長會在一週內審核，核准後登入就會看到孩子。</b></p>
-<div class="ask"><p>有問題請找：</p></div>
+<div class="ask"><p id="printAsk">有問題請找（請手寫聯絡方式）：</p><div id="printContact" class="text" hidden></div></div>
 <p class="small">忘記密碼請聯絡團長拿「臨時碼」。圖解版：${SITE_URL}join/register/</p></article></div>` },
     // 白話小詞典（附錄第 114 點）：id 不在官網設定的頁面開關裡，所以一定看得到
     { id: 'glossary', dir: 'join/glossary', title: '白話小詞典', desc: TEAM_NAME + '家長常聽到的童軍用語：團集會、小隊、進程（闖關）、技能章、綁定、服務員等。',
@@ -218,10 +262,10 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <dl class="faq" id="glossary">${GLOSSARY.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>
 <p class="cta"><a class="btn s" href="${r}join/">回加入我們</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a></p></section></div>` },
     // 五個分團（附錄第 117 點）：分團只出現在「加入我們」底下，導覽列亮「加入我們」
-    { id: 'units', dir: 'units', title: '五個分團', desc: TEAM_NAME + '的稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團：年齡與特色。',
+    { id: 'units', dir: 'units', title: '五個分團', desc: TEAM_NAME + '的稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團：年齡與特色。團集會在' + PLACE_NOTE + '。',
       body: (r) => `<div class="wrap stack">${crumb(r, [])}<h1>五個分團</h1><p>從 5 歲到 26 歲，依年齡分成五個分團。點分團看介紹、近期集會與公告。</p>
 ${unitCards(r)}${backJoin(r)}</div>` },
-    ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}`,
+    ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}團集會在${PLACE_NOTE}。`,
       body: (r) => `<div class="wrap stack">${crumb(r, [['units/', '五個分團']])}<section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
 <p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" id="unitProg" data-p="progress" href="${r}progress/${u.slug}/${u.prog.badge ? '#badges' : ''}">看這個分團的${u.prog.badge || '進程'}</a></p></section>
 ${photo(r, 'unit-' + u.slug)}
@@ -262,6 +306,11 @@ ${u.prog.ready ? '' : `<section class="card" id="catWip" hidden><h2>內容準備
     { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載（團員與家長登入後使用）。',
       body: (r) => `<div class="wrap stack"><section class="card" id="dlLogin"><h1>下載專區</h1><p>下載專區的表單與文件只給 22 團的團員與家長（含團長、服務員）使用，請先登入團部系統。</p>
 <p class="cta"><a class="btn p" href="${r}web/#downloads">登入後查看</a></p><p class="muted">還沒有帳號：登入畫面按「註冊新帳號」送出申請，團長審核通過後就能使用。</p></section></div>` },
+    // 找不到網頁（2026-12-21 設計審查）：GitHub Pages 遇到不存在的網址會顯示網站根目錄的 404.html。
+    // 網址可能在任何一層，所以連結一律用 SITE_URL 開頭的完整網址（root）；id 不在官網設定的頁面開關裡，一定看得到
+    { id: 'notfound', dir: '', file: '404.html', root: SITE_URL, noindex: true, title: '找不到這一頁', desc: TEAM_NAME + '：找不到這一頁。',
+      body: (r) => `<div class="wrap stack"><section class="card" id="notFound"><h1>找不到這一頁</h1><p>網址可能打錯了，或這一頁已經搬家。從首頁或「加入我們」再找一次。</p>
+<p class="cta"><a class="btn p" href="${r}">回首頁</a><a class="btn s" href="${r}join/">看加入我們</a></p></section></div>` },
   ];
   return list;
 }
@@ -278,7 +327,7 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 
 function render(p) {
   const depth = p.dir ? p.dir.split('/').length : 0;
-  const r = '../'.repeat(depth);
+  const r = p.root || '../'.repeat(depth);
   const title = p.id === 'home' ? p.title : `${p.title}｜${TEAM_NAME}`;
   return `<!doctype html>
 <html lang="zh-Hant" data-theme="A">
@@ -289,7 +338,7 @@ function render(p) {
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 這個檔案由 tools/site-build.js 產生，不要直接改 -->
 <title>${title}</title>
-<meta name="description" content="${p.desc}">
+<meta name="description" content="${p.desc}">${p.noindex ? '\n<meta name="robots" content="noindex">' : ''}
 <link rel="icon" type="image/png" sizes="192x192" href="${r}web/icons/icon-192.png">
 <link rel="apple-touch-icon" href="${r}web/icons/apple-touch-icon.png">
 <meta property="og:type" content="website">
@@ -300,7 +349,8 @@ function render(p) {
 <meta property="og:image" content="${SITE_URL}assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css?v=${assetVer('site.css')}">
+${p.id === 'home' ? verifyMeta() : ''}${(p.ld || []).map((o) => `<script type="application/ld+json" id="${o['@type'] === 'Organization' ? 'ldOrg' : 'ldFaq'}">${ldJson(o)}</script>\n`).join('')}${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css?v=${assetVer('site.css')}">
+<script src="${r}assets/site-text.js?v=${assetVer('site-text.js')}"></script>
 <script src="${r}assets/site.js?v=${assetVer('site.js')}"></script>
 </head>
 <body data-page="${p.id}" data-root="${r}"${p.unit ? ` data-unit="${p.unit}"` : ''}>
@@ -309,7 +359,6 @@ ${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n
 <a class="brand" href="${r}"><b>22</b><span><i>臺北市<wbr>22團</i><i>崇善文教基金會童軍團</i></span></a>
 <button class="menu" type="button" aria-expanded="false" aria-controls="nav">選單</button>
 <nav id="nav">${NAV.map(([id, t, href]) => `<a data-p="${id}" href="${r}${href}"${id === (NAV_OF[p.id] || p.id) ? ` aria-current="${id === p.id && !p.unit ? 'page' : 'true'}"` : ''}>${t}</a>`).join('')}</nav>
-<a class="head-join" href="${r}join/">加入我們</a>
 <a class="login" id="loginBtn" href="${r}web/#login" aria-label="登入，將前往家長系統">登入</a>
 </div></header>
 <main id="main" tabindex="-1">
@@ -318,10 +367,27 @@ ${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n
 ${p.body(r)}
 </div>
 </main>
-<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p></div></footer>
+<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p><p>想像 App 一樣用手機打開：先到<a href="${r}web/#login">團部系統的登入畫面</a>，畫面下方有「把網站放到手機主畫面」的說明。</p></div></footer>
 </body>
 </html>
 `;
+}
+
+/** 搜尋引擎驗證碼的 meta（只放在首頁；格式不對就不放，避免把奇怪的字寫進網頁） */
+function verifyMeta() {
+  const ok = (v) => /^[A-Za-z0-9_-]{8,100}$/.test(v || '');
+  return (ok(SEARCH_VERIFY.google) ? `<meta name="google-site-verification" content="${SEARCH_VERIFY.google}">\n` : '')
+    + (ok(SEARCH_VERIFY.bing) ? `<meta name="msvalidate.01" content="${SEARCH_VERIFY.bing}">\n` : '');
+}
+
+/**
+ * sitemap.xml（附錄第 128 點）：給 Google、Bing 的網頁清單，在 Search Console 提交這個網址。
+ * 不收錄的頁（noindex）、列印版、要登入才能用的下載專區不放。GitHub 專案網站沒辦法放 robots.txt（只能在網域根目錄），所以靠手動提交。
+ */
+const SITEMAP_SKIP = ['join/register/print', 'downloads'];
+function sitemap(list) {
+  const urls = list.filter((p) => !p.noindex && !p.file && SITEMAP_SKIP.indexOf(p.dir) < 0).map((p) => SITE_URL + (p.dir ? p.dir + '/' : ''));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`;
 }
 
 /** 網站根目錄的 favicon.ico（舊瀏覽器、LINE 會直接要這個檔）：把 192 像素的 App 圖示包成 ICO（內含 PNG） */
@@ -345,18 +411,19 @@ function qrProblem() {
 function build(check) {
   const qp = qrProblem() || photoProblem();
   if (qp) { console.error(qp); process.exit(1); }
-  const want = pages().map((p) => [path.join(OUT, p.dir, 'index.html'), render(p)]);
+  const want = pages().map((p) => [path.join(OUT, p.dir, p.file || 'index.html'), render(p)]);
   want.push([path.join(OUT, 'favicon.ico'), faviconIco()]);
+  want.push([path.join(OUT, 'sitemap.xml'), sitemap(pages())]);
   const same = (f, h) => fs.existsSync(f) && (Buffer.isBuffer(h) ? fs.readFileSync(f).equals(h) : fs.readFileSync(f, 'utf8') === h);
   const diff = want.filter(([f, h]) => !same(f, h)).map(([f]) => path.relative(OUT, f));
   if (check) {
     if (diff.length) { console.error('官網頁面和 tools/site-build.js 不一致，請執行 node tools/site-build.js：' + diff.join('、')); process.exit(1); }
-    console.log('官網頁面與產生程式一致（' + (want.length - 1) + ' 頁＋favicon）');
+    console.log('官網頁面與產生程式一致（' + (want.length - 2) + ' 頁＋favicon＋sitemap）');
     return;
   }
   want.forEach(([f, h]) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, h); });
-  console.log('已產生官網 ' + (want.length - 1) + ' 頁＋favicon' + (diff.length ? '（更新：' + diff.join('、') + '）' : '（沒有變動）'));
+  console.log('已產生官網 ' + (want.length - 2) + ' 頁＋favicon＋sitemap' + (diff.length ? '（更新：' + diff.join('、') + '）' : '（沒有變動）'));
 }
 
 if (require.main === module) build(process.argv.includes('--check'));
-module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY, PHOTO_SLOTS, photoFile, photoProblem, WELCOME_CARDS };
+module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY, PHOTO_SLOTS, photoFile, photoProblem, WELCOME_CARDS, JOIN_FAQ, PLACE, PLACE_NOTE, sitemap, SITEMAP_SKIP, SEARCH_VERIFY };

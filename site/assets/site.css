@@ -60,13 +60,19 @@ body.nav-open nav#nav { display: flex; }
 nav#nav a { color: var(--nav-ink); text-decoration: none; font-size: 18px; padding: 10px 4px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 nav#nav a[aria-current="page"], nav#nav a[aria-current="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
 .login { padding: 8px 16px; font-size: 17px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
-/* 頁首「加入我們」：實色主按鈕（深綠底白字，至少 44px 高；用比標題列再深一階的綠，A 主題才看得出是顆按鈕） */
-.head-join { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; font-size: 17px; font-weight: 600; background: #1e3d26; color: #fff; border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
-@media (min-width: 1080px) {
-  .bar { flex-wrap: nowrap; }
+/* 選單項目一律不換行（「關於我們」不會被拆成「關於我／們」）。
+   八個項目＋團名＋兩顆按鈕一排要約 1100px，所以 1200px 以上才攤開，比較窄時收進「選單」按鈕。 */
+nav#nav a { white-space: nowrap; }
+.login { flex: none; }
+@media (min-width: 1200px) {
+  .bar { flex-wrap: nowrap; max-width: 1320px; }
   .menu { display: none; }
-  nav#nav { display: flex; flex-direction: row; width: auto; order: 0; flex: 1; justify-content: center; gap: 4px; }
-  nav#nav a { border: 0; padding: 6px 10px; font-size: 17px; }
+  nav#nav { display: flex; flex-direction: row; width: auto; order: 0; flex: 1 1 auto; min-width: 0; justify-content: center; gap: 0; }
+  nav#nav a { border: 0; padding: 6px 8px; font-size: 16px; }
+}
+@media (min-width: 1360px) {
+  nav#nav { gap: 2px; }
+  nav#nav a { padding: 6px 10px; font-size: 17px; }
 }
 
 /* 大標題 */
@@ -92,12 +98,14 @@ html[data-theme="B"] .hero .cta, html[data-theme="C"] .hero .cta { justify-conte
 .btn.p { background: var(--accent); color: var(--accent-ink); }
 .btn.s { border-color: currentColor; color: var(--brand); background: transparent; }
 .hero .btn.s { color: var(--hero-ink); }
+/* 首頁大圖區的次要入口用文字連結（2026-12-21 設計審查：一個畫面只留一顆主按鈕）；至少 44px 高 */
+.hero .hero-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: 18px; font-weight: 600; color: var(--hero-ink); text-decoration: underline; text-underline-offset: 5px; }
 
 /* 版面 */
 .wrap { max-width: 1080px; margin: auto; padding: 0 16px; }
 .stack { display: grid; gap: 24px; padding-top: 28px; padding-bottom: 32px; }
 .two { display: grid; gap: 24px; }
-@media (min-width: 900px) { .two { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) { .two { grid-template-columns: 1fr 1fr; } .two.solo { grid-template-columns: 1fr; } }
 .card { background: var(--surface); border-radius: var(--radius); padding: 20px; border: 1px solid var(--line); }
 html[data-theme="A"] .card { border: 0; box-shadow: 0 2px 0 var(--line); }
 html[data-theme="C"] h2 { border-bottom: 2px solid var(--brand); padding-bottom: 6px; }
@@ -109,7 +117,8 @@ html[data-theme="C"] h2 { border-bottom: 2px solid var(--brand); padding-bottom:
 @media (min-width: 700px) { .units { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1000px) { .units { grid-template-columns: repeat(5, 1fr); } }
 .unit { display: block; padding: 16px; background: var(--surface); text-decoration: none; border-radius: var(--radius); border: 1px solid var(--line); border-top: 8px solid var(--c); }
-.unit b { display: block; font-size: 21px; color: var(--c); }
+/* 分團名稱用深綠字，分團顏色只留在卡片頂端的色條（2026-12-21 設計審查：強調色只留一個） */
+.unit b { display: block; font-size: 21px; color: var(--brand); }
 .unit small { font-size: 16px; color: var(--muted); }
 .unit p { margin: 6px 0 0; font-size: 17px; }
 /* 晉級說明頁的分團卡片：右下角「看詳細 ›」；點按／鍵盤焦點時加框線變化 */
@@ -388,7 +397,6 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
   .bar { gap: 6px; }
   .brand { flex: 1 1 0; }
   .brand span i { white-space: normal; word-break: keep-all; }
-  .head-join { padding: 6px 12px; }
 }
 
 /* 手機標題列（2026-12-11 團長說手機版標題列有點擠）：520px 以下「選單」改成三條線圖示（報讀軟體仍讀「選單」），
@@ -397,7 +405,6 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
   .bar { gap: 6px; padding-left: 12px; padding-right: 12px; }
   .bar .menu { display: inline-grid; place-items: center; width: 44px; padding: 0; font-size: 0; border-radius: 8px; }
   .bar .menu::before { content: ''; display: block; width: 20px; height: 14px; background: linear-gradient(currentColor, currentColor) top / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) bottom / 100% 2px no-repeat; }
-  .head-join { padding: 6px 12px; font-size: 16px; }
   .bar .login { padding: 6px 12px; font-size: 16px; }
 }
 

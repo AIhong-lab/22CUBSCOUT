@@ -51,13 +51,14 @@ test('官網：副標、加入的四個步驟、第一次來體驗（在加入�
   assert.match(join, /<section id="welcome"><h2>第一次來體驗<\/h2>/);
   WELCOME_CARDS.forEach(([t]) => assert.ok(join.includes(`<h3>${t}</h3>`), t));
   assert.equal(join.split('<div class="card wcard">').length - 1, 2);
-  ['先聊聊</b>：<span id="joinHow">先和我們聯絡</span>，告訴我們孩子幾歲、讀幾年級，我們幫你找適合的分團。', '來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。',
+  ['先聊聊</b>：<span id="joinHow">團集會時直接找團長（集會時間在「行事曆」頁）</span>，告訴我們孩子幾歲、讀幾年級，我們幫你找適合的分團。', '來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。',
     '線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。', '正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。'].forEach((t) => assert.ok(join.includes(t), t));
   assert.match(join, /id="joinSignup" href="\.\.\/web\/#signup">註冊新帳號<\/a><a class="btn s" id="joinLogin" href="\.\.\/web\/#login">登入<\/a>/, '登入、註冊拆成兩顆');
   assert.ok(siteJs.includes('花絮整理中，下次活動後會放上來。'));
   assert.match(siteCss, /\.hero h1 \{ text-wrap: balance; \}/);
   assert.match(siteCss, /@media \(max-width: 699px\) \{ \.hero h1 \{ font-size: 28px; \} \}/, '首頁大圖區縮小（附錄第 120 點）');
-  assert.match(siteJs, /`<h2>\$\{esc\(head\)\}<\/h2>`/, '長文字的小標是真正的 h2');
+  // 附錄第 128 點起長文字的畫法在 site-text.js（和發佈時寫進網頁的程式共用）
+  assert.match(fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site-text.js'), 'utf8'), /`<h2>\$\{esc\(head\)\}<\/h2>`/, '長文字的小標是真正的 h2');
 });
 
 test('照片版位：沒有圖就整塊不出現；登入頁橫幅和檔案一致', () => {

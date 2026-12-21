@@ -1474,6 +1474,8 @@ var Logic = (function () {
     s = clean(s);
     if (!s) return { ok: false, error: '請填寫稱呼，例如「王小明媽媽」' };
     if (s.length > 30) return { ok: false, error: '稱呼最多 30 個字' };
+    // 附錄第 125 點③：這幾個符號開頭會被試算表當成公式
+    if (/^[=+\-@]/.test(s)) return { ok: false, error: '稱呼不能用「=」「+」「-」「@」開頭' };
     return { ok: true };
   }
 

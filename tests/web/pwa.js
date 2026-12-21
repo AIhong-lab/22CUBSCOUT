@@ -77,7 +77,7 @@ let htmlDelay = 0;
   await page.locator('#homeQuick').waitFor();
   assert.ok(Date.now() - tSlow < 2000, '網路很慢時應立刻打開手機裡的網頁');
   htmlDelay = 0;
-  assert.deepEqual(await page.evaluate(() => caches.keys()), ['22cub-v3'], '舊版快取清掉，只剩這一版');
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ['22cub-v4'], '舊版快取清掉，只剩這一版');
 
   // 網站更新了：先開手機裡的舊版，背景下載到新版後提示「網站有新版本」，按了就換成新版
   html = html.replace(/<title>[^<]*<\/title>/, (t) => t + '<meta name="x-test" content="new">');

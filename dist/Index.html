@@ -25,6 +25,23 @@
 <meta name="apple-mobile-web-app-title" content="22團">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>臺北市22團崇善文教基金會童軍團</title>
+<script>
+// 分團點名專用網址（SPEC 附錄第 127 點）：web/?roll=cub 這種網址加到主畫面時，用那個分團的名稱與 manifest，
+// 從圖示打開就直接進那個分團今天的點名（start() 讀 window.__rollApp）。由 GAS 提供時沒有作用。
+(function () {
+  try {
+    var m = /[?&]roll=(beaver|cub|scout|venture|rover)(?:&|$)/.exec(location.search);
+    if (!m) return;
+    var SEC = { beaver: ['稚齡', '稚齡童軍'], cub: ['小狼', '幼童軍'], scout: ['童軍', '童軍'], venture: ['行義', '行義童軍'], rover: ['羅浮', '羅浮童軍'] }[m[1]];
+    var mf = document.querySelector('link[rel=manifest]');
+    if (mf) mf.setAttribute('href', 'manifest-roll-' + m[1] + '.json');
+    var ti = document.querySelector('meta[name=apple-mobile-web-app-title]');
+    if (ti) ti.setAttribute('content', SEC[1] + '點名');
+    document.title = '22團 ' + SEC[1] + '點名';
+    window.__rollApp = SEC[0];
+  } catch (e) { /* 讀不到就照一般網址 */ }
+})();
+</script>
 <script id="boot"></script>
 <script>
 'use strict';
@@ -932,7 +949,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-17b';
+const APP_VERSION = '2026-12-21a';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -1434,8 +1451,9 @@ const lineTipHtml = () => (IN_LINE ? '<div class="msg warn" id="lineTip">你正�
 const isStandalone = () => { try { return !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { return false; } };
 /** 「加入主畫面」說明；已經從主畫面打開、或由 GAS 提供時不顯示 */
 const homeTipHtml = () => (IN_GAS || isStandalone() ? '' : `<details class="tipbox" id="a2hs"><summary>把網站放到手機主畫面（像 App 一樣打開）</summary>
-  <p><b>iPhone（Safari）</b>：按下方的「分享」（方框加向上箭頭）→ 往下找「加入主畫面」→「新增」。</p>
-  <p><b>Android（Chrome）</b>：按右上角「⋮」→「加到主畫面」或「安裝應用程式」。</p>
+  <p><b>iPhone（Safari）</b>：按「分享」（方框加向上箭頭；新版 iOS 要先按網址列旁的「⋯」才看得到）→ 往下找「加入主畫面」→「新增」。</p>
+  <p><b>Android（Chrome）</b>：按右上角「⋮」→「加到主畫面」或「安裝應用程式」→「安裝」。</p>
+  <p>加好後桌面會多一個團徽圖示，名稱是「22團」，點開就是全螢幕。iPhone 從圖示打開要再登入一次，登入時勾「記住我」，之後就不用每次輸入。</p>
   ${IN_LINE ? '<p>在 LINE 裡面不能加入主畫面，請先用上面的方法改用預設瀏覽器打開。</p>' : ''}</details>`);
 /** 有未儲存資料的頁面設定這個函式；回傳 false 表示使用者選擇留下 */
 let leaveGuard = null;
@@ -1487,9 +1505,13 @@ function confetti() {
     setTimeout(() => c.remove(), 2000);
   }
 }
+/** CSV 防公式（附錄第 125 點②）：文字開頭是 = + - @ 或 Tab、換行時前面加 '，用 Excel 打開不會被當成公式執行。數字（含負數）和只有一個「-」照舊 */
+const csvSafe = (v) => { if (v == null) return ''; const t = String(v); return typeof v !== 'number' && t !== '-' && /^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t) ? "'" + t : t; };
+/** 匯入時拿掉匯出加上的 '（只拿掉後面接 = + - @ 的） */
+const unguardCell = (t) => (/^'[=+\-@\t\r]/.test(t) ? t.slice(1) : t);
 /** 下載 CSV（Excel 可開；加 BOM 讓中文不亂碼） */
 function downloadCsv(filename, rows) {
-  const csv = rows.map((r) => r.map((v) => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(',')).join('\r\n');
+  const csv = rows.map((r) => r.map((v) => { const t = csvSafe(v); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = filename; document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
@@ -1504,7 +1526,7 @@ function parseTable(text) {
   const sep = first.includes('\t') ? '\t' : first.includes(',') ? ',' : first.includes('，') ? '，' : /\s/.test(first.trim()) ? ' ' : ',';
   const rows = [];
   let row = [], cell = '', q = false;
-  const pushCell = () => { row.push(cell.trim()); cell = ''; };
+  const pushCell = () => { row.push(unguardCell(cell.trim())); cell = ''; };
   const pushRow = () => { pushCell(); if (row.some((x) => x !== '')) rows.push(row); row = []; };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -2281,6 +2303,12 @@ function dropDraftPw(screen) {
 }
 function draftInto(ctx) { SIGNUP_DRAFT_KEYS.forEach((k) => { if (signupDraft[k] !== undefined) ctx[k] = signupDraft[k]; }); return ctx; }
 /** 把表單目前的內容記下來（孩子的空白列也記，回來時列數一樣） */
+/** 註冊防機器人（附錄第 125 點①）：人看不到、也用 Tab 鍵選不到的欄位；只有自動填表的程式會填 */
+const honeypotHtml = () => `<div style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden" aria-hidden="true"><label for="hpw">網站（請留空）</label><input id="hpw" name="website" type="text" tabindex="-1" autocomplete="off" value=""></div>`;
+/** 打開註冊表單時領一張註冊票（附錄第 125 點①）。後端還沒更新、不認得這個動作時領不到也沒關係（舊版後端不檢查） */
+function fetchSignupTicket(ctx) {
+  apiRaw('signupTicket').then((r) => { ctx.signupTicket = r && r.ticket; }).catch(() => {});
+}
 function keepDraft(form, ctx) {
   const v = (n) => { const el = form.querySelector(`[name=${n}]`); return el ? (el.type === 'checkbox' ? el.checked : el.value) : undefined; };
   const d = {};
@@ -2380,6 +2408,7 @@ const childSecsOf = (root) => $$('.kid-row', root).filter((r) => $('input[name=c
 function renderSignup2(ctx) {
   scrollTop();
   draftInto(ctx);
+  fetchSignupTicket(ctx);
   if (ctx.identity === '羅浮本人') return renderSignupRover(ctx);
   const parent = ctx.identity === '家長';
   const withKids = parent || ctx.withKids;
@@ -2404,6 +2433,7 @@ function renderSignup2(ctx) {
         <label for="p">密碼（至少 8 個字）</label><input id="p" name="password" type="password" autocomplete="new-password" value="${esc(ctx.password || '')}" required>
         <label for="p2">再輸入一次密碼</label><input id="p2" name="password2" type="password" autocomplete="new-password" value="${esc(ctx.password2 !== undefined ? ctx.password2 : ctx.password || '')}" required>
         ${rememberHtml(ctx.remember)}
+        ${honeypotHtml()}
         <p class="muted small" id="su2note" ${withKids ? 'hidden' : ''}>沒有填孩子就不需要看個資說明，按下面的按鈕就直接送出申請。</p>
         <button class="btn" type="submit" id="su2go">${withKids ? '下一步' : '送出申請'}</button>
         <div class="out"></div>
@@ -2440,7 +2470,7 @@ function renderSignup2(ctx) {
     }
     const uc = await api('usernameCheck', { username: fd.get('username').trim() });
     if (uc.available === false) return bad(out, uc.message, $('#u')); // null＝暫時不能先檢查（限速），送出時後端會再確認，照常往下一步
-    const next = Object.assign({}, ctx, { withKids: !!fd.get('withKids'), childNames: kids, childSections: kids.length ? childSecsOf(form) : [], staffSection: parent ? undefined : fd.get('staffSection'), username: fd.get('username').trim(), password: fd.get('password'), nickname: fd.get('nickname').trim(), remember: !!fd.get('remember') });
+    const next = Object.assign({}, ctx, { withKids: !!fd.get('withKids'), childNames: kids, childSections: kids.length ? childSecsOf(form) : [], staffSection: parent ? undefined : fd.get('staffSection'), username: fd.get('username').trim(), password: fd.get('password'), nickname: fd.get('nickname').trim(), remember: !!fd.get('remember'), website: fd.get('website') || '' });
     if (!kids.length) return doSignup(next);
     if (!next.consent) next.consent = await signupConsent('');
     renderSignup3(next);
@@ -2461,6 +2491,7 @@ function renderSignupRover(ctx) {
         <label for="p">密碼（至少 8 個字）</label><input id="p" name="password" type="password" autocomplete="new-password" value="${esc(ctx.password || '')}" required>
         <label for="p2">再輸入一次密碼</label><input id="p2" name="password2" type="password" autocomplete="new-password" value="${esc(ctx.password2 !== undefined ? ctx.password2 : ctx.password || '')}" required>
         ${rememberHtml(ctx.remember)}
+        ${honeypotHtml()}
         <button class="btn" type="submit">下一步：看個資說明</button>
         <div class="out"></div>
       </form>
@@ -2478,7 +2509,7 @@ function renderSignupRover(ctx) {
     const uc = await api('usernameCheck', { username: fd.get('username').trim() });
     if (uc.available === false) return bad(out, uc.message, $('#u')); // null＝暫時不能先檢查（限速），送出時後端會再確認，照常往下一步
     const name = fd.get('selfName').trim();
-    const next = Object.assign({}, ctx, { selfName: name, nickname: name, username: fd.get('username').trim(), password: fd.get('password'), remember: !!fd.get('remember'), consent: c });
+    const next = Object.assign({}, ctx, { selfName: name, nickname: name, username: fd.get('username').trim(), password: fd.get('password'), remember: !!fd.get('remember'), consent: c, website: fd.get('website') || '' });
     renderSignup3(next);
   });
 }
@@ -2510,7 +2541,7 @@ function renderSignup3(ctx) {
 async function doSignup(ctx) {
   try {
     const r = await api('register', { identity: ctx.identity, selfName: ctx.selfName, childNames: ctx.childNames, childSections: ctx.childSections, staffSection: ctx.staffSection, username: ctx.username, password: ctx.password,
-      nickname: ctx.nickname, remember: ctx.remember, consentVersion: ctx.consent ? ctx.consent.version : undefined });
+      nickname: ctx.nickname, remember: ctx.remember, consentVersion: ctx.consent ? ctx.consent.version : undefined, signupTicket: ctx.signupTicket, website: ctx.website });
     signupDraft = {};
     store.set('token', r.token, ctx.remember);
     await start();
@@ -2663,6 +2694,23 @@ const pendingRoll = {
   clear() { try { sessionStorage.removeItem('pendingRoll'); } catch (e) {} },
 };
 
+/** 現在是不是分團點名專用網址 web/?roll=cub（附錄第 127 點；頁首小程式設的 window.__rollApp）；回傳分團或空字串 */
+const rollAppSec = () => (!IN_GAS && SECTIONS.includes(window.__rollApp) ? window.__rollApp : '');
+/**
+ * 點名頁下方「把○○點名放到手機主畫面」（附錄第 127 點）。已經從主畫面打開、由 GAS 提供、沒有網路時不顯示。
+ * 專用網址只帶分團代號，不帶任何人的資料；打開後一樣要登入、一樣看後端給的權限。
+ */
+const rollTipHtml = (sec) => {
+  if (IN_GAS || isStandalone() || !SEC_INFO[sec]) return '';
+  const full = secFull(sec), here = rollAppSec() === sec;
+  return `<details class="tipbox" id="rollA2hs"><summary>把${esc(full)}點名放到手機主畫面</summary>
+  <p>加好後，團集會時一按「${esc(full)}點名」圖示，就直接打開${esc(full)}今天的點名。</p>
+  <p>1. ${here ? '這一頁已經是點名專用網址，直接做第 2 步。' : `先<a href="./?roll=${SEC_INFO[sec].slug}" id="rollAppLink">打開${esc(full)}點名專用網址</a>，再做第 2 步。`}</p>
+  <p>2. <b>iPhone（Safari）</b>：按「分享」（新版 iOS 要先按網址列旁的「⋯」）→「加入主畫面」→「新增」。<b>Android（Chrome）</b>：按右上角「⋮」→「加到主畫面」或「安裝應用程式」。</p>
+  <p>3. 第一次從圖示打開要登入一次，勾「記住我」，之後就不用每次輸入。兼任幾個分團，就照這樣各加一個。</p>
+  ${IN_LINE ? '<p>在 LINE 裡面不能加入主畫面，請先用手機的預設瀏覽器打開。</p>' : ''}</details>`;
+};
+
 /**
  * 離線點名（附錄第 86 點）：
  * - 有網路時打開點名頁，會把「登入身分、集會清單、那一場的名單」記在這台手機（rollCache）。
@@ -2717,6 +2765,13 @@ async function start() {
     try { pendingRoll.set(decodeURIComponent(rm[1])); } catch (e) {}
     setHash('');
     if (!store.get('token')) return renderLogin({ notice: '請先登入，登入後會直接打開點名畫面。' });
+  }
+  // 分團點名專用網址 web/?roll=cub（附錄第 127 點）：每次打開都直接進那個分團今天的點名。
+  // 網址的 ?roll= 留著不拿掉：iPhone 加到主畫面時記的是當下網址。沒有團長、服務員身分的人照常進家長畫面。
+  const rollApp = rollAppSec();
+  if (rollApp && !rm) {
+    pendingRoll.set(',' + rollApp);
+    if (!store.get('token')) return renderLogin({ notice: `請先登入，登入後會直接打開${secFull(rollApp)}的點名畫面。` });
   }
   const am = /^#award=(.+)$/.exec(h);
   if (am) {
@@ -4811,7 +4866,8 @@ const ADMIN_PAGES = {
         <div id="rows"></div>
         <div class="savebar"><div class="muted small" id="sum"></div><button class="btn green" id="save">儲存點名</button></div>
         <div class="row-flex">${secHasProgress() ? '<button class="linkbtn" id="rollPlan">這次要做的項目</button>' : ''}${isLeader() ? '<button class="linkbtn" id="cal">管理行事曆</button>' : ''}</div>
-        <div id="afterRoll"></div></section>
+        <div id="afterRoll"></div>
+        ${off ? '' : rollTipHtml(state.section)}</section>
       <section class="card" id="honorRoll" hidden></section>`;
     const inView = (c) => (squad === '全團' || c.squad === squad) && (!onlyReg || c.registered);
     const draw = () => {
@@ -6070,7 +6126,7 @@ const ADMIN_PAGES = {
         s.assistants.forEach((x) => lines.push([s.fullName, String(s.activeCubs), x.title || '服務員', x.name, x.username, x.lineLinked ? '已綁定' : '未綁定']));
         if (!s.leaders.length && !s.assistants.length) lines.push([s.fullName, String(s.activeCubs), '（尚無幹部）', '', '', '']);
       });
-      const csv = '\ufeff' + lines.map((r) => r.map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      const csv = '\ufeff' + lines.map((r) => r.map((v) => '"' + csvSafe(v || '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       a.download = '22團_交接清冊_' + new Date().toISOString().slice(0, 10) + '.csv';

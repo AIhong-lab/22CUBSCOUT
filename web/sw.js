@@ -8,7 +8,7 @@
  * - 後端版本提醒看的是這份網頁裡的 APP_VERSION 和登入後 API 的 serverVersion，不靠這裡判斷。
  * - 改了這個檔案要把 VERSION 加 1，舊快取才會清掉（activate 時刪掉其他版本的 22cub- 快取）。
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = '22cub-' + VERSION;
 const SHELL = ['./', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
