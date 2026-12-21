@@ -8,6 +8,15 @@
 const TEAM_NAME = '臺北市22團崇善文教基金會童軍團';
 /** 網站根目錄網址（分享到 LINE、FB 時的預覽圖要完整網址）；搬家時由 tools/move-site.js 一起換（附錄第 104、106 點） */
 const SITE_URL = 'https://aihong-lab.github.io/22CUBSCOUT/';
+/** 團集會的地點（附錄第 128 點）：寫進每一頁的說明、「加入我們」的家長常問與結構化資料，讓搜尋和 AI 對得上「北投」。
+ *  地點有變時只改這裡，再 npm run build */
+const PLACE = '北投樹屋';
+const PLACE_NOTE = '北投樹屋（近捷運北投站）';
+/**
+ * 搜尋引擎驗證碼（附錄第 128 點）：團長在 Google Search Console／Bing Webmaster Tools 選「HTML 標記」驗證時，
+ * 把 content="…" 引號裡那串填在這裡，npm run build 後首頁會多一行 meta。只能是英數字、底線、減號。空白＝不放。
+ */
+const SEARCH_VERIFY = { google: '', bing: '' };
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -132,6 +141,36 @@ const WELCOME_CARDS = [
   ['第一次來要準備什麼', '穿方便活動的衣服和運動鞋，帶水壺就可以。制服等決定入團後再準備。家長可以留下來一起看。'],
 ];
 
+/**
+ * 「加入我們」的家長常問（附錄第 128 點）：用家長會問的原句寫，搜尋和 AI 摘要比較會直接引用。
+ * 內容都取自官網已經寫好的說明（年齡、地點、團集會、體驗、加入步驟）；收費和集會頻率等團長提供再加。
+ * 同一份也放進結構化資料 FAQPage，所以答案只用純文字。
+ */
+const JOIN_FAQ = [
+  ['孩子幾歲可以參加童軍？', `5 到 26 歲都可以。依年齡分成${UNITS.map((u) => `${u.name}（${u.ages}）`).join('、')}五個分團；年齡交界的孩子兩個分團都可以選。`],
+  ['團集會在哪裡？', `平常在${PLACE_NOTE}。露營、健行等大活動另外公告時間與地點。`],
+  ['團集會一次多久？日期在哪裡看？', '每次大約兩小時。各分團的日期排在「行事曆」頁。'],
+  ['可以先體驗再決定嗎？', '可以。先帶孩子來參加一兩次團集會，看看孩子喜不喜歡，再決定要不要入團。'],
+  ['家長可以一起來嗎？', '可以，家長可以留下來一起看。第一次來穿方便活動的衣服和運動鞋，帶水壺就可以。'],
+  ['要怎麼報名入團？', '先來體驗，決定入團後在團部系統註冊帳號，填孩子的姓名與分團，等團長審核。審核通過後就能在網站上看進度、請假、報名活動。'],
+];
+
+/** 結構化資料（JSON-LD，附錄第 128 點）：給搜尋引擎與 AI 看的團名、地點、問答。< 換成 \u003c，內容不會提早結束 script */
+const ldJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+/** 首頁的團體資料：別名取自「關於我們」與 FB 粉絲專頁的名稱；FB 網址由發佈時的 tools/site-prerender.js 從後台補上（sameAs） */
+function orgLd() {
+  return { '@context': 'https://schema.org', '@type': 'Organization', name: TEAM_NAME,
+    alternateName: ['崇善童軍北市22團', '崇善童軍團', '童子軍臺北市第二十二團'],
+    url: SITE_URL, logo: SITE_URL + 'web/icons/icon-512.png', image: SITE_URL + 'assets/og-image.png', foundingDate: '1964',
+    description: `臺北市的童軍團，團集會平常在${PLACE_NOTE}。依年齡分成稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。`,
+    location: { '@type': 'Place', name: PLACE, address: { '@type': 'PostalAddress', addressLocality: '北投區', addressRegion: '臺北市', addressCountry: 'TW' } } };
+}
+/** 「加入我們」的問答（和畫面上的家長常問同一份） */
+function faqLd() {
+  return { '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: JOIN_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
+}
+
 /** 載入中的骨架佔位（灰色條狀；「載入中…」留給報讀軟體，fail() 仍認得；讀不到時 site.js 換成錯誤＋重試按鈕） */
 const SKEL = '<div class="skel" role="status"><span class="vh">載入中…</span><i></i><i></i><i></i></div>';
 
@@ -140,7 +179,8 @@ function pages() {
   // ages＝false：「加入我們」頁下面有年齡對照表，卡片不再重複寫年齡（2026-12-21 設計審查）
   const unitCards = (root, ages = true) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b>${ages ? `<small>${u.ages}</small>` : ''}<p>${u.short}</p></a>`).join('')}</div>`;
   const list = [
-    { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。行事曆、公告、活動報名和加入方式都在這裡。',
+    { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：團集會平常在臺北市北投區的' + PLACE_NOTE + '。稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。行事曆、公告、活動報名和加入方式都在這裡。',
+      ld: [orgLd()],
       body: (r) => `<section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1>
 <p id="heroSub">孩子可以先來玩幾次，喜歡再決定入團。</p>
 <div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="hero-link" data-p="about" href="${r}about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
@@ -157,11 +197,12 @@ ${photo(r, 'home-hero')}
 </div></section>
 </div>` },
     // 關於我們（附錄第 117 點）：22 團的介紹；分團介紹只放在「加入我們」
-    { id: 'about', dir: 'about', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色與集會。',
+    { id: 'about', dir: 'about', title: '關於我們', desc: '認識' + TEAM_NAME + '：團的由來、特色，以及在' + PLACE + '的團集會。',
       body: (r) => `<div class="wrap stack"><h1>關於我們</h1><section class="card"><div id="aboutText" class="text dyn">${SKEL}</div></section>
 <section class="card" id="activityCard" hidden><h2>集會時間與地點</h2><div id="activityText" class="text"></div></section>
 <section class="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>五個分團的介紹、年齡與加入方式都在「加入我們」。</p></div><a class="btn" href="${r}join/">看加入我們</a></section></div>` },
-    { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：各分團招收對象、體驗流程、線上申請與聯絡方式。',
+    { id: 'join', dir: 'join', title: '加入我們', desc: '如何加入' + TEAM_NAME + '：5 到 26 歲分成五個分團，團集會在' + PLACE_NOTE + '。各分團招收對象、體驗流程、線上申請與家長常問。',
+      ld: [faqLd()],
       body: (r) => `<div class="wrap stack"><section class="card"><h1>加入我們</h1>
 <p>${TEAM_NAME}依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p></section>
 ${photo(r, 'join')}
@@ -179,6 +220,7 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。</li></ol>
 <p class="cta"><a class="btn p" id="joinSignup" href="${r}web/#signup">註冊新帳號</a><a class="btn s" id="joinLogin" href="${r}web/#login">登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a><a class="btn s" href="${r}join/glossary/">白話小詞典</a></p></section>
+<section class="card" id="joinFaq"><h2>家長常問</h2><dl class="faq">${JOIN_FAQ.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('')}</dl></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
 <section class="card" id="infoCard" hidden><h2>聯絡與集會資訊</h2><dl class="faq" id="infoList"></dl><div id="infoFb"></div></section></div>` },
     // 家長註冊教學（附錄第 113 點）：截圖由 tools/register-shots.js 用虛構資料產生；id 不在官網設定的頁面開關裡，所以一定看得到
@@ -220,10 +262,10 @@ ${REG_STEPS.map((st, i) => `<section class="card regstep"><h2>${i + 1}. ${st.t}<
 <dl class="faq" id="glossary">${GLOSSARY.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>
 <p class="cta"><a class="btn s" href="${r}join/">回加入我們</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a></p></section></div>` },
     // 五個分團（附錄第 117 點）：分團只出現在「加入我們」底下，導覽列亮「加入我們」
-    { id: 'units', dir: 'units', title: '五個分團', desc: TEAM_NAME + '的稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團：年齡與特色。',
+    { id: 'units', dir: 'units', title: '五個分團', desc: TEAM_NAME + '的稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團：年齡與特色。團集會在' + PLACE_NOTE + '。',
       body: (r) => `<div class="wrap stack">${crumb(r, [])}<h1>五個分團</h1><p>從 5 歲到 26 歲，依年齡分成五個分團。點分團看介紹、近期集會與公告。</p>
 ${unitCards(r)}${backJoin(r)}</div>` },
-    ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}`,
+    ...UNITS.map((u) => ({ id: 'units', unit: u.sec, dir: 'units/' + u.slug, title: u.name, desc: `${TEAM_NAME}的${u.name}（${u.ages}）：${u.short}團集會在${PLACE_NOTE}。`,
       body: (r) => `<div class="wrap stack">${crumb(r, [['units/', '五個分團']])}<section class="card u-${u.slug} unit-head"><h1>${u.name}</h1><p class="ages">${u.ages}</p><p>${u.long}</p>
 <p class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" id="unitProg" data-p="progress" href="${r}progress/${u.slug}/${u.prog.badge ? '#badges' : ''}">看這個分團的${u.prog.badge || '進程'}</a></p></section>
 ${photo(r, 'unit-' + u.slug)}
@@ -303,7 +345,8 @@ function render(p) {
 <meta property="og:image" content="${SITE_URL}assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css?v=${assetVer('site.css')}">
+${p.id === 'home' ? verifyMeta() : ''}${(p.ld || []).map((o) => `<script type="application/ld+json" id="${o['@type'] === 'Organization' ? 'ldOrg' : 'ldFaq'}">${ldJson(o)}</script>\n`).join('')}${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n` : ''}<link rel="stylesheet" href="${r}assets/site.css?v=${assetVer('site.css')}">
+<script src="${r}assets/site-text.js?v=${assetVer('site-text.js')}"></script>
 <script src="${r}assets/site.js?v=${assetVer('site.js')}"></script>
 </head>
 <body data-page="${p.id}" data-root="${r}"${p.unit ? ` data-unit="${p.unit}"` : ''}>
@@ -324,6 +367,23 @@ ${p.body(r)}
 </body>
 </html>
 `;
+}
+
+/** 搜尋引擎驗證碼的 meta（只放在首頁；格式不對就不放，避免把奇怪的字寫進網頁） */
+function verifyMeta() {
+  const ok = (v) => /^[A-Za-z0-9_-]{8,100}$/.test(v || '');
+  return (ok(SEARCH_VERIFY.google) ? `<meta name="google-site-verification" content="${SEARCH_VERIFY.google}">\n` : '')
+    + (ok(SEARCH_VERIFY.bing) ? `<meta name="msvalidate.01" content="${SEARCH_VERIFY.bing}">\n` : '');
+}
+
+/**
+ * sitemap.xml（附錄第 128 點）：給 Google、Bing 的網頁清單，在 Search Console 提交這個網址。
+ * 不收錄的頁（noindex）、列印版、要登入才能用的下載專區不放。GitHub 專案網站沒辦法放 robots.txt（只能在網域根目錄），所以靠手動提交。
+ */
+const SITEMAP_SKIP = ['join/register/print', 'downloads'];
+function sitemap(list) {
+  const urls = list.filter((p) => !p.noindex && !p.file && SITEMAP_SKIP.indexOf(p.dir) < 0).map((p) => SITE_URL + (p.dir ? p.dir + '/' : ''));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`;
 }
 
 /** 網站根目錄的 favicon.ico（舊瀏覽器、LINE 會直接要這個檔）：把 192 像素的 App 圖示包成 ICO（內含 PNG） */
@@ -349,16 +409,17 @@ function build(check) {
   if (qp) { console.error(qp); process.exit(1); }
   const want = pages().map((p) => [path.join(OUT, p.dir, p.file || 'index.html'), render(p)]);
   want.push([path.join(OUT, 'favicon.ico'), faviconIco()]);
+  want.push([path.join(OUT, 'sitemap.xml'), sitemap(pages())]);
   const same = (f, h) => fs.existsSync(f) && (Buffer.isBuffer(h) ? fs.readFileSync(f).equals(h) : fs.readFileSync(f, 'utf8') === h);
   const diff = want.filter(([f, h]) => !same(f, h)).map(([f]) => path.relative(OUT, f));
   if (check) {
     if (diff.length) { console.error('官網頁面和 tools/site-build.js 不一致，請執行 node tools/site-build.js：' + diff.join('、')); process.exit(1); }
-    console.log('官網頁面與產生程式一致（' + (want.length - 1) + ' 頁＋favicon）');
+    console.log('官網頁面與產生程式一致（' + (want.length - 2) + ' 頁＋favicon＋sitemap）');
     return;
   }
   want.forEach(([f, h]) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, h); });
-  console.log('已產生官網 ' + (want.length - 1) + ' 頁＋favicon' + (diff.length ? '（更新：' + diff.join('、') + '）' : '（沒有變動）'));
+  console.log('已產生官網 ' + (want.length - 2) + ' 頁＋favicon＋sitemap' + (diff.length ? '（更新：' + diff.join('、') + '）' : '（沒有變動）'));
 }
 
 if (require.main === module) build(process.argv.includes('--check'));
-module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY, PHOTO_SLOTS, photoFile, photoProblem, WELCOME_CARDS };
+module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY, PHOTO_SLOTS, photoFile, photoProblem, WELCOME_CARDS, JOIN_FAQ, PLACE, PLACE_NOTE, sitemap, SITEMAP_SKIP, SEARCH_VERIFY };
