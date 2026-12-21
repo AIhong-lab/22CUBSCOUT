@@ -333,6 +333,13 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     } else if ($('#homeCal')) mountMonth($('#homeCal'), meetEntries(meetings), today, { max: 5, none: '這個月沒有排定的集會。' });
     set('#homeNews', newsRows(notices.slice(0, 5)) || empty(NO_NOTICE));
     set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty(NO_EVENT)) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名前請先登入團部系統。第一次來？先註冊一個帳號，大約 3 分鐘。</p>' : ''));
+    // 首頁不放空的區塊（2026-12-21 設計審查）：沒有公告、沒有報名中的活動時整張卡藏起來（公佈欄、活動報名頁照舊寫「目前沒有…」）；
+    // 公告藏起來時行事曆佔滿一整列。官網設定關掉的區塊（data-block）照舊由 applyConfig 決定
+    const hideEmpty = (sel, none) => { const el = $(sel), card = el && el.closest('section'); if (!card) return; if (none) { card.hidden = true; card.dataset.empty = '1'; } else if (card.dataset.empty) { delete card.dataset.empty; if (!o) card.hidden = false; } };
+    hideEmpty('#homeNews', !notices.length);
+    hideEmpty('#homeEvents', !events.some((e) => e.state === '報名中'));
+    const two = $('#homeTwo');
+    if (two) two.classList.toggle('solo', $$('section', two).filter((x) => !x.hidden).length < 2);
     // 分團頁
     const u = document.body.dataset.unit;
     if (u) {
@@ -366,7 +373,9 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       set('#infoFb', fb ? `<p><a class="btn s" rel="noopener" href="${esc(fb)}">22 團 FB 粉絲專頁</a></p>` : '');
       $('#infoCard').hidden = !info.length && !fb;
       // 加入步驟第 1 步：有聯絡方式時直接說去哪裡找（附錄第 121 點）
-      if ($('#joinHow') && (info.length || fb)) set('#joinHow', '用這一頁最下面「聯絡與集會資訊」的方式找我們' + (fb ? '（FB 粉絲專頁可以私訊）' : ''));
+      // 只有 FB、沒有勾任何聯絡資訊時：先說私訊 FB，再留團集會找團長的退路（2026-12-21 設計審查）
+      if ($('#joinHow') && info.length) set('#joinHow', '用這一頁最下面「聯絡與集會資訊」的方式找我們' + (fb ? '（FB 粉絲專頁可以私訊）' : ''));
+      else if ($('#joinHow') && fb) set('#joinHow', '到這一頁最下面的 FB 粉絲專頁私訊我們，或團集會時直接找團長（集會時間在「行事曆」頁）');
     }
     // 註冊教學「還沒入團的家長」：有勾顯示的聯絡方式才帶出來
     const rc = $('#regContact'), contact = shownInfo(o, ['contact'])[0];

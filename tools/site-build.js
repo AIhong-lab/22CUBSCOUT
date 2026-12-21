@@ -30,7 +30,7 @@ const UNITS = [
     long: '稚齡童軍是孩子進童軍的第一站。服務員帶孩子玩遊戲、聽故事、做手作、到戶外看看，學著照顧自己，也學著和別人相處。進程分為地球、星星、月亮、太陽四級。' },
   { sec: '小狼', name: '幼童軍', slug: 'cub', ages: '8～12 歲', short: '分小隊活動，一級一級學新本領。',
     prog: { card: '剛入團後依序是羚羊、狼、鹿、豹四級；技能章依興趣挑戰。', ready: true, badge: '技能章', search: '例如：結繩、國旗、游泳', intro: '從剛入團（黃領巾）開始，依序完成羚羊、狼、鹿、豹四級，完成該級項目並經評核後頒授。項目下方的「本團細項」可以展開看細節。技能章分服務類、健身類、技巧類。', src: '內容依據中華民國童軍總會〈幼童軍活動進程〉與〈幼童軍技能章合格標準〉；「本團細項」由本團自訂。' },
-    long: '幼童軍分小隊活動。從剛入團開始，依序完成羚羊、狼、鹿、豹四級，也可以挑戰各種技能章。集會有遊戲、繩結、手作、戶外活動，也會出去服務。' },
+    long: '幼童軍分小隊活動。從剛入團開始，依序完成羚羊、狼、鹿、豹四級，也可以挑戰各種技能章。集會有遊戲、繩結、手作、戶外活動，也會出去服務。正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。' },
   { sec: '童軍', name: '童軍', slug: 'scout', ages: '11～15 歲', short: '露營、野炊、繩結，練習自己規劃與領導。',
     prog: { card: '初級、中級、高級、獅級、長城、國花；專科章依興趣挑戰。', badge: '專科章', search: '例如：露營、結繩、急救', intro: '依序完成初級、中級、高級、獅級、長城、國花：童軍從初級開始，行義童軍從高級接著往上（兩個分團共用同一套）。專科章依興趣挑戰。', src: '內容依據中華民國童軍總會〈童軍、行義童軍訓練進程〉與〈童軍、行義童軍專科章考驗標準〉。' },
     long: '童軍的活動由小隊自己分工、自己規劃。露營、野炊、繩結、看地圖、用指北針，都是基本功。進程和專科章，照自己的興趣和能力一個一個拿。' },
@@ -137,15 +137,16 @@ const SKEL = '<div class="skel" role="status"><span class="vh">載入中…</spa
 
 /** 每一頁：id（和後端 OFFICIAL_PAGES 一致，home 一定開）、路徑、標題、描述、內容 */
 function pages() {
-  const unitCards = (root) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${u.short}</p></a>`).join('')}</div>`;
+  // ages＝false：「加入我們」頁下面有年齡對照表，卡片不再重複寫年齡（2026-12-21 設計審查）
+  const unitCards = (root, ages = true) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b>${ages ? `<small>${u.ages}</small>` : ''}<p>${u.short}</p></a>`).join('')}</div>`;
   const list = [
     { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團。行事曆、公告、活動報名和加入方式都在這裡。',
       body: (r) => `<section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1>
 <p id="heroSub">孩子可以先來玩幾次，喜歡再決定入團。</p>
-<div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="btn s" data-p="about" href="${r}about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
+<div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="hero-link" data-p="about" href="${r}about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
 ${photo(r, 'home-hero')}
 <div class="wrap stack">
-<div class="two">
+<div class="two" id="homeTwo">
 <section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆</h2><div id="homeCal" class="dyn">${SKEL}</div><div id="calDay" class="mcal-day" aria-live="polite" hidden></div><a class="more" href="${r}calendar/">完整行事曆</a></section>
 <section class="card" data-block="news" data-p="news"><h2>最新公告</h2><div id="homeNews" class="dyn">${SKEL}</div><a class="more" href="${r}news/">所有公告</a></section>
 </div>
@@ -164,7 +165,7 @@ ${photo(r, 'home-hero')}
       body: (r) => `<div class="wrap stack"><section class="card"><h1>加入我們</h1>
 <p>${TEAM_NAME}依年齡分成五個分團，歡迎先來體驗，再決定要不要入團。</p></section>
 ${photo(r, 'join')}
-<section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">5 歲到 26 歲，分成五個分團。</p>${unitCards(r)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
+<section id="units"><h2>五個分團</h2><p id="subtitle" class="lead">5 歲到 26 歲，分成五個分團。</p>${unitCards(r, false)}<p class="more"><a href="${r}units/">五個分團的介紹</a></p></section>
 <section id="welcome"><h2>第一次來體驗</h2><div class="three">
 ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p></div>`).join('\n')}
 </div></section>
@@ -174,7 +175,7 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <ul><li><b>先看年級</b>：同年級的同學大多在哪個分團，就先去那個分團，比較容易交到朋友。</li><li><b>再看孩子</b>：喜歡跟著大哥哥大姊姊挑戰的，可以選大一點的分團；第一次離開爸媽參加團體活動的，可以先從小一點的分團開始。</li><li><b>兄弟姊妹</b>：不一定要同一個分團，各自照年級選就好。</li><li><b>還是不確定</b>：先來體驗時問團長；註冊時分團選「不確定（由團長指定）」就好。</li></ul></div></section>
 <section class="card"><h2>加入的步驟</h2><ol class="steps">
 <li><b>先聊聊</b>：<span id="joinHow">團集會時直接找團長（集會時間在「行事曆」頁）</span>，告訴我們孩子幾歲、讀幾年級，我們幫你找適合的分團。</li>
-<li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。<br><span class="muted">幼童軍正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。</span></li>
+<li><b>來體驗</b>：先來參加一兩次集會，看看孩子喜不喜歡，再決定要不要入團。</li>
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。</li></ol>
 <p class="cta"><a class="btn p" id="joinSignup" href="${r}web/#signup">註冊新帳號</a><a class="btn s" id="joinLogin" href="${r}web/#login">登入</a><a class="btn s" href="${r}join/register/">家長註冊教學（圖解）</a><a class="btn s" href="${r}join/glossary/">白話小詞典</a></p></section>
@@ -259,6 +260,11 @@ ${u.prog.ready ? '' : `<section class="card" id="catWip" hidden><h2>內容準備
     { id: 'downloads', dir: 'downloads', title: '下載專區', desc: TEAM_NAME + '的表單與文件下載（團員與家長登入後使用）。',
       body: (r) => `<div class="wrap stack"><section class="card" id="dlLogin"><h1>下載專區</h1><p>下載專區的表單與文件只給 22 團的團員與家長（含團長、服務員）使用，請先登入團部系統。</p>
 <p class="cta"><a class="btn p" href="${r}web/#downloads">登入後查看</a></p><p class="muted">還沒有帳號：登入畫面按「註冊新帳號」送出申請，團長審核通過後就能使用。</p></section></div>` },
+    // 找不到網頁（2026-12-21 設計審查）：GitHub Pages 遇到不存在的網址會顯示網站根目錄的 404.html。
+    // 網址可能在任何一層，所以連結一律用 SITE_URL 開頭的完整網址（root）；id 不在官網設定的頁面開關裡，一定看得到
+    { id: 'notfound', dir: '', file: '404.html', root: SITE_URL, noindex: true, title: '找不到這一頁', desc: TEAM_NAME + '：找不到這一頁。',
+      body: (r) => `<div class="wrap stack"><section class="card" id="notFound"><h1>找不到這一頁</h1><p>網址可能打錯了，或這一頁已經搬家。從首頁或「加入我們」再找一次。</p>
+<p class="cta"><a class="btn p" href="${r}">回首頁</a><a class="btn s" href="${r}join/">看加入我們</a></p></section></div>` },
   ];
   return list;
 }
@@ -275,7 +281,7 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 
 function render(p) {
   const depth = p.dir ? p.dir.split('/').length : 0;
-  const r = '../'.repeat(depth);
+  const r = p.root || '../'.repeat(depth);
   const title = p.id === 'home' ? p.title : `${p.title}｜${TEAM_NAME}`;
   return `<!doctype html>
 <html lang="zh-Hant" data-theme="A">
@@ -286,7 +292,7 @@ function render(p) {
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 這個檔案由 tools/site-build.js 產生，不要直接改 -->
 <title>${title}</title>
-<meta name="description" content="${p.desc}">
+<meta name="description" content="${p.desc}">${p.noindex ? '\n<meta name="robots" content="noindex">' : ''}
 <link rel="icon" type="image/png" sizes="192x192" href="${r}web/icons/icon-192.png">
 <link rel="apple-touch-icon" href="${r}web/icons/apple-touch-icon.png">
 <meta property="og:type" content="website">
@@ -306,7 +312,6 @@ ${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n
 <a class="brand" href="${r}"><b>22</b><span><i>臺北市<wbr>22團</i><i>崇善文教基金會童軍團</i></span></a>
 <button class="menu" type="button" aria-expanded="false" aria-controls="nav">選單</button>
 <nav id="nav">${NAV.map(([id, t, href]) => `<a data-p="${id}" href="${r}${href}"${id === (NAV_OF[p.id] || p.id) ? ` aria-current="${id === p.id && !p.unit ? 'page' : 'true'}"` : ''}>${t}</a>`).join('')}</nav>
-<a class="head-join" href="${r}join/">加入我們</a>
 <a class="login" id="loginBtn" href="${r}web/#login" aria-label="登入，將前往家長系統">登入</a>
 </div></header>
 <main id="main" tabindex="-1">
@@ -315,7 +320,7 @@ ${p.redirect ? `<meta http-equiv="refresh" content="0; url=${r}${p.redirect}">\n
 ${p.body(r)}
 </div>
 </main>
-<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p><p>想像 App 一樣用手機打開：先到<a href="${r}web/#login">團部系統的登入畫面</a>，照下方「把網站放到手機主畫面」的說明加入。</p></div></footer>
+<footer><div class="wrap"><p><b>${TEAM_NAME}</b></p><p id="footerText" hidden>集會地點與聯絡方式請見「加入我們」。</p><p id="footInfo" hidden></p><p><a href="${r}web/">團部系統（家長、服務員登入）</a></p><p>想像 App 一樣用手機打開：先到<a href="${r}web/#login">團部系統的登入畫面</a>，畫面下方有「把網站放到手機主畫面」的說明。</p></div></footer>
 </body>
 </html>
 `;
@@ -342,7 +347,7 @@ function qrProblem() {
 function build(check) {
   const qp = qrProblem() || photoProblem();
   if (qp) { console.error(qp); process.exit(1); }
-  const want = pages().map((p) => [path.join(OUT, p.dir, 'index.html'), render(p)]);
+  const want = pages().map((p) => [path.join(OUT, p.dir, p.file || 'index.html'), render(p)]);
   want.push([path.join(OUT, 'favicon.ico'), faviconIco()]);
   const same = (f, h) => fs.existsSync(f) && (Buffer.isBuffer(h) ? fs.readFileSync(f).equals(h) : fs.readFileSync(f, 'utf8') === h);
   const diff = want.filter(([f, h]) => !same(f, h)).map(([f]) => path.relative(OUT, f));
