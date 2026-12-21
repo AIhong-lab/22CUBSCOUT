@@ -1371,3 +1371,10 @@ docs/TESTING.md（手動）至少涵蓋：
     - ⑦**頁尾手機主畫面說明**：改成「先到團部系統的登入畫面，畫面下方有『把網站放到手機主畫面』的說明」。
     - ⑧電腦版選單 8 項：交給總團前先不動，交接後再一起討論要不要合併。
     - 這次沒辦法在雲端跑 `npm run test:web`（沒有 Playwright 瀏覽器）；`npm test` 全過，`tests/web/sitehome.js` 已照新文字改好，下次能跑時要跑。
+127. **分團點名專用網址與主畫面圖示（2026-12-21，只改網頁，後端仍是 `2026-12-18a`，不用重新部署 Apps Script）**：團長想讓「各團要有自己的點名系統，方便在團集會的時候可以讓團長直接點選點名」，確認「各團」是 22 團裡的各分團，官網不動；看過做法後說「現在做」。
+    - **網址**：`web/?roll=代號`（`beaver`、`cub`、`scout`、`venture`、`rover`，和 `SEC_INFO` 的 slug 一樣）。網址只帶分團代號，不帶任何人的資料；打開後一樣要登入，能不能點名、點哪個分團一律看後端（`state.me.role`、後端決定的 `state.section`），沒有團長、服務員身分的人照常進家長畫面。
+    - **主畫面圖示**：每個分團一份 `web/manifest-roll-代號.json`（`start_url`、`id` 都是 `./?roll=代號`，名稱「○○點名」，圖示同團徽）。頁首小程式看到 `?roll=` 時把 `<link rel=manifest>` 換成那一份、`apple-mobile-web-app-title` 換成「○○點名」，並設 `window.__rollApp`。主程式 `manifest.json` 不動；`id` 不同，Android 可以和「22團」各裝一個。
+    - **打開時**：`start()` 讀 `rollAppSec()`，在 LINE 的 `#roll=` 之後處理：記下 `pendingRoll = ',分團'`（集會留空＝今天或最近一場），沒登入先到登入頁（「登入後會直接打開○○的點名畫面」），之後照附錄第 63、78 點的流程進點名。**網址的 `?roll=` 不拿掉**：iPhone 加到主畫面時記的是當下的網址。
+    - **說明**：點名頁下方 `rollTipHtml(sec)`「把○○點名放到手機主畫面」（三步驟；不在專用網址時第一步是打開專用網址的連結）。由 GAS 提供、已經從主畫面打開（`isStandalone()`）、沒有網路時不顯示。
+    - iPhone 每個主畫面圖示的登入是分開的，第一次從圖示打開要登入一次（勾「記住我」）。Service Worker 不用改：網頁導覽一律給快取的 `./`，網頁自己讀 `?roll=`。
+    - 測試 `tests/rollapp.test.js`。這次沒辦法在雲端跑 `npm run test:web`（沒有 Playwright 瀏覽器），也沒有實機加到主畫面試過；合併上線後要用 iPhone 與 Android 各試一次。
