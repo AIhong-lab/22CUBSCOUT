@@ -92,11 +92,13 @@ test('官網：沒有「待團長提供」這類占位字；加入我們沒有 #
   assert.match(join, /<p id="footInfo" hidden><\/p>/);
 });
 
-test('加入我們「來體驗」：黃領巾是幼童軍入團後參加團集會 4 次以上，沒有「體驗 2 次」', () => {
+test('黃領巾是幼童軍入團後參加團集會 4 次以上（寫在幼童軍分團頁；2026-12-21 起加入步驟不寫），沒有「體驗 2 次」', () => {
   const step = /<li><b>來體驗<\/b>[\s\S]*?<\/li>/.exec(read('join'))[0];
-  assert.match(step, /幼童軍正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。/);
-  assert.match(step, /4 次/);
+  assert.doesNotMatch(step, /黃領巾/, '加入步驟只講體驗');
   assert.doesNotMatch(step, /2 次/);
+  const cub = read('units/cub');
+  assert.match(cub, /正式入團後，要參加團集會 4 次以上、完成「剛入團」各項，經團長評核才頒發黃領巾。/);
+  assert.doesNotMatch(cub, /2 次/);
   // 和後端的規則一致（體驗所需出席次數預設 4；剛入團：入團後參加團集會 4 次以上）
   const logic = fs.readFileSync(path.join(ROOT, 'gas', 'Logic.js'), 'utf8');
   assert.match(logic, /入團後參加團集會 ?4 ?次以上/);

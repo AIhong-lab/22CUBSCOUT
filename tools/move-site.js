@@ -15,7 +15,7 @@ const path = require('path');
 /** 官網每一頁（由 tools/site-build.js 產生，分享預覽圖寫了完整網址；附錄第 106 點） */
 function sitePages() {
   const out = [];
-  const walk = (d) => { const abs = path.join(__dirname, '..', d); if (!fs.existsSync(abs)) return; fs.readdirSync(abs, { withFileTypes: true }).forEach((e) => { const rel = d + '/' + e.name; if (e.isDirectory()) walk(rel); else if (e.name === 'index.html') out.push(rel); }); };
+  const walk = (d) => { const abs = path.join(__dirname, '..', d); if (!fs.existsSync(abs)) return; fs.readdirSync(abs, { withFileTypes: true }).forEach((e) => { const rel = d + '/' + e.name; if (e.isDirectory()) walk(rel); else if (e.name === 'index.html' || rel === 'site/404.html') out.push(rel); }); };
   walk('site');
   return out.sort();
 }
