@@ -144,6 +144,7 @@
 
 - **外部審查後的官網修正（SPEC 附錄第 121 點，2026-12-10，只改官網）**：`mountMonth` 一打開是這個月，這個月沒活動時有 `.mcal-next button[data-ym]`；`forFamily`（名稱或團群含「服務員」的列官網不顯示）；進程頁 `#catSlow`／`#catRetry`，`loadCatalog` 暫存過期也先顯示；加入頁 `#joinHow`（有聯絡資訊才指到 `#infoCard`）；`UNITS[].prog.card`（進程總頁每張卡的一句說明，**不寫數量**）。**外部審查文件引用的文字要先和程式、正式站對過再改**，那份有不少是網站上沒有的字。
 
+- 2026-12-21 網誌（SPEC 附錄第 123 點，12/17 寫好、12/21 上線，後端 `2026-12-21a`）：官網新增「網誌」頁（`site/blog/`，單篇 `?id=`），系統後台「公告活動」多一頁「網誌」，家長「我的」可看團員家長限定的文章（`web/#blog`）。內文是純文字，`blogHtml`（site.js 和 web/index.html 一字不差）先跳脫再排版。合併後要重新部署 Apps Script；不用跑 setup。
 ## 架構
 - 前端：`web/index.html`，原生 HTML/CSS/JS，無框架、無建置工具，可部署到 GitHub Pages（repo 為 Public），也可以直接由 GAS 提供（`dist/Index.html`，附錄第 56 點）。查詢端與後台同一頁，依身分切換。
 - 官網：`site/`（附錄第 103 點），發佈在網站根目錄，每頁是獨立的網頁；系統在 `/web/`。
@@ -217,6 +218,8 @@
 | 登記費用 | 年度、童軍登記費、服務員登記費、團登記費、備註、更新人、更新時間 |
 | LINE 連結 | 帳號ID、LINE userId、連結時間（家長自己連結的；隱藏分頁） |
 | 榮譽章紀錄 | 紀錄ID、小狼ID、類別（出席/成績/特殊表現/特殊活動/其他/榮譽狀）、章別（紅/綠）、枚數、日期、期別、說明、狀態（待審核/已核發/不核發/已撤銷）、申請人、申請數、照片檔案ID、處理人、處理時間、分團、集會ID、處理備註 |
+| 網誌 | 文章ID、標題、內容、分類、狀態（草稿/發布）、誰可以看（公開/登入）、署名、附件連結（JSON [{title,url}]）、作者帳號ID、建立時間、發布時間、更新人、更新時間（第一次存檔時才建立；附錄第 123 點） |
+| 網誌圖片 | 文章ID、順序、圖片（data URL，一格最多 45000 字）、更新時間 |
 | 操作日誌 | 時間、操作人、動作、對象、修改前、修改後 |
 
 - 試算表只顯示 `EDITABLE_SHEETS`（Config.js）的 5 個分頁，其他系統分頁由 setup() 隱藏（SPEC 附錄第 30 點）；新增分頁時要決定它屬於哪一種。
@@ -252,6 +255,7 @@
 | `StaffApi.js` | 分團身分與邀請碼（SPEC 附錄第 68、71 點）：`staffList`、`staffSave`、`inviteCreate`，只有 admin 或總團 |
 | `ItemsAdmin.js` | 項目管理 API（SPEC 7.7，4B）：樹狀資料、改文字、新增（自動ID、影響預覽）、停用／啟用、排序、大項改名、技能章新增／改名、說明、本團細項、匯出、重新載入；改完清公開查詢快取 |
 | `HonorApi.js` | 榮譽章：紅章、綠章、金章（附錄第 101 點） |
+| `BlogApi.js` | 網誌（附錄第 123 點）：公開 `blog`、`blogPost`，登入後 `blogMember`，後台 `blogList`／`blogSave`／`blogDelete`（只有 `canManageAll_`）；分頁第一次存檔時建立 |
 | `ParentLine.js` | 家長連結 LINE、家長關鍵字（進度、集會、活動、請假；附錄第 95 點） |
 | `Notify.js` | LINE 主動通知（階段 5）：達標推播與去重、再提醒、關鍵字回覆、每日排程 |
 | `Backup.js` | 備份與輪替、權限檢查、`weeklyBackup`／`installBackupTrigger`、`ensureBackup_`（setup 自動建立資料夾與排程） |

@@ -484,6 +484,83 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     post('unitImages').then((d) => { imgs = (d && d.images) || {}; ls.set('site:img', JSON.stringify({ at: Date.now(), data: imgs })); redraw(); }).catch(() => {});
   }
 
+  // <blogHtml>（網誌內文排版，SPEC 附錄第 123 點；官網 site.js 和系統 web/index.html 一字不差，npm test 會比對）
+  // 內容一律先跳脫：空一行分段、「## 」開頭是小標、單獨一行 [圖1] 放第 1 張圖、https 網址變連結；沒放進內文的圖片排在最後
+  const BLOG_IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+  const BLOG_URL_RE = /https:\/\/[^\s<>"'\u3000-\u303f\uff00-\uffef]+/g;
+  const blogLink = (s) => {
+    let out = '', last = 0;
+    String(s).replace(BLOG_URL_RE, (u, at) => {
+      const tail = /[.,!?;:)\]]+$/.exec(u);
+      const url = tail ? u.slice(0, -tail[0].length) : u;
+      out += esc(s.slice(last, at)) + `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
+      last = at + url.length;
+      return u;
+    });
+    return out + esc(s.slice(last));
+  };
+  const blogHtml = (text, imgs) => {
+    const list = imgs || [], used = {};
+    const img = (n) => {
+      const src = list[n - 1];
+      if (used[n] || !BLOG_IMG_RE.test(String(src || ''))) return '';
+      used[n] = true;
+      return `<figure class="bimg"><img src="${src}" alt="文章圖片 ${n}" loading="lazy"></figure>`;
+    };
+    const body = String(text || '').replace(/\r\n?/g, '\n').split(/\n{2,}/).map((p) => {
+      const t = p.trim();
+      if (!t) return '';
+      const m = /^\[圖(\d{1,2})\]$/.exec(t);
+      if (m) return img(+m[1]);
+      if (/^## /.test(t) && t.indexOf('\n') < 0) return `<h2>${esc(t.slice(3).trim())}</h2>`;
+      return `<p>${t.split('\n').map(blogLink).join('<br>')}</p>`;
+    }).join('');
+    return body + list.map((_, i) => img(i + 1)).join('');
+  };
+  // </blogHtml>
+
+  // ═════ 網誌（附錄第 123 點）：列表讀公開的 blog；網址帶 ?id= 時讀單篇 blogPost。只給團員家長看的文章要到系統登入後看 ═════
+  const blogMeta = (p) => [p.date && esc(p.date), p.category && `<span class="tag">${esc(p.category)}</span>`, p.byline && esc(p.byline)].filter(Boolean).join('・');
+  const blogUrl = (id) => ROOT() + 'blog/?id=' + encodeURIComponent(id);
+  function blogArticle(p) {
+    const links = (p.links || []).map((x) => (safeUrl(x.url) ? `<li><a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.title || '附件')}</a></li>` : '')).join('');
+    return `<p class="backjoin"><a class="btn s" href="${ROOT()}blog/">回網誌列表</a></p><h1>${esc(p.title)}</h1><p class="muted bmeta">${blogMeta(p)}</p>
+      <div class="text blogtext">${blogHtml(p.content, p.images)}</div>${links ? `<h2>附件</h2><ul class="blinks">${links}</ul>` : ''}`;
+  }
+  function startBlog() {
+    const box = $('#blogList');
+    if (!box) return;
+    const art = $('#blogPost'), listCard = $('#blogBox');
+    let id = '';
+    try { id = new URLSearchParams(location.search).get('id') || ''; } catch (e) { id = ''; }
+    const retry = '<p><button type="button" class="btn s" data-blog-retry>再試一次</button></p>';
+    document.addEventListener('click', (ev) => { if (ev.target.closest('[data-blog-retry]')) location.reload(); });
+    if (id) {
+      listCard.hidden = true; art.hidden = false;
+      post('blogPost', { id }).then((d) => {
+        if (d.needLogin) { art.innerHTML = `<h1>網誌</h1><p>這篇文章只給 22 團的團員與家長看，請先登入團部系統。</p><p class="cta"><a class="btn p" href="${esc(sys('blog=' + encodeURIComponent(id)))}">登入後查看</a></p><p><a href="${ROOT()}blog/">回網誌列表</a></p>`; return; }
+        art.innerHTML = blogArticle(d.post);
+        document.title = d.post.title + '｜' + document.title.replace(/^網誌｜/, '');
+      }).catch((e) => { art.innerHTML = `<h1>網誌</h1>${empty(/找不到/.test(e.message) ? e.message : '暫時讀不到這篇文章，請檢查網路後再試一次。')}${retry}<p><a href="${ROOT()}blog/">回網誌列表</a></p>`; });
+      return;
+    }
+    post('blog').then((d) => {
+      const posts = d.posts || [];
+      const cats = [...new Set(posts.map((p) => p.category).filter(Boolean))];
+      const drawList = (c) => {
+        const list = posts.filter((p) => !c || p.category === c);
+        box.innerHTML = list.length ? list.map((p) => `<a class="row brow" href="${esc(blogUrl(p.id))}"><span class="t"><b>${esc(p.title)}</b><small>${blogMeta(p)}</small><small class="bex">${esc(p.excerpt)}</small></span></a>`).join('') : empty('還沒有文章。');
+      };
+      const f = $('#blogFilter');
+      if (f && cats.length > 1) {
+        f.innerHTML = ['', ...cats].map((c) => `<button type="button" data-c="${esc(c)}" aria-pressed="${c ? 'false' : 'true'}">${esc(c || '全部')}</button>`).join('');
+        f.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; $$('button', f).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawList(b.dataset.c); };
+      }
+      drawList('');
+      if ($('#blogMember')) $('#blogMember').hidden = !d.memberPosts;
+    }).catch(() => { box.innerHTML = empty('暫時讀不到文章，請檢查網路後再試一次。') + retry; });
+  }
+
   function fail() {
     $$('.dyn').forEach((el) => { if (/載入中/.test(el.textContent)) el.innerHTML = empty('暫時讀不到資料，請檢查網路後再試一次。') + '<p><button type="button" class="btn s" data-retry>重新載入</button></p>'; });
     // 重試：整頁重新載入（和晉級內頁的 #catRetry 同一個做法），各區會再向後端讀一次
@@ -500,6 +577,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     // 家長註冊教學的列印版（附錄第 113 點）
     $$('[data-print]').forEach((b) => { b.onclick = () => window.print(); });
     startCatalog();
+    startBlog();
     // 白話小詞典搜尋：dt／dd 成對顯示或隱藏，零結果顯示提示
     const gq = $('#glossQ');
     if (gq) {

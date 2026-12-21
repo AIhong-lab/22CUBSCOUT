@@ -864,6 +864,61 @@ var Logic = (function () {
   /** 章的圖片：前端縮小後的 data URL（png／jpeg／webp），放得進試算表一格 */
   function isUnitImage(s) { return typeof s === 'string' && s.length <= 45000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s); }
 
+  // ───────────── 網誌（SPEC 附錄第 123 點） ─────────────
+  // 內文是純文字：網頁一律先跳脫再排版（空一行分段、「## 」開頭是小標、單獨一行 [圖1] 放圖片、https 網址變連結），不接受 HTML
+  var BLOG_STATUS = ['草稿', '發布'];
+  var BLOG_AUDIENCE = ['公開', '登入'];
+  var BLOG_CATEGORY_HINTS = ['團務說明', '招募夥伴', '親職與讀書會', '團長分享'];
+  var BLOG_LIMITS = { title: 60, content: 20000, category: 10, byline: 30, links: 5, linkTitle: 40, url: 500, images: 12 };
+  /** 檢查網誌文章；回傳 { errors, post }（post 是整理過的值） */
+  function validateBlog(src) {
+    src = src || {};
+    var L = BLOG_LIMITS, errors = [];
+    var one = function (v) { return String(v === undefined || v === null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim(); };
+    var post = {
+      title: one(src.title),
+      content: String(src.content === undefined || src.content === null ? '' : src.content).replace(/\r\n?/g, '\n').trim(),
+      category: one(src.category),
+      byline: one(src.byline),
+      status: BLOG_STATUS.indexOf(src.status) >= 0 ? src.status : '草稿',
+      audience: BLOG_AUDIENCE.indexOf(src.audience) >= 0 ? src.audience : '公開',
+      links: [], images: []
+    };
+    if (!post.title || post.title.length > L.title) errors.push('請填寫標題（最多 ' + L.title + ' 字）。');
+    if (post.content.length > L.content) errors.push('內文最多 ' + L.content + ' 字。');
+    if (post.status === '發布' && !post.content) errors.push('發布前請先寫內文。');
+    if (post.category.length > L.category) errors.push('分類最多 ' + L.category + ' 字。');
+    if (post.byline.length > L.byline) errors.push('署名最多 ' + L.byline + ' 字。');
+    var links = Array.isArray(src.links) ? src.links : [];
+    links = links.filter(function (x) { return x && (one(x.title) || one(x.url)); });
+    if (links.length > L.links) errors.push('附件連結最多 ' + L.links + ' 個。');
+    links.slice(0, L.links).forEach(function (x, i) {
+      var t = one(x.title), u = one(x.url);
+      if (!/^https:\/\/[^\s<>"']+$/.test(u) || u.length > L.url) errors.push('第 ' + (i + 1) + ' 個附件連結要是 https:// 開頭的網址。');
+      else if (t.length > L.linkTitle) errors.push('第 ' + (i + 1) + ' 個附件名稱最多 ' + L.linkTitle + ' 字。');
+      else post.links.push({ title: t || '附件', url: u });
+    });
+    var images = Array.isArray(src.images) ? src.images : [];
+    if (images.length > L.images) errors.push('圖片最多 ' + L.images + ' 張。');
+    images.slice(0, L.images).forEach(function (img, i) {
+      if (!isUnitImage(img) || !blogImageBytesOk(img)) errors.push('第 ' + (i + 1) + ' 張圖片格式不對或太大，請重新選一次。');
+      else post.images.push(img);
+    });
+    return { errors: errors, post: post };
+  }
+  /** 圖片內容的開頭要和宣稱的格式一樣（PNG、JPEG、WebP 的檔頭），擋掉改了副檔名的其他檔案 */
+  var BLOG_IMG_HEAD = { png: 'iVBORw0KGgo', jpeg: '/9j/', webp: 'UklGR' };
+  function blogImageBytesOk(img) {
+    var m = /^data:image\/(png|jpeg|webp);base64,(.*)$/.exec(String(img || ''));
+    return !!m && m[2].indexOf(BLOG_IMG_HEAD[m[1]]) === 0 && (m[1] !== 'webp' || m[2].slice(12, 16) === 'RUJQ');
+  }
+  /** 列表用的摘要：拿掉小標記號和圖片標記，取前 n 字 */
+  function blogExcerpt(content, n) {
+    n = n || 80;
+    var t = String(content || '').replace(/\[圖\d{1,2}\]/g, ' ').replace(/^##\s+/gm, '').replace(/\s+/g, ' ').trim();
+    return t.length > n ? t.slice(0, n) + '…' : t;
+  }
+
   // ───────────── 榮譽章（紅章、綠章、金章；SPEC 附錄第 101 點） ─────────────
   var HONOR_TYPES = ['出席', '成績', '特殊表現', '特殊活動', '其他'];
   var HONOR_CERT = '榮譽狀';
@@ -1919,7 +1974,7 @@ var Logic = (function () {
   // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
   /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
   var OFFICIAL_PAGES = [
-    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公佈欄'],
+    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公佈欄'], ['blog', '網誌'],
     ['events', '活動報名'], ['progress', '進程與技能章'], ['gallery', '活動花絮'], ['downloads', '下載專區']
   ];
   /** 首頁的區塊（可以個別關掉）；分團入口已拿掉，分團只放在「加入我們」（附錄第 117 點） */
@@ -2238,6 +2293,7 @@ var Logic = (function () {
     isLocked: isLocked, isGlobalBindLocked: isGlobalBindLocked,
     latestConsentVersion: latestConsentVersion, needsReconsent: needsReconsent,
     TRIAL: TRIAL, GRADUATED: GRADUATED, isLeftStatus: isLeftStatus, LEAVE_REASONS: LEAVE_REASONS, ADULT_SELF_SECTIONS: ADULT_SELF_SECTIONS, ROVER_AUDIENCE: ROVER_AUDIENCE, CUB_ROLES: CUB_ROLES, ROLE_LEVELS: ROLE_LEVELS, MEETING_TYPES: MEETING_TYPES, EVENT_IDENTITIES: EVENT_IDENTITIES, EVENT_MAX_PER_ACCOUNT: EVENT_MAX_PER_ACCOUNT, validateEvent: validateEvent, validateEventPeople: validateEventPeople, eventAmount: eventAmount, eventSeats: eventSeats, EVENT_Q_TYPES: EVENT_Q_TYPES, isUnitImage: isUnitImage, trialProgress: trialProgress,
+    BLOG_STATUS: BLOG_STATUS, BLOG_AUDIENCE: BLOG_AUDIENCE, BLOG_CATEGORY_HINTS: BLOG_CATEGORY_HINTS, BLOG_LIMITS: BLOG_LIMITS, validateBlog: validateBlog, blogExcerpt: blogExcerpt,
     HONOR_TYPES: HONOR_TYPES, HONOR_CERT: HONOR_CERT, HONOR_KINDS: HONOR_KINDS, HONOR_STATUS: HONOR_STATUS, HONOR_RATE: HONOR_RATE, honorPeriod: honorPeriod, honorPeriodOfKey: honorPeriodOfKey, honorPrevPeriod: honorPrevPeriod, honorTotals: honorTotals, honorGradeGrant: honorGradeGrant, honorAttended: honorAttended, isHonorPhoto: isHonorPhoto,
     IDENTITY: IDENTITY, validateChildNames: validateChildNames, recentRequestAccounts: recentRequestAccounts,
     PERM_LEVELS: PERM_LEVELS, PERM_FEATURES: PERM_FEATURES, defaultPermRows: defaultPermRows, parsePermRules: parsePermRules, validatePermUpdate: validatePermUpdate, allowsFeature: allowsFeature, resolvePermissions: resolvePermissions,
@@ -2300,6 +2356,8 @@ var SHEET = {
   REGIS_FEES: '登記費用',
   LINE_LINKS: 'LINE 連結',
   HONOR: '榮譽章紀錄',
+  BLOG: '網誌',
+  BLOG_IMAGES: '網誌圖片',
   LOG: '操作日誌'
 };
 
@@ -2348,6 +2406,9 @@ HEADERS[SHEET.REGIS_FEES] = ['年度', '童軍登記費', '服務員登記費', 
 HEADERS[SHEET.LINE_LINKS] = ['帳號ID', 'LINE userId', '連結時間'];
 // 榮譽章（附錄第 101 點）：一列一筆。類別 出席／成績／特殊表現／特殊活動／其他／榮譽狀；章別 紅／綠；狀態 待審核／已核發／不核發／已撤銷
 HEADERS[SHEET.HONOR] = ['紀錄ID', '小狼ID', '類別', '章別', '枚數', '日期', '期別', '說明', '狀態', '申請人', '申請數', '照片檔案ID', '處理人', '處理時間', '分團', '集會ID', '處理備註'];
+// 網誌（附錄第 123 點）：附件連結是 JSON 陣列 [{ title, url }]；圖片另放「網誌圖片」，列表才不會太重
+HEADERS[SHEET.BLOG] = ['文章ID', '標題', '內容', '分類', '狀態', '誰可以看', '署名', '附件連結', '作者帳號ID', '建立時間', '發布時間', '更新人', '更新時間'];
+HEADERS[SHEET.BLOG_IMAGES] = ['文章ID', '順序', '圖片', '更新時間'];
 HEADERS[SHEET.LOG] = ['時間', '操作人', '動作', '對象', '修改前', '修改後'];
 
 /**
@@ -2382,6 +2443,8 @@ TEXT_COLUMNS[SHEET.EVENTS] = [1, 2, 3, 4, 5, 6, 7, 9, 13, 17, 18];
 TEXT_COLUMNS[SHEET.EVENT_REGS] = [1, 2, 3, 4, 5, 6, 14];
 TEXT_COLUMNS[SHEET.UNIT_IMAGES] = [1, 2, 3];
 TEXT_COLUMNS[SHEET.HONOR] = [1, 2, 6, 7, 8, 10, 12, 13, 14, 16, 17];
+TEXT_COLUMNS[SHEET.BLOG] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 12];
+TEXT_COLUMNS[SHEET.BLOG_IMAGES] = [1, 3];
 TEXT_COLUMNS[SHEET.PERMS] = [1, 2, 3, 4, 5];
 // 操作日誌會寫進使用者輸入的稱呼、帳號、內容（附錄第 125 點③）
 TEXT_COLUMNS[SHEET.LOG] = [2, 3, 4, 5, 6];
@@ -2390,7 +2453,7 @@ TEXT_COLUMNS[SHEET.LOG] = [2, 3, 4, 5, 6];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-18a';
+var APP_VERSION = '2026-12-21a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3161,7 +3224,7 @@ function bootData_() {
 }
 
 /** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
-var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME']; // 官網行事曆（PUB_CAL）不在這裡：只在官網設定存檔時清，30 分鐘自動更新（附錄第 109 點）
+var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME', 'PUB_BLOG']; // 官網行事曆（PUB_CAL）不在這裡：只在官網設定存檔時清，30 分鐘自動更新（附錄第 109 點）
 /** CacheService 一個值最多 100KB：超過就切段存（主鍵存「#段數」），章圖多的時候也能快取（附錄第 97 點） */
 var PUB_CHUNK_CHARS = 30000; // 中文一個字 3 bytes，30000 字最多約 90KB
 function cachedPublic_(key, build) {
@@ -8559,6 +8622,172 @@ function honorPrivacy_(cubId, mode) {
   if (mode === 'delete') { deleteRows_(SHEET.HONOR, rows.map(function (h) { return h._row; })); return; }
   updateRows_(SHEET.HONOR, rows.map(function (h) { h.photoId = ''; if (h.type === '特殊表現') h.note = ''; h.reply = ''; return { row: h._row, values: honorRow_(h) }; }));
 }
+
+// ════════════════ BlogApi.js ════════════════
+// ───────────── 網誌（SPEC 附錄第 123 點） ─────────────
+// 團長寫給家長看的文章：招募家長服務員與服務員、讀書會筆記、團長分享。
+// 只有最高管理員、總團（沒有最高管理員時的團長）能寫、改、刪，和全團公告同一個層級（canManageAll_）。
+// 「網誌」「網誌圖片」兩個分頁第一次存檔時才建立，不用重新跑 setup。
+// 公開：只回「發布」而且「公開」的文章；「登入」的文章只給 22 團的團員與家長（和下載專區同一個條件）；草稿只在後台。
+
+var BLOG_LIST_MAX = 100;
+var BLOG_NOT_ELIGIBLE = '這些文章只給 22 團的團員、家長、團長與服務員看。如果你是 22 團的家長，請等團長審核通過後再來看。';
+
+/** 第一次用到時才建立兩個分頁（和榮譽章一樣） */
+function ensureBlogSheets_() {
+  [SHEET.BLOG, SHEET.BLOG_IMAGES].forEach(function (name) {
+    if (!ss_().getSheetByName(name)) { ensureSheet_(name, { created: [], headerFixed: [], headerMismatch: [], warnings: [], fixed: [] }); invalidate_(name); }
+  });
+}
+/** 分頁還沒建立時當作沒有文章（讀的時候不建立分頁） */
+function blogSheetReady_(name) { return !!ss_().getSheetByName(name); }
+
+function loadBlog_() {
+  if (!blogSheetReady_(SHEET.BLOG)) return [];
+  return readRows_(SHEET.BLOG).filter(function (r) { return Logic.clean(r[0]); }).map(function (r) {
+    var links = [];
+    try { links = JSON.parse(String(r[7] || '[]')); } catch (e) { links = []; }
+    if (!Array.isArray(links)) links = [];
+    return {
+      id: Logic.clean(r[0]), title: Logic.clean(r[1]), content: String(r[2] === undefined || r[2] === null ? '' : r[2]),
+      category: Logic.clean(r[3]), status: Logic.clean(r[4]) === '發布' ? '發布' : '草稿', audience: Logic.clean(r[5]) === '登入' ? '登入' : '公開',
+      byline: Logic.clean(r[6]), links: links.filter(function (x) { return x && /^https:\/\//.test(String(x.url || '')); }).map(function (x) { return { title: Logic.clean(x.title) || '附件', url: String(x.url) }; }),
+      author: Logic.clean(r[8]), createdAt: ms_(r[9]), publishedAt: ms_(r[10]), updatedBy: Logic.clean(r[11]), updatedAt: ms_(r[12]), _row: r._row
+    };
+  });
+}
+
+/** 一篇文章的圖片（依順序） */
+function loadBlogImages_(id) {
+  if (!blogSheetReady_(SHEET.BLOG_IMAGES)) return [];
+  return readRows_(SHEET.BLOG_IMAGES).filter(function (r) { return Logic.clean(r[0]) === id; })
+    .sort(function (a, b) { return Number(a[1]) - Number(b[1]); })
+    .map(function (r) { return String(r[2] || ''); }).filter(Logic.isUnitImage);
+}
+function blogImageCounts_() {
+  var n = {};
+  if (!blogSheetReady_(SHEET.BLOG_IMAGES)) return n;
+  readRows_(SHEET.BLOG_IMAGES).forEach(function (r) { var id = Logic.clean(r[0]); if (id) n[id] = (n[id] || 0) + 1; });
+  return n;
+}
+
+var blogDate_ = function (ms) { return ms ? Utilities.formatDate(new Date(ms), TZ, 'yyyy-MM-dd') : ''; };
+
+/** 列表用（沒有內文全文和圖片） */
+function blogSummary_(p, imgN) {
+  return { id: p.id, title: p.title, category: p.category, byline: p.byline, audience: p.audience, date: blogDate_(p.publishedAt), excerpt: Logic.blogExcerpt(p.content, 80), images: imgN || 0 };
+}
+/** 單篇（給讀的人） */
+function blogFull_(p) {
+  return { id: p.id, title: p.title, category: p.category, byline: p.byline, audience: p.audience, date: blogDate_(p.publishedAt), content: p.content, links: p.links, images: loadBlogImages_(p.id) };
+}
+var blogPublished_ = function (p) { return p.status === '發布'; };
+var blogSort_ = function (a, b) { return b.publishedAt - a.publishedAt; };
+
+/** 公開：發布中、公開的文章列表（快取 5 分鐘，後台存檔後清掉）。另外告訴網頁有沒有只給團員家長看的文章 */
+function apiBlog_() { return cachedPublic_('PUB_BLOG', buildBlog_); }
+function buildBlog_() {
+  var all = loadBlog_().filter(blogPublished_), n = blogImageCounts_();
+  return {
+    posts: all.filter(function (p) { return p.audience === '公開'; }).sort(blogSort_).slice(0, BLOG_LIST_MAX).map(function (p) { return blogSummary_(p, n[p.id]); }),
+    memberPosts: all.filter(function (p) { return p.audience === '登入'; }).length > 0
+  };
+}
+PUBLIC_ACTIONS.blog = apiBlog_;
+
+/** 公開：單篇。只給發布中、公開的文章；只給登入看的文章回 needLogin（不回標題和內容） */
+function apiBlogPost_(req) {
+  var id = Logic.clean(req && req.id);
+  var p = id ? loadBlog_().filter(function (x) { return x.id === id && blogPublished_(x); })[0] : null;
+  if (!p) throw new ApiError(ERR.NOT_FOUND, '找不到這篇文章，可能已經下架。');
+  if (p.audience !== '公開') return { post: null, needLogin: true };
+  return { post: blogFull_(p) };
+}
+PUBLIC_ACTIONS.blogPost = apiBlogPost_;
+
+/** 登入後：22 團的團員與家長看全部發布中的文章（公開＋只給登入看）；帶 id 時回單篇 */
+function apiBlogMember_(req, who) {
+  var ok = !!who.admin || accountSections_(who).length > 0;
+  if (!ok) return { eligible: false, notice: BLOG_NOT_ELIGIBLE, posts: [], post: null };
+  var all = loadBlog_().filter(blogPublished_);
+  var id = Logic.clean(req && req.id);
+  if (id) {
+    var p = all.filter(function (x) { return x.id === id; })[0];
+    if (!p) throw new ApiError(ERR.NOT_FOUND, '找不到這篇文章，可能已經下架。');
+    return { eligible: true, post: blogFull_(p) };
+  }
+  var n = blogImageCounts_();
+  return { eligible: true, posts: all.sort(blogSort_).slice(0, BLOG_LIST_MAX).map(function (p) { return blogSummary_(p, n[p.id]); }) };
+}
+AUTHED_ACTIONS.blogMember = apiBlogMember_;
+
+function requireBlogWriter_(who) {
+  if (!canManageAll_(who)) throw new ApiError(ERR.FORBIDDEN, '網誌由最高管理員或總團撰寫。');
+}
+
+/** 後台：全部文章（含草稿）；帶 id 時回單篇全部內容（編輯用） */
+registerAdmin_('blogList', 'postNotice', function (req, who) {
+  requireBlogWriter_(who);
+  var names = adminNames_(), list = loadBlog_();
+  var id = Logic.clean(req.id);
+  if (id) {
+    var p = list.filter(function (x) { return x.id === id; })[0];
+    if (!p) throw new ApiError(ERR.NOT_FOUND, '找不到這篇文章。');
+    var o = blogFull_(p); o.status = p.status; o.updatedBy = names[p.updatedBy] || ''; o.updatedAt = p.updatedAt;
+    return { post: o, hints: Logic.BLOG_CATEGORY_HINTS, limits: Logic.BLOG_LIMITS };
+  }
+  var n = blogImageCounts_();
+  return {
+    hints: Logic.BLOG_CATEGORY_HINTS, limits: Logic.BLOG_LIMITS,
+    posts: list.sort(function (a, b) { return (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt); }).map(function (p) {
+      var o = blogSummary_(p, n[p.id]); o.status = p.status; o.updatedBy = names[p.updatedBy] || ''; o.updated = blogDate_(p.updatedAt || p.createdAt);
+      return o;
+    })
+  };
+});
+
+/** 後台：新增或修改。圖片整組換掉（最多 12 張，每張都檢查格式和大小） */
+registerAdmin_('blogSave', 'postNotice', function (req, who) {
+  requireBlogWriter_(who);
+  var v = Logic.validateBlog(req);
+  if (v.errors.length) throw new ApiError(ERR.BAD_INPUT, v.errors[0]);
+  var p = v.post, me = who.account.accountId, now = new Date();
+  return withLock_(function () {
+    ensureBlogSheets_();
+    var list = loadBlog_(), id = Logic.clean(req.id), old = null;
+    if (id) {
+      old = list.filter(function (x) { return x.id === id; })[0];
+      if (!old) throw new ApiError(ERR.NOT_FOUND, '找不到這篇文章，可能已經被刪除。');
+    } else id = newId_('B', list.map(function (x) { return x.id; }));
+    var published = p.status === '發布' ? (old && old.publishedAt ? new Date(old.publishedAt) : now) : (old && old.publishedAt ? new Date(old.publishedAt) : '');
+    var row = [id, p.title, p.content, p.category, p.status, p.audience, p.byline, JSON.stringify(p.links), old ? old.author : me, old && old.createdAt ? new Date(old.createdAt) : now, published, me, now];
+    if (old) updateRows_(SHEET.BLOG, [{ row: old._row, values: row }]);
+    else appendRows_(SHEET.BLOG, [row]);
+    // 圖片：先刪掉這篇原本的，再照新的順序寫入
+    var oldImgRows = readRows_(SHEET.BLOG_IMAGES).filter(function (r) { return Logic.clean(r[0]) === id; }).map(function (r) { return r._row; });
+    if (oldImgRows.length) deleteRows_(SHEET.BLOG_IMAGES, oldImgRows);
+    if (p.images.length) appendRows_(SHEET.BLOG_IMAGES, p.images.map(function (img, i) { return [id, i + 1, img, now]; }));
+    logOp_(me, old ? '修改網誌' : '新增網誌', id, old ? old.title + '（' + old.status + '）' : '', p.title + '（' + p.status + (p.audience === '登入' ? '、只給登入看' : '') + '）');
+    return { id: id, status: p.status };
+  });
+});
+
+/** 後台：刪除（文章和圖片一起刪） */
+registerAdmin_('blogDelete', 'postNotice', function (req, who) {
+  requireBlogWriter_(who);
+  var id = Logic.clean(req.id);
+  return withLock_(function () {
+    var p = loadBlog_().filter(function (x) { return x.id === id; })[0];
+    if (!p) throw new ApiError(ERR.NOT_FOUND, '找不到這篇文章，可能已經被刪除。');
+    deleteRows_(SHEET.BLOG, [p._row]);
+    if (blogSheetReady_(SHEET.BLOG_IMAGES)) {
+      var rows = readRows_(SHEET.BLOG_IMAGES).filter(function (r) { return Logic.clean(r[0]) === id; }).map(function (r) { return r._row; });
+      if (rows.length) deleteRows_(SHEET.BLOG_IMAGES, rows);
+    }
+    logOp_(who.account.accountId, '刪除網誌', id, p.title, '');
+    return { deleted: id };
+  });
+});
 
 // ════════════════ IoApi.js ════════════════
 // 匯入與匯出（SPEC 附錄第 85 點）：舊的頒章紀錄、舊的出席紀錄、活動、單一團員的完整紀錄。

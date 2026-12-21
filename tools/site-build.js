@@ -276,6 +276,10 @@ ${photo(r, 'unit-' + u.slug)}
 <details class="sub" id="calAll"><summary>用清單看全部</summary><div id="calList" class="dyn"></div></details></section></div>` },
     { id: 'news', dir: 'news', title: '公佈欄', desc: TEAM_NAME + '的公告。',
       body: () => `<div class="wrap stack"><section class="card"><h1>公佈欄</h1><div class="chips" id="newsFilter"></div><div id="newsList" class="dyn">${SKEL}</div></section></div>` },
+    // 網誌（附錄第 123 點）：列表和單篇（?id=）都由 site.js 向公開 API 讀；只給團員家長看的文章到系統登入後看
+    { id: 'blog', dir: 'blog', title: '網誌', desc: TEAM_NAME + '團長寫給家長的文章：招募家長服務員與服務員、讀書會筆記、團務說明。',
+      body: (r) => `<div class="wrap stack"><section class="card" id="blogBox"><h1>網誌</h1><p class="muted">團長想跟家長說的事，還有招募夥伴、讀書會筆記，都寫在這裡。</p><div class="chips" id="blogFilter"></div><div id="blogList" class="dyn">${SKEL}</div>
+<p class="muted" id="blogMember" hidden>有些文章只給 22 團的團員與家長看，<a href="${r}web/#blog">登入團部系統</a>後在「網誌」查看。</p></section><article class="card" id="blogPost" hidden>${SKEL}</article></div>` },
     { id: 'events', dir: 'events', title: '活動報名', desc: TEAM_NAME + '開放報名的活動。',
       body: () => `<div class="wrap stack"><section class="card"><h1>活動報名</h1><p class="muted">報名前請先登入團部系統；按「登入來報名」會進到登入畫面，登入後直接打開報名表。第一次來？先註冊一個帳號，大約 3 分鐘。</p><div id="eventList" class="dyn">${SKEL}</div></section></div>` },
     { id: 'progress', dir: 'progress', title: '進程與技能章', desc: TEAM_NAME + '各分團的進程與技能章（專科章）：每一級的項目與每個章的合格標準。',
@@ -311,7 +315,7 @@ ${u.prog.ready ? '' : `<section class="card" id="catWip" hidden><h2>內容準備
   return list;
 }
 
-const NAV = [['about', '關於我們', 'about/'], ['join', '加入我們', 'join/'], ['calendar', '行事曆', 'calendar/'], ['news', '公佈欄', 'news/'],
+const NAV = [['about', '關於我們', 'about/'], ['join', '加入我們', 'join/'], ['calendar', '行事曆', 'calendar/'], ['news', '公佈欄', 'news/'], ['blog', '網誌', 'blog/'],
   ['events', '活動報名', 'events/'], ['progress', '進程與技能章', 'progress/'], ['gallery', '活動花絮', 'gallery/'], ['downloads', '下載專區', 'downloads/']];
 /** 導覽列亮哪一個：分團頁、註冊教學、小詞典都在「加入我們」底下（附錄第 117 點） */
 const NAV_OF = { units: 'join', register: 'join', glossary: 'join' };
