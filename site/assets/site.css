@@ -1,5 +1,7 @@
 /* 22 團官網（SPEC 附錄第 103 點）。三種外觀用 html[data-theme] 切換（A 溫暖戶外、B 清爽學校、C 簡潔正式），後台「官網設定」選。
-   字級：內文 19px、最小 16px（和系統一樣，不要再縮小）。不載入外部字型。 */
+   字級：內文 19px、最小 16px（和系統一樣，不要再縮小）。不載入外部字型。
+   螢幕上只用 6 級（附錄第 130 點）：16 小字、18 次要與按鈕、19 內文、21 小標、24 中標、30 大標（手機 28）。
+   新增樣式請從這 6 級挑，不要再加 17、20、22 這種只差 1px 的；A4 列印版（.a4 與 @media print）另外一套。 */
 
 :root {
   --bg: #f6f0e2; --surface: #fff; --ink: #2a2a22; --muted: #45433a; --line: #e5dcc6;
@@ -33,7 +35,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 19px/1.65 syst
 [hidden] { display: none !important; }
 a { color: inherit; }
 h1, h2 { font-family: var(--heading-font); line-height: 1.3; color: var(--brand); }
-h1 { font-size: 32px; margin: 0 0 12px; }
+h1 { font-size: 30px; margin: 0 0 12px; }
 h2 { font-size: 24px; margin: 0 0 12px; }
 p { margin: 0 0 10px; }
 .muted { color: var(--muted); }
@@ -44,7 +46,7 @@ p { margin: 0 0 10px; }
 /* 標題列 */
 header.top { background: var(--head-bg); color: var(--head-ink); position: sticky; top: 0; z-index: 5; }
 .bar { max-width: 1200px; margin: auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; text-decoration: none; }
 .brand b { display: inline-grid; place-items: center; width: 40px; height: 40px; font-size: 18px; background: var(--accent); color: var(--accent-ink); border-radius: 50%; }
 .brand { min-width: 0; flex: 0 1 auto; }
 .brand b { flex: none; }
@@ -54,12 +56,12 @@ header.top { background: var(--head-bg); color: var(--head-ink); position: stick
 @media (max-width: 699px) { .bar { gap: 8px; } .bar .menu, .bar .login { padding: 6px 10px; } .brand span i:last-child { display: none; } }
 @media (max-width: 400px) { .bar { padding: 10px 12px; } .brand { gap: 8px; } .brand b { width: 34px; height: 34px; font-size: 16px; } }
 @media (min-width: 700px) { .brand span { font-size: 18px; } }
-.menu { margin-left: auto; font: inherit; font-size: 17px; padding: 6px 14px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-s); cursor: pointer; }
+.menu { margin-left: auto; font: inherit; font-size: 16px; padding: 6px 14px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-s); cursor: pointer; }
 nav#nav { display: none; width: 100%; flex-direction: column; order: 3; }
 body.nav-open nav#nav { display: flex; }
 nav#nav a { color: var(--nav-ink); text-decoration: none; font-size: 18px; padding: 10px 4px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 nav#nav a[aria-current="page"], nav#nav a[aria-current="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
-.login { padding: 8px 16px; font-size: 17px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
+.login { padding: 8px 16px; font-size: 16px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: var(--btn-radius); text-decoration: none; white-space: nowrap; }
 /* 選單項目一律不換行（「關於我們」不會被拆成「關於我／們」）。
    八個項目＋團名＋兩顆按鈕一排要約 1100px，所以 1200px 以上才攤開，比較窄時收進「選單」按鈕。 */
 nav#nav a { white-space: nowrap; }
@@ -72,13 +74,13 @@ nav#nav a { white-space: nowrap; }
 }
 @media (min-width: 1360px) {
   nav#nav { gap: 2px; }
-  nav#nav a { padding: 6px 10px; font-size: 17px; }
+  nav#nav a { padding: 6px 10px; }
 }
 
 /* 大標題 */
 .hero { background: var(--hero-bg); color: var(--hero-ink); padding: 48px 0 0; text-align: center; }
-.hero h1 { color: inherit; font-size: 36px; }
-.hero p { font-size: 20px; }
+.hero h1 { color: inherit; font-size: 30px; }
+.hero p { font-size: 18px; }
 .mtn { height: 80px; margin-top: 32px; background: var(--mtn); clip-path: polygon(0 100%, 0 60%, 14% 25%, 27% 62%, 43% 8%, 60% 66%, 73% 30%, 88% 70%, 100% 45%, 100% 100%); }
 html[data-theme="B"] .hero { text-align: left; padding: 48px 0; }
 html[data-theme="B"] .mtn { display: none; }
@@ -109,7 +111,7 @@ html[data-theme="B"] .hero .cta, html[data-theme="C"] .hero .cta { justify-conte
 html[data-theme="A"] .card { border: 0; box-shadow: 0 2px 0 var(--line); }
 html[data-theme="C"] h2 { border-bottom: 2px solid var(--brand); padding-bottom: 6px; }
 .text p { margin: 0 0 12px; }
-.more { display: inline-block; margin-top: 10px; font-weight: 600; font-size: 17px; color: var(--brand); }
+.more { display: inline-block; margin-top: 10px; font-weight: 600; font-size: 18px; color: var(--brand); }
 
 /* 分團卡 */
 .units { display: grid; gap: 12px; grid-template-columns: 1fr; }
@@ -119,7 +121,7 @@ html[data-theme="C"] h2 { border-bottom: 2px solid var(--brand); padding-bottom:
 /* 分團名稱用深綠字，分團顏色只留在卡片頂端的色條（2026-12-21 設計審查：強調色只留一個） */
 .unit b { display: block; font-size: 21px; color: var(--brand); }
 .unit small { font-size: 16px; color: var(--muted); }
-.unit p { margin: 6px 0 0; font-size: 17px; }
+.unit p { margin: 6px 0 0; font-size: 18px; }
 /* 晉級說明頁的分團卡片：右下角「看○○的進程」；點按／鍵盤焦點時加框線變化 */
 .pickunit .unit { position: relative; padding-bottom: 44px; }
 .unit .go { position: absolute; right: 16px; bottom: 12px; font-weight: 600; color: var(--brand); }
@@ -171,7 +173,7 @@ details.sub .subsum { font-weight: 400; color: var(--muted); }
 /* 行事曆點日期：有活動的日期格可點，下方顯示當天活動 */
 .mcal-t td[data-d] { cursor: pointer; }
 .mcal-day { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-.mcal-day h3 { font-size: 20px; margin: 0 0 6px; color: var(--brand); }
+.mcal-day h3 { font-size: 21px; margin: 0 0 6px; color: var(--brand); }
 
 /* 加入我們、捷徑 */
 .join { background: var(--join-bg); color: var(--join-ink); border-radius: var(--radius); padding: 28px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
@@ -190,7 +192,7 @@ html[data-theme="C"] .join h2 { border: 0; }
 .links .need-login { display: inline-block; font-size: 16px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: var(--btn-radius); padding: 2px 10px; margin-left: 8px; }
 .links a.u-beaver, .links a.u-cub, .links a.u-scout, .links a.u-venture, .links a.u-rover { border-left: 6px solid var(--c); }
 
-footer { background: var(--foot-bg); color: var(--foot-ink); padding: 24px 0; font-size: 17px; text-align: center; }
+footer { background: var(--foot-bg); color: var(--foot-ink); padding: 24px 0; font-size: 16px; text-align: center; }
 footer p { margin: 4px 0; }
 
 /* 各分團的進程與章（附錄第 108 點） */
@@ -214,7 +216,7 @@ ol.items { padding-left: 1.8em; margin: 4px 0 8px; }
 ol.items li, ul.hits li { margin-bottom: 8px; }
 ul.hits { list-style: none; padding: 0; }
 ul.hits li { padding: 8px 0; border-bottom: 1px solid var(--line); }
-details.sub { margin-top: 4px; font-size: 17px; }
+details.sub { margin-top: 4px; font-size: 18px; }
 details.sub summary { cursor: pointer; color: var(--brand); font-weight: 600; }
 details.sub ul { margin: 4px 0; padding-left: 1.4em; }
 details.sub .g { font-weight: 600; margin: 6px 0 0; }
@@ -290,7 +292,7 @@ div.note p { margin: 0; }
 .bic svg, .bic img { width: 100%; height: 100%; object-fit: contain; }
 .bic.mono { border: 2px solid var(--line); font-weight: 700; color: var(--muted); font-size: 18px; }
 .bic.big { width: 96px; height: 96px; }
-.bic.big.mono { font-size: 36px; }
+.bic.big.mono { font-size: 30px; }
 details.lv > summary { align-items: center; }
 .bdetail { display: flex; gap: 16px; align-items: flex-start; }
 .bdetail > div { flex: 1; min-width: 0; }
@@ -306,16 +308,15 @@ details.lv > summary { align-items: center; }
 
 /* ═════ 親切版（SPEC 附錄第 118 點） ═════ */
 .hero h1 { text-wrap: balance; }
-@media (max-width: 699px) { .hero h1 { font-size: 32px; } }
 #heroSub { margin: 0 auto 4px; max-width: 30em; text-wrap: balance; }
 /* 歡迎新家長：三張小卡（費用與時間沒勾顯示時只有兩張） */
 #welcome .three { display: grid; gap: 16px; grid-template-columns: 1fr; }
 @media (min-width: 800px) { #welcome .three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
-.wcard h3 { margin: 0 0 8px; font-size: 20px; color: var(--brand); }
+.wcard h3 { margin: 0 0 8px; font-size: 21px; color: var(--brand); }
 .wcard p { margin: 0 0 6px; }
 .wcard dl.faq { margin: 0; }
 /* 長文字裡的小標：真正的 h2 */
-.text h2 { font-size: 22px; margin: 22px 0 8px; }
+.text h2 { font-size: 21px; margin: 22px 0 8px; }
 .text h2:first-child { margin-top: 0; }
 /* 照片版位：沒有圖時不會產生這一塊；載入失敗時 site.js 會藏起來 */
 figure.photo { margin: 0 auto; max-width: 1200px; padding: 0 16px; }
@@ -361,13 +362,13 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
 .links a small { display: block; font-size: 16px; font-weight: 400; color: var(--muted); }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mcal-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
-.mcal-nav b { font-size: 20px; }
+.mcal-nav b { font-size: 21px; }
 .mcal-nav button { font: inherit; font-size: 24px; line-height: 1; min-width: 48px; min-height: 48px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--btn-radius); cursor: pointer; }
 .mcal-nav button:disabled { color: var(--muted); opacity: .45; cursor: default; }
 .mcal-t { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .mcal-t th { font-size: 16px; font-weight: 600; color: var(--muted); padding: 4px 0; text-align: center; }
 .mcal-t td { text-align: center; padding: 3px 0; position: relative; }
-.mcal-t td span { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 17px; }
+.mcal-t td span { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 18px; }
 /* 全團＝實心圈；分團＝該分團顏色的空心圈（同一天最多三圈，由外到內）；今天＝灰色虛線空心圈 */
 .mcal-t td.on span { font-weight: 700; box-shadow: inset 0 0 0 3px var(--r1, transparent), inset 0 0 0 6px var(--r2, transparent), inset 0 0 0 9px var(--r3, transparent); }
 .mcal-t td.on.all span { background: var(--brand); color: #fff; box-shadow: none; }
@@ -381,7 +382,7 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
 .mcal-legend .lg.all { background: var(--brand); }
 .mcal-legend .lg.today { outline: 2px dashed var(--muted); outline-offset: -2px; }
 .mcal-list { margin-top: 10px; border-top: 1px solid var(--line); }
-#calTbd h2 { font-size: 20px; margin: 16px 0 4px; }
+#calTbd h2 { font-size: 21px; margin: 16px 0 4px; }
 #calAll { margin-top: 12px; }
 
 /* 附錄第 121 點：這個月沒有活動時，提示下一場在哪個月 */
@@ -443,3 +444,5 @@ p, li, dd, td, figcaption { text-wrap: pretty; }
   body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
   main { flex: 1 0 auto; }
 }
+/* 字級收成 6 級：手機上每一頁的大標和首頁大圖區一樣 28px */
+@media (max-width: 699px) { h1 { font-size: 28px; } }

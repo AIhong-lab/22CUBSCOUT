@@ -119,3 +119,20 @@ test('⑧ 圓角統一：卡片 16、小東西 8、按鈕全圓、圓圈 50%，�
   const used = [...new Set([...css.matchAll(/border-radius: ([^;]+);/g)].map((m) => m[1]))].sort();
   assert.deepEqual(used, ['0', '50%', 'var(--btn-radius)', 'var(--radius)', 'var(--radius-s)']);
 });
+
+/** 樣式表裡「螢幕上」的規則：拿掉列印區塊和 A4 列印版（.a4，紙本另外一套、要一張印完） */
+function screenCss() {
+  const noPrint = css.replace(/@media print \{[\s\S]*?\n\}/, '');
+  return noPrint.split('\n').filter((l) => !/^\s*\.a4\b|^\.a4/.test(l)).join('\n');
+}
+
+test('⑨ 字級收成 6 級：16、18、19（內文）、21、24、大標 30（手機 28）', () => {
+  const sizes = [...new Set([...screenCss().matchAll(/font-size: (\d+)px/g)].map((m) => +m[1]))].filter((n) => n > 0).sort((a, b) => a - b);
+  assert.deepEqual(sizes, [16, 18, 19, 21, 24, 28, 30]);
+  assert.match(css, /\nh1 \{ font-size: 30px; margin: 0 0 12px; \}/);
+  assert.match(css, /@media \(max-width: 699px\) \{ h1 \{ font-size: 28px; \} \}/, '手機上每一頁的大標和首頁一樣 28px');
+  assert.match(css, /@media \(max-width: 699px\) \{ \.hero h1 \{ font-size: 28px; \} \}/, '首頁大圖區的設定照舊（附錄第 120 點）');
+  // 標題列：字只會變小或不變，電腦版選單不會因為這次修改多佔寬度
+  assert.match(css, /nav#nav a \{ border: 0; padding: [^;]+; font-size: 16px; \}/);
+  assert.doesNotMatch(css.slice(css.indexOf('@media (min-width: 1360px)'), css.indexOf('/* 大標題 */')), /font-size/, '1360px 以上不再放大選單的字');
+});
