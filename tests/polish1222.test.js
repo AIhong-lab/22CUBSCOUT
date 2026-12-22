@@ -19,3 +19,44 @@ test('① 內文孤字：官網與系統的內文交給瀏覽器調整斷行，�
   const webCss = /<style>([\s\S]*?)<\/style>/.exec(web)[1];
   assert.match(webCss, /\n  p, li, dd \{ text-wrap: pretty; \}/, '系統：登入頁最下面的說明等內文');
 });
+
+test('② 月曆不只靠顏色：有活動的日期下面寫分團兩個字，圖例說明「多團」', () => {
+  assert.match(siteJs, /const ABBR = \{ 稚齡: '稚齡', 小狼: '幼童', 童軍: '童軍', 行義: '行義', 羅浮: '羅浮' \};/);
+  assert.match(siteJs, /const dayMark = \(d\) => \{ const x = on\[d\]; if \(x\.all\) return '全團'; if \(x\.secs\.length > 1\) \{ used\.multi = true; return '多團'; \} return ABBR\[x\.secs\[0\]\] \|\| ''; \};/);
+  assert.match(siteJs, /<span>\$\{d\}<\/span>\$\{on\[d\] \? `<small class="mcal-g" aria-hidden="true">\$\{dayMark\(d\)\}<\/small>` : ''\}/, '寫在日期數字後面，不用 span（月曆的圈圈樣式是 td span）');
+  assert.match(siteJs, /used\.multi \? '<span>多團：同一天有兩個以上分團<\/span>' : ''/);
+  assert.match(css, /\.mcal-g \{ display: block; font-size: 16px; line-height: 1\.25; color: var\(--muted\); white-space: nowrap; \}/, '字不小於 16px');
+  assert.match(css, /\.mcal-t td\.on\.all \.mcal-g \{ color: var\(--brand\); font-weight: 600; \}/);
+});
+
+test('② 月曆（把 mountMonth 拿出來實際跑）：幼童、全團、多團都寫在格子裡，沒活動的日子不寫', () => {
+  const src = siteJs.slice(siteJs.indexOf('  function mountMonth('), siteJs.indexOf('  /** 服務員內部的會議'));
+  assert.ok(src.length > 500, '找得到 mountMonth');
+  const UNITS = [['稚齡', '稚齡童軍', 'beaver'], ['小狼', '幼童軍', 'cub'], ['童軍', '童軍', 'scout'], ['行義', '行義童軍', 'venture'], ['羅浮', '羅浮童軍', 'rover']];
+  const deps = {
+    document: { getElementById: () => null },
+    UNITS, SLUG: Object.fromEntries(UNITS.map((u) => [u[0], u[2]])), FULL: Object.fromEntries(UNITS.map((u) => [u[0], u[1]])),
+    ABBR: { 稚齡: '稚齡', 小狼: '幼童', 童軍: '童軍', 行義: '行義', 羅浮: '羅浮' },
+    WEEK: ['日', '一', '二', '三', '四', '五', '六'], pad2: (n) => String(n).padStart(2, '0'),
+    esc: (s) => String(s), empty: (t) => `<p class="muted">${t}</p>`,
+  };
+  const mountMonth = new Function(...Object.keys(deps), src + '\nreturn mountMonth;')(...Object.values(deps));
+  const el = { dataset: {}, innerHTML: '', querySelector: () => null };
+  mountMonth(el, [
+    { start: '2026-12-05', end: '2026-12-05', groups: ['小狼'], row: '<div class="row">A</div>' },
+    { start: '2026-12-12', end: '2026-12-13', groups: [], row: '<div class="row">B</div>' },
+    { start: '2026-12-19', end: '2026-12-19', groups: ['稚齡', '童軍'], row: '<div class="row">C</div>' },
+  ], '2026-12-01', {});
+  const h = el.innerHTML;
+  assert.match(h, /<td class="on r1-cub"><span>5<\/span><small class="mcal-g" aria-hidden="true">幼童<\/small><i class="vh">幼童軍活動<\/i><\/td>/);
+  assert.match(h, /<td class="on all"><span>12<\/span><small class="mcal-g" aria-hidden="true">全團<\/small>/);
+  assert.match(h, /<td class="on all"><span>13<\/span><small class="mcal-g" aria-hidden="true">全團<\/small>/);
+  assert.match(h, /<td class="on r1-beaver r2-scout"><span>19<\/span><small class="mcal-g" aria-hidden="true">多團<\/small><i class="vh">稚齡童軍、童軍活動<\/i>/);
+  assert.match(h, /<td class=" today"><span>1<\/span><i class="vh">今天<\/i><\/td>/, '今天沒有活動：只有虛線圈，不寫分團');
+  assert.match(h, /<td class=""><span>2<\/span><\/td>/, '沒活動的日子照舊');
+  assert.match(h, /<span>多團：同一天有兩個以上分團<\/span><\/p>/, '有用到「多團」圖例才說明');
+  assert.equal((h.match(/mcal-g/g) || []).length, 4);
+  // 沒有兩個以上分團同一天的月份，圖例不寫「多團」
+  mountMonth(el, [{ start: '2026-12-05', end: '2026-12-05', groups: ['小狼'], row: '' }], '2026-12-01', {});
+  assert.doesNotMatch(el.innerHTML, /多團/);
+});

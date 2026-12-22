@@ -134,6 +134,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
   // ═════ 月曆（附錄第 120 點）：有活動的日子標顏色，下面列出這個月的活動；可以換月份 ═════
   const pad2 = (n) => String(n).padStart(2, '0');
   const SLUG = Object.fromEntries(UNITS.map((u) => [u[0], u[2]]));
+  /** 月曆格子裡寫的分團（兩個字，附錄第 130 點）：不只靠圈圈的顏色分辨是哪個分團 */
+  const ABBR = { 稚齡: '稚齡', 小狼: '幼童', 童軍: '童軍', 行義: '行義', 羅浮: '羅浮' };
   /**
    * @param {Element} el 放月曆的地方
    * @param {Array} entries [{ start, end, groups, row }]：start／end 是 YYYY-MM-DD，groups 是分團（空的＝全團），row 是那一筆的 HTML
@@ -166,7 +168,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
           gs.forEach((g) => { if (day.secs.indexOf(g) < 0) day.secs.push(g); });
         }
       });
-      const used = { all: false, secs: {} };
+      const used = { all: false, secs: {}, multi: false };
       const dayCls = (d) => {
         const x = on[d]; if (!x) return '';
         if (x.all) { used.all = true; return 'on all'; }
@@ -175,12 +177,14 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
         return 'on ' + order.map((g, i) => `r${i + 1}-${SLUG[g]}`).join(' ');
       };
       const dayText = (d) => { const x = on[d]; return x.all ? '全團活動' : x.secs.map((g) => FULL[g]).join('、') + '活動'; };
+      // 日期下面的字：全團、分團兩個字；同一天有兩個以上分團寫「多團」（圖例會說明，點日期看是哪幾個）
+      const dayMark = (d) => { const x = on[d]; if (x.all) return '全團'; if (x.secs.length > 1) { used.multi = true; return '多團'; } return ABBR[x.secs[0]] || ''; };
       const cells = [];
       for (let i = 0; i < lead; i++) cells.push('<td></td>');
       for (let d = 1; d <= days; d++) {
         const k = ym + '-' + pad2(d);
         // 有活動的日期格可點：點後在月曆下方的 #calDay 顯示當天活動（沒有 #calDay 的頁面，日期格不做成按鈕）
-        cells.push(`<td class="${dayCls(d)}${k === today ? ' today' : ''}"${on[d] && dayBox ? ` data-d="${k}" tabindex="0" role="button" aria-label="${k} ${dayText(d)}，點一下看當天活動"` : ''}><span>${d}</span>${on[d] || k === today ? `<i class="vh">${k === today ? '今天' : ''}${on[d] ? dayText(d) : ''}</i>` : ''}</td>`);
+        cells.push(`<td class="${dayCls(d)}${k === today ? ' today' : ''}"${on[d] && dayBox ? ` data-d="${k}" tabindex="0" role="button" aria-label="${k} ${dayText(d)}，點一下看當天活動"` : ''}><span>${d}</span>${on[d] ? `<small class="mcal-g" aria-hidden="true">${dayMark(d)}</small>` : ''}${on[d] || k === today ? `<i class="vh">${k === today ? '今天' : ''}${on[d] ? dayText(d) : ''}</i>` : ''}</td>`);
       }
       while (cells.length % 7) cells.push('<td></td>');
       const rows = [];
@@ -191,7 +195,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       el.dataset.ym = ym;
       el.innerHTML = `<div class="mcal"><div class="mcal-nav"><button type="button" data-m="-1" aria-label="上個月"${ym <= first ? ' disabled' : ''}>‹</button><b aria-live="polite">${y} 年 ${m} 月</b><button type="button" data-m="1" aria-label="下個月">›</button></div>
 <table class="mcal-t"><thead><tr>${WEEK.map((w) => `<th scope="col">${w}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
-<p class="mcal-legend" aria-hidden="true">${ym === first ? '<span><i class="lg today"></i>今天</span>' : ''}${used.all ? '<span><i class="lg all"></i>全團</span>' : ''}${UNITS.filter((u) => used.secs[u[0]]).map((u) => `<span><i class="lg r1-${u[2]}"></i>${esc(u[1])}</span>`).join('')}</p>
+<p class="mcal-legend" aria-hidden="true">${ym === first ? '<span><i class="lg today"></i>今天</span>' : ''}${used.all ? '<span><i class="lg all"></i>全團</span>' : ''}${UNITS.filter((u) => used.secs[u[0]]).map((u) => `<span><i class="lg r1-${u[2]}"></i>${esc(u[1])}</span>`).join('')}${used.multi ? '<span>多團：同一天有兩個以上分團</span>' : ''}</p>
 <div class="mcal-list">${list.map((e) => e.row).join('') || empty(opt.none || '這個月沒有排定的活動。') + jump}${opt.max && inMonth.length > list.length ? `<p class="muted">這個月還有 ${inMonth.length - list.length} 筆，請看完整行事曆。</p>` : ''}</div></div>`;
       // #calDay 預設藏著：這個月有可以點的日期才顯示提示；沒有活動的月份（或資料讀不到、月曆沒畫出來）不顯示。
       // 已經點出來的那一天還在這個月就留著（資料更新後重畫），換到別的月份就清掉。

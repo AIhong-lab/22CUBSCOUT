@@ -429,3 +429,8 @@ a.row.brow b { font-size: 19px; color: var(--brand); }
 p, li, dd, td, figcaption { text-wrap: pretty; }
 /* 卡片與表格裡的短說明（兩三行）：每行長度拉平，手機 Safari 也支援 */
 .unit p, .wcard p, #ageGuide td, .links a small { text-wrap: balance; }
+/* 月曆不只靠顏色：有活動的日期下面寫「全團」或分團兩個字（同一天兩個以上分團寫「多團」） */
+/* 有字的格子比較高：同一列的日期數字一律靠上對齊 */
+.mcal-t td { vertical-align: top; }
+.mcal-g { display: block; font-size: 16px; line-height: 1.25; color: var(--muted); white-space: nowrap; }
+.mcal-t td.on.all .mcal-g { color: var(--brand); font-weight: 600; }
