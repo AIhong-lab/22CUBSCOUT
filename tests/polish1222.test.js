@@ -97,3 +97,10 @@ test('⑤ 卡片一眼懂：進程卡的按鈕寫清楚看什麼；首頁「活�
   const home = page('');
   assert.match(home, /<a class="card" data-p="gallery" href="gallery\/">活動花絮<small>每次活動的相簿<\/small><\/a><a class="card locked" data-p="downloads" href="web\/#downloads">下載專區<small>登入後使用<\/small><\/a>/);
 });
+
+test('⑥ 內容少的頁面，頁尾貼在畫面最下面（只在螢幕上，列印不受影響）', () => {
+  assert.match(css, /@media screen \{\n  body \{ min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; \}\n  main \{ flex: 1 0 auto; \}\n\}/);
+  // 每一頁的結構都是 header、main、footer 直接放在 body 底下
+  ['', 'blog', 'units/cub', 'join'].forEach((d) => assert.match(page(d), /<\/header>\n<main id="main" tabindex="-1">[\s\S]*<\/main>\n<footer>/, d || 'home'));
+  assert.match(read('site/404.html'), /<\/main>\n<footer>/);
+});
