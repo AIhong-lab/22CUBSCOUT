@@ -2453,7 +2453,7 @@ TEXT_COLUMNS[SHEET.LOG] = [2, 3, 4, 5, 6];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-21a';
+var APP_VERSION = '2026-12-22a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -5721,8 +5721,12 @@ registerAdmin_('requestApprove', 'reviewRequests', function (req, who) {
  * - 服務員：一律跳過，請個別核准（服務員會拿到後台權限，要團長一位一位確認）。
  * - 和現有團員同名：linkSame 為 true 且這個分團只有一位同名團員（在團或體驗）時，直接連結到那位團員；
  *   否則跳過，留給團長個別決定。同一批裡同名、又沒有現有團員可以連結的（多半是爸媽各自申請），只新增第一筆。
- * - preview：只回傳「會怎麼處理」，不寫入（核准前讓團長確認將連結的名單）。
+ * - preview：只回傳「會怎麼處理」，不寫入（核准前讓團長確認將連結的名單）。要連結的每一筆多帶申請編號 requestId。
+ * - linkAck（附錄第 131 點）：真的核准時，要直接連結的申請一定要列在 linkAck 裡（陣列，放預覽回傳的申請編號——
+ *   也就是團長在確認視窗看過、勾了「我認得上面每一位申請人」的那幾筆）。沒列的不連結，留給團長個別處理。
+ *   所以舊版畫面（只送 linkSame）、或不經過畫面直接呼叫，都不會把帳號連到同名的孩子。linkAck 只會讓連結變少，不會放寬別的規則。
  */
+var LINK_ACK_REASON = '同名的申請要先在確認視窗勾選「我認得上面每一位申請人」才會連結。請重新整理頁面再核准一次，或個別核准。';
 function planApproveBatch_(ids, linkSame) {
   var byName = {}, leftName = {}, seenNew = {}, plan = [];
   secCubs_().forEach(function (c) {
@@ -5757,12 +5761,17 @@ registerAdmin_('requestApproveBatch', 'reviewRequests', function (req, who) {
   if (!ids.length) throw new ApiError(ERR.BAD_INPUT, '請先勾選要核准的申請。');
   var linkSame = req.linkSame === true;
   var pub = function (x) { return { name: x.name, nickname: x.nickname, cubName: x.cubName, squad: x.squad, status: x.status, reason: x.reason }; };
+  // 要連結的多帶申請編號（畫面本來就有），給畫面送回來當 linkAck；團員編號照舊不回傳
+  var pubLink = function (x) { var o = pub(x); o.requestId = x.requestId; return o; };
+  // 只收「字串組成的陣列」；true、字串、物件都當作沒有確認
+  var acked = {};
+  (Array.isArray(req.linkAck) ? req.linkAck : []).slice(0, 100).forEach(function (id) { if (typeof id === 'string' && Logic.clean(id)) acked['#' + Logic.clean(id)] = true; });
   if (req.preview === true) {
     var pv = planApproveBatch_(ids, linkSame);
     return {
       preview: true,
       willNew: pv.filter(function (x) { return x.action === 'new'; }).map(pub),
-      willLink: pv.filter(function (x) { return x.action === 'link'; }).map(pub),
+      willLink: pv.filter(function (x) { return x.action === 'link'; }).map(pubLink),
       skipped: pv.filter(function (x) { return x.action === 'skip'; }).map(pub)
     };
   }
@@ -5771,6 +5780,8 @@ registerAdmin_('requestApproveBatch', 'reviewRequests', function (req, who) {
     var approved = 0, linked = 0, skipped = [];
     planApproveBatch_(ids, linkSame).forEach(function (x) {
       if (x.action === 'skip') { skipped.push({ name: x.name, reason: x.reason }); return; }
+      // 同名直接連結：團長沒有確認過這一筆就不連（附錄第 131 點）
+      if (x.action === 'link' && acked['#' + x.requestId] !== true) { skipped.push({ name: x.name, reason: LINK_ACK_REASON }); return; }
       try {
         if (x.action === 'link') approveRequest_({ requestId: x.requestId, mode: 'link', cubId: x.cubId }, who);
         else approveRequest_({ requestId: x.requestId, mode: 'new', squad: '', joinDate: joinDate }, who);

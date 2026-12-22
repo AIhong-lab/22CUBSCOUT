@@ -42,14 +42,14 @@ test('批次核准：服務員一律跳過；勾「同名只有一位就連結�
   assert.deepEqual(pv.skipped.map((x) => x.name).sort(), ['測試小狼雙', '測試服務員']);
   assert.match(pv.skipped.find((x) => x.name === '測試服務員').reason, /服務員申請請個別核准/);
   assert.match(pv.skipped.find((x) => x.name === '測試小狼雙').reason, /2 位同名/);
-  assert.ok(!JSON.stringify(pv).includes('CUB') && !('cubId' in pv.willLink[0]), '預覽不回傳團員ID');
+  assert.ok(!JSON.stringify(pv).includes(a.cubId) && !('cubId' in pv.willLink[0]), '預覽不回傳團員ID');
   assert.equal(JSON.stringify([env.rows('小狼名單'), env.rows('綁定紀錄'), env.rows('註冊申請'), env.rows('管理員')]), before, '預覽不寫入');
   // 沒勾連結：同名的跳過
   const pv2 = call(L, 'requestApproveBatch', { requestIds: ids, preview: true });
   assert.equal(pv2.willLink.length, 0);
   assert.ok(pv2.skipped.some((x) => x.name === '測試小狼甲' && /同名/.test(x.reason)));
-  // 真的核准
-  const r = call(L, 'requestApproveBatch', { requestIds: ids, linkSame: true, joinDate: '2026-11-14' });
+  // 真的核准：要連結的要帶 linkAck（預覽回傳的申請編號，附錄第 131 點；沒帶的情況在 tests/linkack.test.js）
+  const r = call(L, 'requestApproveBatch', { requestIds: ids, linkSame: true, linkAck: pv.willLink.map((x) => x.requestId), joinDate: '2026-11-14' });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual([r.approved, r.linked], [2, 1]);
   assert.equal(env.rows('小狼名單').filter((x) => x[1] === '測試小狼甲').length, 1, '沒有多出重複的團員');

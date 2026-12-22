@@ -89,7 +89,8 @@ test('送出：確定核准照原本的設定送；「只核准新增的」一�
   assert.match(web, /ack\.onchange = \(\) => \{ go\.disabled = !ack\.checked; \};/, '勾了「我認得每一位申請人」才解鎖');
   assert.match(web, /if \(ack && !ack\.checked\) return;/, '就算按鈕被改成可以按，沒勾也不送出');
   assert.match(web, /goNew\.onclick = \(\) => send\(goNew, Object\.assign\(\{\}, body, \{ linkSame: false \}\)\);/);
-  assert.match(web, /go\.onclick = \(\) => \{ if \(ack && !ack\.checked\) return; send\(go, body\); \};/);
+  // 附錄第 131 點：有勾選框時多送 linkAck（預覽裡要連結的申請編號）；沒有要連結的照原本的設定送
+  assert.match(web, /go\.onclick = \(\) => \{ if \(ack && !ack\.checked\) return; send\(go, ack \? Object\.assign\(\{\}, body, \{ linkAck: [^;]+\}\) : body\); \};/);
 });
 
 test('個別核准：同名時仍預設「連結到現有團員」，但提醒先確認申請人是不是家長', () => {
