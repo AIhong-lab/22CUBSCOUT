@@ -89,3 +89,11 @@ test('④ 加入我們「加入的步驟」：按鈕只留註冊、登入兩顆�
   assert.match(css, /\.textlinks a \{ color: var\(--brand\); font-weight: 600; text-underline-offset: 4px; \}/);
   assert.match(css, /a\.tl \{ display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; white-space: nowrap; \}/, '文字連結一樣至少 44px 高');
 });
+
+test('⑤ 卡片一眼懂：進程卡的按鈕寫清楚看什麼；首頁「活動花絮」卡和「下載專區」一樣有一行說明', () => {
+  const prog = page('progress');
+  assert.doesNotMatch(prog, /看詳細/);
+  ['稚齡童軍', '幼童軍', '童軍', '行義童軍', '羅浮童軍'].forEach((n) => assert.ok(prog.includes(`<span class="go">看${n}的進程</span>`), n));
+  const home = page('');
+  assert.match(home, /<a class="card" data-p="gallery" href="gallery\/">活動花絮<small>每次活動的相簿<\/small><\/a><a class="card locked" data-p="downloads" href="web\/#downloads">下載專區<small>登入後使用<\/small><\/a>/);
+});

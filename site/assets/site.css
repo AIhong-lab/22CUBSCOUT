@@ -121,7 +121,7 @@ html[data-theme="C"] h2 { border-bottom: 2px solid var(--brand); padding-bottom:
 .unit b { display: block; font-size: 21px; color: var(--brand); }
 .unit small { font-size: 16px; color: var(--muted); }
 .unit p { margin: 6px 0 0; font-size: 17px; }
-/* 晉級說明頁的分團卡片：右下角「看詳細 ›」；點按／鍵盤焦點時加框線變化 */
+/* 晉級說明頁的分團卡片：右下角「看○○的進程」；點按／鍵盤焦點時加框線變化 */
 .pickunit .unit { position: relative; padding-bottom: 44px; }
 .unit .go { position: absolute; right: 16px; bottom: 12px; font-weight: 600; color: var(--brand); }
 .pickunit .unit:active, .pickunit .unit:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
