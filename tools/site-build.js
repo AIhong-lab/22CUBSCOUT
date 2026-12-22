@@ -177,6 +177,12 @@ function faqLd() {
  * 一句比一行還長時，句子裡面照舊自己換行。只有一句的不包。文字本身不變。
  */
 const ph = (t) => { const parts = String(t).split(/(?<=[，；：～])/); return parts.length > 1 ? parts.map((x) => `<span class="ph">${x}</span>`).join('') : t; };
+/**
+ * 分團卡、進程卡的短說明切得更細（電腦版一排五張，卡片裡一行只放得下 7～8 個字）：頓號後面也切，再照 PH_CUT 在這些詞前面切，
+ * 每一塊最多 7 個字（tests/polish1222.test.js 會數），整塊放得下就不會從詞中間拆開。改卡片文字時，超過 7 個字的那一句要在 PH_CUT 加切點。
+ */
+const PH_CUT = ['認識大自然', '學新本領', '規劃與領導', '團裡的活動', '常靠他們', '依序是', '羚羊', '依興趣挑戰', '接著往上', '三個階段'];
+const phCard = (t) => String(t).split(new RegExp('(?<=[，；：～、])|(?=' + PH_CUT.join('|') + ')')).filter(Boolean).map((x) => `<span class="ph">${x}</span>`).join('');
 
 /** 載入中的骨架佔位（灰色條狀；「載入中…」留給報讀軟體，fail() 仍認得；讀不到時 site.js 換成錯誤＋重試按鈕） */
 const SKEL = '<div class="skel" role="status"><span class="vh">載入中…</span><i></i><i></i><i></i></div>';
@@ -184,7 +190,7 @@ const SKEL = '<div class="skel" role="status"><span class="vh">載入中…</spa
 /** 每一頁：id（和後端 OFFICIAL_PAGES 一致，home 一定開）、路徑、標題、描述、內容 */
 function pages() {
   // ages＝false：「加入我們」頁下面有年齡對照表，卡片不再重複寫年齡（2026-12-21 設計審查）
-  const unitCards = (root, ages = true) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b>${ages ? `<small>${u.ages}</small>` : ''}<p>${ph(u.short)}</p></a>`).join('')}</div>`;
+  const unitCards = (root, ages = true) => `<div class="units">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${root}units/${u.slug}/"><b>${u.name}</b>${ages ? `<small>${u.ages}</small>` : ''}<p>${phCard(u.short)}</p></a>`).join('')}</div>`;
   const list = [
     { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：團集會平常在臺北市北投區的' + PLACE_NOTE + '。稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。行事曆、公告、活動報名和加入方式都在這裡。',
       ld: [orgLd()],
@@ -295,7 +301,7 @@ ${photo(r, 'unit-' + u.slug)}
     { id: 'progress', dir: 'progress', title: '進程與技能章', desc: TEAM_NAME + '各分團的進程與技能章（專科章）：每一級的項目與每個章的合格標準。',
       body: (r) => `<div class="wrap stack"><section class="card"><h1>進程與技能章</h1><p>先選分團，再看「進程」或「技能章」。內容依據中華民國童軍總會公布的標準。</p>
 <p class="muted">點卡片看各級項目。</p>
-<div class="units pickunit">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${r}progress/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${ph(u.prog.card)}</p><span class="go">看${u.name}的進程</span></a>`).join('')}</div>
+<div class="units pickunit">${UNITS.map((u) => `<a class="unit u-${u.slug}" data-unit="${u.sec}" href="${r}progress/${u.slug}/"><b>${u.name}</b><small>${u.ages}</small><p>${phCard(u.prog.card)}</p><span class="go">看${u.name}的進程</span></a>`).join('')}</div>
 <p class="muted">家長登入<a href="${r}web/#login">團部系統</a>後，可以看自己孩子的進度。</p></section></div>` },
     // 各分團的進程與章（附錄第 108、117 點）：內容由 site.js 向公開 API catalog 讀（團長改項目後最多 5 分鐘就更新）；行義和童軍是同一套。
     // 童軍、行義、羅浮直接顯示童軍總會公布的內容（附錄第 120 點）；ready 沒設的分團只有在系統還沒有資料時顯示「內容準備中」

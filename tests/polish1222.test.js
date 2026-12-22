@@ -154,17 +154,35 @@ test('⑩ 間距是 4 的倍數：螢幕上的 margin、padding、gap 不再有 
   assert.match(css, /nav#nav a \{ border: 0; padding: 4px 8px; font-size: 16px; \}/, '電腦版選單每一項的寬度和以前一樣');
 });
 
+test('①之三 分團卡、進程卡每一塊最多 7 個字（電腦版一排五張時卡片裡一行放得下 7 個字，整塊就不會從中間拆開）', () => {
+  // 第二版上線後在正式站 1366px 看：進程卡一句比一行長，句子裡面又被拆成「月／亮」「羚／羊」「高／級」「羅／浮」
+  const { UNITS } = require('../tools/site-build.js');
+  const cards = (html) => [...html.matchAll(/<a class="unit u-[^>]*>.*?<p>(.*?)<\/p>/g)].map((m) => m[1]);
+  const pages = { join: page('join'), units: page('units'), progress: page('progress') };
+  for (const [name, html] of Object.entries(pages)) {
+    const list = cards(html);
+    assert.equal(list.length, 5, name + '：五張卡');
+    list.forEach((p, i) => {
+      const segs = [...p.matchAll(/<span class="ph">([^<]*)<\/span>/g)].map((m) => m[1]);
+      assert.equal(segs.join(''), name === 'progress' ? UNITS[i].prog.card : UNITS[i].short, name + '：整句都包在塊裡，文字沒變');
+      segs.forEach((s) => assert.ok([...s].length <= 7, `${name}：「${s}」超過 7 個字`));
+      segs.forEach((s) => assert.doesNotMatch(s, /[A-Za-z0-9 ]/, `${name}：「${s}」有半形字，字數就不等於寬度`));
+    });
+  }
+  // 幾個看得到的例子：詞不會被拆開
+  ['月亮、', '羚羊、', '高級、', '見習羅浮、', '授銜羅浮、', '服務羅浮', '三個階段。', '依興趣挑戰。'].forEach((s) => assert.ok(pages.progress.includes(`<span class="ph">${s}</span>`), s));
+  // 年齡表的年級照舊只在 ～ 後面切，「國小二、三年級」不切
+  assert.ok(pages.join.includes('<td>國小二、三年級</td>'));
+});
+
 test('①之二 卡片短說明照句子斷行（上線後在正式站看到「繩／結」「四／級」被拆開）：逗號、分號、冒號、～ 後面才換行', () => {
   const { UNITS, AGE_GUIDE } = require('../tools/site-build.js');
   assert.match(css, /\.ph \{ display: inline-block; \}/);
   assert.match(css, /\n\.links a small \{ text-wrap: balance; \}/, '只有首頁連結的一行小字還用 balance');
   assert.doesNotMatch(css, /\.unit p, \.wcard p, #ageGuide td/, '卡片和年齡表不再用 balance（中文沒有空格，會把詞拆開）');
   const join = page('join'), prog = page('progress'), units = page('units');
-  assert.ok(join.includes('<p><span class="ph">露營、野炊、繩結，</span><span class="ph">練習自己規劃與領導。</span></p>'));
-  assert.ok(units.includes('<p><span class="ph">用遊戲認識大自然，</span><span class="ph">學著照顧自己。</span></p>'));
-  assert.ok(prog.includes('<p><span class="ph">地球、星星、月亮、太陽四級；</span><span class="ph">技能章依興趣挑戰。</span></p>'));
-  assert.ok(prog.includes('<p><span class="ph">從高級接著往上：</span><span class="ph">獅級、長城、國花；</span><span class="ph">專科章依興趣挑戰。</span></p>'));
-  assert.ok(prog.includes('<p>見習羅浮、授銜羅浮、服務羅浮三個階段。</p>'), '只有一句的不用包');
+  assert.ok(join.includes('<span class="ph">繩結，</span>'), '「繩結」和後面的逗號在同一塊');
+  assert.ok(prog.includes('<span class="ph">太陽四級；</span>'), '「四級」在同一塊');
   assert.ok(join.includes('<td><span class="ph">幼兒園中班～</span><span class="ph">國小一年級</span></td>'));
   assert.ok(join.includes('<td>國小二、三年級</td>'));
   // 文字本身一個字都沒變：把標籤拿掉後和原本的句子一樣
