@@ -6,7 +6,7 @@
   --head-bg: #2f5d3a; --head-ink: #fff; --nav-ink: #f1ead6;
   --accent: #e8c66a; --accent-ink: #2f5d3a; --brand: #2f5d3a;
   --hero-bg: linear-gradient(#3f7a4d, #2f5d3a); --hero-ink: #fff; --mtn: #1e3d26;
-  --join-bg: #6b4f2a; --join-ink: #fff; --foot-bg: #22412a; --foot-ink: #d8e6d6;
+  --join-bg: #2f5d3a; --join-ink: #fff; --foot-bg: #22412a; --foot-ink: #d8e6d6; /* 「想讓孩子加入？」原本是咖啡色，改成和標題列同一個深綠，強調色只留金色（附錄第 130 點） */
   --radius: 16px; --btn-radius: 999px; --heading-font: inherit;
   --u-beaver: #d97706; --u-cub: #1f4e9c; --u-scout: #15803d; --u-venture: #7c3aed; --u-rover: #be123c;
 }

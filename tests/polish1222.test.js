@@ -104,3 +104,12 @@ test('⑥ 內容少的頁面，頁尾貼在畫面最下面（只在螢幕上，�
   ['', 'blog', 'units/cub', 'join'].forEach((d) => assert.match(page(d), /<\/header>\n<main id="main" tabindex="-1">[\s\S]*<\/main>\n<footer>/, d || 'home'));
   assert.match(read('site/404.html'), /<\/main>\n<footer>/);
 });
+
+test('⑦ 強調色只留金色：首頁「想讓孩子加入？」那一塊從咖啡色改成和標題列一樣的深綠', () => {
+  const rootA = /:root \{([\s\S]*?)\n\}/.exec(css)[1];
+  assert.match(rootA, /--join-bg: #2f5d3a; --join-ink: #fff;/);
+  assert.doesNotMatch(css, /#6b4f2a/i, '咖啡色不再出現');
+  assert.match(rootA, /--accent: #e8c66a; --accent-ink: #2f5d3a; --brand: #2f5d3a;/, '金色仍是唯一的強調色');
+  // 分團顏色是識別用（卡片色條、月曆圈圈），照舊
+  assert.match(rootA, /--u-cub: #1f4e9c;/);
+});
