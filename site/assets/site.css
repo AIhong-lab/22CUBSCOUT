@@ -422,3 +422,10 @@ a.row.brow b { font-size: 19px; color: var(--brand); }
 .bimg img { display: block; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
 .blinks { padding-left: 20px; }
 .blinks li { margin: 6px 0; }
+
+/* ═════ 2026-12-22 整站總表：AI 破綻沒過的項目（SPEC 附錄第 130 點） ═════ */
+/* 內文最後一行不要只剩一兩個字：支援的瀏覽器自己調整斷行，不支援的和以前一樣。
+   只用標籤選擇器（優先度最低），不會蓋掉別處設定的「不換行」 */
+p, li, dd, td, figcaption { text-wrap: pretty; }
+/* 卡片與表格裡的短說明（兩三行）：每行長度拉平，手機 Safari 也支援 */
+.unit p, .wcard p, #ageGuide td, .links a small { text-wrap: balance; }
