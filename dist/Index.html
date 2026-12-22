@@ -2176,6 +2176,27 @@ async function withConfirm(action, data) {
   }
   return r;
 }
+// <batchConfirm>（批次核准的確認視窗，SPEC 附錄第 129 點；tests/linksame.test.js 會把這一段拿出來單獨跑，所以這一段只用 esc）
+/** 勾選框旁邊的提醒（.msg 會保留換行，所以寫成一行） */
+const BATCH_LINK_WARN = '同名的人不一定是家長，知道孩子全名的人都能送申請。勾了以後，同名的申請會直接連上那個孩子，對方看得到孩子的出席、進程和請假。認得每一位申請人再勾；不確定就不要勾，同名的會留下來讓你一筆一筆看。';
+const BATCH_LINK_ACK = '我認得上面每一位申請人，確定都是這些孩子的家長';
+/** 申請人：稱呼＋帳號。預覽不回申請編號，用「孩子姓名＋稱呼」對回申請清單；對不到唯一一筆就不寫帳號，不亂猜 */
+const batchWho = (x, items) => {
+  const hit = (items || []).filter((r) => r.type !== '服務員' && r.name === x.name && (r.nickname || '') === (x.nickname || ''));
+  return (x.nickname ? esc(x.nickname) : '沒有填稱呼') + '的申請' + (hit.length === 1 && hit[0].username ? '，帳號 ' + esc(hit[0].username) : '');
+};
+/** 確認視窗的內容：有要直接連結的，核准鈕先鎖住（disabled），勾了 #bLinkAck 才解鎖；另外給「只核准新增的」 */
+const batchConfirmHtml = (pv, items) => {
+  const li = (arr, f) => arr.map((x) => `<li>${f(x)}</li>`).join('');
+  const nLink = pv.willLink.length, nNew = pv.willNew.length;
+  const link = nLink ? `<p class="msg warn" id="bLinkWarn">下面 ${nLink} 筆會直接連上現有團員的資料。同名的人不一定是家長，請看申請人的稱呼和帳號，一筆一筆確認。</p><p><b>將連結到現有團員（${nLink} 筆）</b></p><ul id="bLink">${li(pv.willLink, (x) => `${esc(x.name)}（${batchWho(x, items)}） → 團員 ${esc(x.cubName)}${x.squad ? '（' + esc(x.squad) + '）' : ''}${x.status === '體驗' ? '・體驗者' : ''}`)}</ul>` : '';
+  const add = nNew ? `<p><b>將新增為團員（${nNew} 筆）</b></p><ul id="bNew">${li(pv.willNew, (x) => esc(x.name))}</ul>` : '';
+  const skip = pv.skipped.length ? `<p><b>會跳過、請個別處理（${pv.skipped.length} 筆）</b></p><ul id="bSkip">${li(pv.skipped, (x) => `${esc(x.name)}${x.nickname ? '（' + esc(x.nickname) + '的申請）' : ''}：${esc(x.reason)}`)}</ul>` : '';
+  const ack = nLink ? `<label class="check" id="bLinkAckRow"><input type="checkbox" id="bLinkAck"><span>${esc(BATCH_LINK_ACK)}</span></label>` : '';
+  const go = nLink + nNew ? `${ack}<button class="btn green" id="bGo"${nLink ? ' disabled' : ''}>確定核准 ${nLink + nNew} 筆</button>${nLink && nNew ? `<button class="btn ghost" id="bGoNew">只核准新增的 ${nNew} 筆，同名的先留著</button>` : ''}` : '<p class="muted">沒有可以批次核准的申請，請個別處理。</p>';
+  return `<h2>確認批次核准</h2>${link}${add}${skip}${go}`;
+};
+// </batchConfirm>
 function openSheet(html, onMount) {
   const bg = document.createElement('div');
   bg.className = 'sheet-bg';
@@ -4758,7 +4779,7 @@ const ADMIN_PAGES = {
         <div class="name">${r.type === '本人' ? '羅浮本人：' : ''}${esc(r.name)}</div>
         <div class="muted small">${r.type === '本人' ? '本人自己註冊（核准後綁定為本人）' : '申請人：' + esc(r.nickname)}（帳號 ${esc(r.username)}）・${fmtTime(Date.parse(r.at))}</div>
         ${assignBox(r)}
-        ${r.sameName.length ? '<div class="msg warn small">已經有同名的團員，可能是爸爸或媽媽已經申請過，建議選「連結到現有團員」。</div>' : ''}
+        ${r.sameName.length ? '<div class="msg warn small">已經有同名的團員，可能是爸爸或媽媽已經申請過。核准前請先確認申請人真的是這個孩子的家長，再選「連結到現有團員」；不認得申請人就先不要核准。</div>' : ''}
         ${!r.sameName.length && (r.leftSame || []).length ? '<div class="msg warn small" data-leftsame>有同名、已離團的團員。如果是同一個孩子回來，請先到團員名單打開他，按「⋯ → 復團」，再回來選「連結到現有團員」。</div>' : ''}
         <div class="chips"><label class="check" style="margin:4px 12px 4px 0"><input type="radio" name="mode-${esc(r.requestId)}" value="new" ${r.sameName.length ? '' : 'checked'}> 新增團員（直接入團）</label>
           <label class="check" style="margin:4px 12px 4px 0"><input type="radio" name="mode-${esc(r.requestId)}" value="trial"> 新增為體驗者</label>
@@ -4775,6 +4796,7 @@ const ADMIN_PAGES = {
       <p class="muted small">這裡列出${esc(secFull(d.section))}的申請，以及家長不確定分團的申請（核准後就屬於${esc(secFull(d.section))}）。不是這個分團的，請用「改到這個分團」轉給該分團的團長。孩子核准時可以「新增團員（直接入團）」「新增為體驗者」或「連結到現有團員」（例如爸爸、媽媽各自申請同一個孩子）。</p>
       ${d.items.length > 1 ? `<div class="msg info" id="batchBox"><b>一次核准多筆</b><br><span class="small">孩子會直接新增為團員（不分小隊，之後可以在團員名單改）；和現有團員同名的會跳過，留給你個別處理。<b>服務員申請請個別核准</b>（會拿到後台權限，請一位一位確認），批次核准會跳過。</span>
         <label class="check"><input type="checkbox" id="batchLink"> 同名而且只有一位候選團員時，直接連結到現有團員（例如爸爸、媽媽各自申請同一個孩子）</label>
+        <p class="msg warn small" id="batchLinkWarn">${esc(BATCH_LINK_WARN)}</p>
         <label>入團日</label><input type="date" id="batchDate" value="${esc(d.today)}" max="${esc(d.today)}">
         <button class="btn green" id="batchOk">核准全部（先看清單）</button><div class="out" id="batchOut"></div></div>` : ''}
       ${d.items.length ? d.items.map(card).join('') : '<p class="muted">目前沒有新的申請，辛苦了！</p>'}</section>`;
@@ -4785,20 +4807,19 @@ const ADMIN_PAGES = {
       const body = { requestIds: d.items.map((x) => x.requestId), joinDate: $('#batchDate').value, linkSame: !!($('#batchLink') && $('#batchLink').checked) };
       const pv = await api('requestApproveBatch', Object.assign({ preview: true }, body));
       if (!pv.preview) { goAdmin('requests'); return; } // 舊後端不認得 preview：已經直接核准了
-      const li = (arr, f) => arr.map((x) => `<li>${f(x)}</li>`).join('');
-      openSheet(`<h2>確認批次核准</h2>
-        ${pv.willLink.length ? `<p><b>將連結到現有團員（${pv.willLink.length} 筆）</b></p><ul id="bLink">${li(pv.willLink, (x) => `${esc(x.name)}${x.nickname ? '（' + esc(x.nickname) + '的申請）' : ''} → 團員 ${esc(x.cubName)}${x.squad ? '（' + esc(x.squad) + '）' : ''}${x.status === '體驗' ? '・體驗者' : ''}`)}</ul>` : ''}
-        ${pv.willNew.length ? `<p><b>將新增為團員（${pv.willNew.length} 筆）</b></p><ul id="bNew">${li(pv.willNew, (x) => esc(x.name))}</ul>` : ''}
-        ${pv.skipped.length ? `<p><b>會跳過、請個別處理（${pv.skipped.length} 筆）</b></p><ul id="bSkip">${li(pv.skipped, (x) => `${esc(x.name)}${x.nickname ? '（' + esc(x.nickname) + '的申請）' : ''}：${esc(x.reason)}`)}</ul>` : ''}
-        ${pv.willLink.length + pv.willNew.length ? `<button class="btn green" id="bGo">確定核准 ${pv.willLink.length + pv.willNew.length} 筆</button>` : '<p class="muted">沒有可以批次核准的申請，請個別處理。</p>'}`, (sh, close) => {
-        const go = $('#bGo', sh);
-        if (go) go.onclick = () => act(go, async () => {
-          const r = await api('requestApproveBatch', body);
+      // 有要直接連結的：列出申請人稱呼與帳號，團長勾「我認得每一位申請人」才能核准；也可以只核准新增的（附錄第 129 點）
+      openSheet(batchConfirmHtml(pv, d.items), (sh, close) => {
+        const go = $('#bGo', sh), goNew = $('#bGoNew', sh), ack = $('#bLinkAck', sh);
+        const send = (btn, data) => act(btn, async () => {
+          const r = await api('requestApproveBatch', data);
           close();
           toast(`已核准 ${r.approved} 筆${r.linked ? `（其中 ${r.linked} 筆連結到現有團員）` : ''}`);
           if (r.skipped.length) alert(`已核准 ${r.approved} 筆。\n下面 ${r.skipped.length} 筆沒有核准，請個別處理：\n` + r.skipped.map((x) => `・${x.name}：${x.reason}`).join('\n'));
           goAdmin('requests');
         });
+        if (go && ack) ack.onchange = () => { go.disabled = !ack.checked; };
+        if (go) go.onclick = () => { if (ack && !ack.checked) return; send(go, body); };
+        if (goNew) goNew.onclick = () => send(goNew, Object.assign({}, body, { linkSame: false }));
       });
     });
     $$('[data-req]').forEach((box) => {
