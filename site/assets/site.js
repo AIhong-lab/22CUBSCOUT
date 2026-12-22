@@ -565,6 +565,14 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     }).catch(() => { box.innerHTML = empty('暫時讀不到文章，請檢查網路後再試一次。') + retry; });
   }
 
+  // <signupPrep>（tests/signupprep.test.js 會把這一段拿出來單獨跑）
+  /** 家長註冊還沒開放時顯示提醒（附錄第 132 點）：只看公開的 consentText 的 incomplete，只切換 hidden，字寫在網頁裡 */
+  function startSignupPrep(box, ask) {
+    if (!box) return Promise.resolve(false);
+    return ask('consentText').then((c) => { box.hidden = !(c && c.incomplete === true); return !box.hidden; }).catch(() => { box.hidden = true; return false; });
+  }
+  // </signupPrep>
+
   function fail() {
     $$('.dyn').forEach((el) => { if (/載入中/.test(el.textContent)) el.innerHTML = empty('暫時讀不到資料，請檢查網路後再試一次。') + '<p><button type="button" class="btn s" data-retry>重新載入</button></p>'; });
     // 重試：整頁重新載入（和晉級內頁的 #catRetry 同一個做法），各區會再向後端讀一次
@@ -582,6 +590,8 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     $$('[data-print]').forEach((b) => { b.onclick = () => window.print(); });
     startCatalog();
     startBlog();
+    // 家長註冊還沒開放：加入我們、註冊教學的按鈕下面提醒一句（附錄第 132 點）
+    startSignupPrep($('#signupPrep'), post);
     // 白話小詞典搜尋：dt／dd 成對顯示或隱藏，零結果顯示提示
     const gq = $('#glossQ');
     if (gq) {

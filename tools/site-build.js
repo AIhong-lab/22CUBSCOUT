@@ -136,6 +136,15 @@ function photoProblem() {
 /** 「歡迎新家長」小卡（附錄第 118 點；內容已由團長確認，2026-12-10；官網不放個人姓名） */
 /** 中華民國童軍總會「進程標準」頁：童軍以上的進程與專科章以這裡為準（附錄第 120 點） */
 const SCOUT_STD_URL = 'https://www.scout.org.tw/autopage/70/466';
+/**
+ * 家長註冊還沒開放時的提醒（附錄第 132 點）：後台的個資說明還有「【請填寫…】」時，團部系統不讓家長註冊。
+ * 「加入我們」「家長註冊教學」的註冊按鈕下面先藏著這一句，site.js 讀到後台還沒填完才顯示；填好了自動不顯示，不用改程式。
+ */
+const SIGNUP_PREP = {
+  join: '家長註冊還在準備中，暫時還不能註冊，可以先來體驗集會。開放後這段提醒就會拿掉。服務員可以先註冊。',
+  register: '家長註冊還在準備中，暫時還不能註冊。教學可以先看，開放後這段提醒就會拿掉，再照著做就好。',
+};
+
 const WELCOME_CARDS = [
   ['孩子會做什麼', '每次團集會大約兩小時：唱歌、玩團康遊戲，學繩結、生火這類生活技能，也會到戶外健行、露營。孩子分成小隊，學著自己動手、互相幫忙。'],
   ['第一次來要準備什麼', '穿方便活動的衣服和運動鞋，帶水壺就可以。制服等決定入團後再準備。家長可以留下來一起看。'],
@@ -235,6 +244,7 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
 <li><b>線上申請</b>：在網站註冊帳號、填孩子的姓名與分團，等團長審核。</li>
 <li><b>正式入團</b>：審核通過後，就能在網站上看進度、請假、報名活動。</li></ol>
 <p class="cta"><a class="btn p" id="joinSignup" href="${r}web/#signup">註冊新帳號</a><a class="btn s" id="joinLogin" href="${r}web/#login">登入</a></p>
+<p class="note" id="signupPrep" hidden>${SIGNUP_PREP.join}</p>
 <p class="textlinks"><a class="tl" href="${r}join/register/">家長註冊教學（圖解）</a><a class="tl" href="${r}join/glossary/">白話小詞典</a></p></section>
 <section class="card" id="joinFaq"><h2>家長常問</h2><dl class="faq">${JOIN_FAQ.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('')}</dl></section>
 <section class="card" id="joinMore" hidden><h2>說明與常見問題</h2><div id="joinText" class="text"></div></section>
@@ -244,7 +254,8 @@ ${WELCOME_CARDS.map(([t, d]) => `<div class="card wcard"><h3>${t}</h3><p>${d}</p
       body: (r) => `<div class="wrap stack"><section class="card"><h1>家長註冊教學</h1>
 <p>孩子已經在 22 團（或正在體驗）的家長，請用手機註冊團部系統。註冊後可以看孩子的進度與出席、線上請假、報名活動。全程約 3 分鐘，不用下載 App。</p>
 <p class="note">請準備：孩子的<b>全名</b>（要和團裡登記的一樣）、孩子在哪個分團，以及一組你記得住的帳號和密碼。</p>
-<p class="cta"><a class="btn p" href="${r}web/#signup">開始註冊</a><a class="btn s" href="${r}join/register/print/">列印版（A4，有 QR Code）</a></p></section>
+<p class="cta"><a class="btn p" href="${r}web/#signup">開始註冊</a><a class="btn s" href="${r}join/register/print/">列印版（A4，有 QR Code）</a></p>
+<p class="note" id="signupPrep" hidden>${SIGNUP_PREP.register}</p></section>
 <section class="card" id="newFamily"><h2>還沒入團的家長</h2>
 <p>孩子還沒加入 22 團的話，請<b>先帶孩子來體驗幾次團集會</b>，和團長聊過、決定入團後，再照下面的步驟註冊。體驗的時間在「行事曆」頁，團集會時直接找團長。</p>
 <div id="regContact" class="text" hidden></div>
@@ -442,4 +453,4 @@ function build(check) {
 }
 
 if (require.main === module) build(process.argv.includes('--check'));
-module.exports = { UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY, PHOTO_SLOTS, photoFile, photoProblem, WELCOME_CARDS, JOIN_FAQ, PLACE, PLACE_NOTE, sitemap, SITEMAP_SKIP, SEARCH_VERIFY };
+module.exports = { SIGNUP_PREP, UNITS, pages, render, SITE_URL, qrProblem, AGE_GUIDE, GLOSSARY, PHOTO_SLOTS, photoFile, photoProblem, WELCOME_CARDS, JOIN_FAQ, PLACE, PLACE_NOTE, sitemap, SITEMAP_SKIP, SEARCH_VERIFY };
