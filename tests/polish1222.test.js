@@ -60,3 +60,21 @@ test('② 月曆（把 mountMonth 拿出來實際跑）：幼童、全團、多�
   mountMonth(el, [{ start: '2026-12-05', end: '2026-12-05', groups: ['小狼'], row: '' }], '2026-12-01', {});
   assert.doesNotMatch(el.innerHTML, /多團/);
 });
+
+test('③ 首頁載入不跳：公告、活動報名兩張卡一開始藏著，有內容才出現；月曆先留高度；FB 卡發佈時就寫好', () => {
+  const home = page('');
+  assert.match(home, /<div class="two solo" id="homeTwo">/, '一開始只有行事曆一張卡，佔滿一列');
+  assert.match(home, /<section class="card" data-block="news" data-p="news" hidden data-empty="1"><h2>最新公告<\/h2>/);
+  assert.match(home, /<section class="card" data-block="events" data-p="events" hidden data-empty="1"><h2>活動報名<\/h2>/);
+  assert.match(home, /<section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆<\/h2>/, '行事曆照舊一開始就在');
+  // site.js 原本的規則不用改：有公告時 applyConfig 會把卡打開，hideEmpty 把 data-empty 拿掉；沒有時維持藏著
+  assert.match(siteJs, /if \(none\) \{ card\.hidden = true; card\.dataset\.empty = '1'; \} else if \(card\.dataset\.empty\) \{ delete card\.dataset\.empty; if \(!o\) card\.hidden = false; \}/);
+  assert.match(css, /#homeCal:has\(> \.skel\) \{ min-height: 400px; \}/, '月曆還沒畫出來時先留大約一張月曆的高度');
+  // 發佈時先把 FB 卡寫好（讀到網址才寫）
+  const { prerenderPage } = require('../tools/site-prerender.js');
+  const data = { ok: true, fb: 'https://www.facebook.com/example22', about: '', activity: '', official: { pages: {}, text: {}, info: {} } };
+  const out = prerenderPage(home, data);
+  assert.match(out.html, /<a class="card" id="fbLink" href="https:\/\/www\.facebook\.com\/example22" rel="noopener">FB 粉絲專頁<\/a>/);
+  assert.deepEqual(out.miss, []);
+  assert.match(prerenderPage(home, Object.assign({}, data, { fb: 'javascript:alert(1)' })).html, /<a class="card" id="fbLink" href="about\/" hidden>FB 粉絲專頁<\/a>/, '不是 https 網址就不寫');
+});

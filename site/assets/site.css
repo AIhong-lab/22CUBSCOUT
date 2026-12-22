@@ -434,3 +434,5 @@ p, li, dd, td, figcaption { text-wrap: pretty; }
 .mcal-t td { vertical-align: top; }
 .mcal-g { display: block; font-size: 16px; line-height: 1.25; color: var(--muted); white-space: nowrap; }
 .mcal-t td.on.all .mcal-g { color: var(--brand); font-weight: 600; }
+/* 首頁載入時版面不跳：月曆還沒畫出來（還是灰色佔位條）時，先留大約一張月曆的高度；畫出來或讀不到資料後就不留 */
+#homeCal:has(> .skel) { min-height: 400px; }
