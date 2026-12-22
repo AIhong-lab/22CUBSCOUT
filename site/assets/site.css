@@ -428,8 +428,10 @@ a.row.brow b { font-size: 19px; color: var(--brand); }
 /* 內文最後一行不要只剩一兩個字：支援的瀏覽器自己調整斷行，不支援的和以前一樣。
    只用標籤選擇器（優先度最低），不會蓋掉別處設定的「不換行」 */
 p, li, dd, td, figcaption { text-wrap: pretty; }
-/* 卡片與表格裡的短說明（兩三行）：每行長度拉平，手機 Safari 也支援 */
-.unit p, .wcard p, #ageGuide td, .links a small { text-wrap: balance; }
+/* 首頁連結下面的一行小字：兩行時長度拉平 */
+.links a small { text-wrap: balance; }
+/* 卡片短說明、年齡表的年級：照句子斷行（tools/site-build.js 的 ph()）。原本用 balance，上線後看到中文詞被拆開（繩／結、四／級），改成這樣 */
+.ph { display: inline-block; }
 /* 月曆不只靠顏色：有活動的日期下面寫「全團」或分團兩個字（同一天兩個以上分團寫「多團」） */
 /* 有字的格子比較高：同一列的日期數字一律靠上對齊 */
 .mcal-t td { vertical-align: top; }

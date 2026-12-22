@@ -14,7 +14,6 @@ const page = (dir) => read(path.join('site', dir, 'index.html'));
 
 test('① 內文孤字：官網與系統的內文交給瀏覽器調整斷行，短說明用 balance', () => {
   assert.match(css, /p, li, dd, td, figcaption \{ text-wrap: pretty; \}/, '一般內文：最後一行不要只剩一兩個字');
-  assert.match(css, /\.unit p, \.wcard p, #ageGuide td, \.links a small \{ text-wrap: balance; \}/, '卡片與表格裡的短說明：兩行長度拉平');
   assert.match(css, /\.hero h1 \{ text-wrap: balance; \}/, '原本的大標題設定還在');
   const webCss = /<style>([\s\S]*?)<\/style>/.exec(web)[1];
   assert.match(webCss, /\n  p, li, dd \{ text-wrap: pretty; \}/, '系統：登入頁最下面的說明等內文');
@@ -153,4 +152,23 @@ test('⑩ 間距是 4 的倍數：螢幕上的 margin、padding、gap 不再有 
   // 標題列在窄畫面只會更省空間：間距縮小、不放大
   assert.match(css, /@media \(max-width: 520px\) \{\n  \.bar \{ gap: 4px; padding-left: 12px; padding-right: 12px; \}/);
   assert.match(css, /nav#nav a \{ border: 0; padding: 4px 8px; font-size: 16px; \}/, '電腦版選單每一項的寬度和以前一樣');
+});
+
+test('①之二 卡片短說明照句子斷行（上線後在正式站看到「繩／結」「四／級」被拆開）：逗號、分號、冒號、～ 後面才換行', () => {
+  const { UNITS, AGE_GUIDE } = require('../tools/site-build.js');
+  assert.match(css, /\.ph \{ display: inline-block; \}/);
+  assert.match(css, /\n\.links a small \{ text-wrap: balance; \}/, '只有首頁連結的一行小字還用 balance');
+  assert.doesNotMatch(css, /\.unit p, \.wcard p, #ageGuide td/, '卡片和年齡表不再用 balance（中文沒有空格，會把詞拆開）');
+  const join = page('join'), prog = page('progress'), units = page('units');
+  assert.ok(join.includes('<p><span class="ph">露營、野炊、繩結，</span><span class="ph">練習自己規劃與領導。</span></p>'));
+  assert.ok(units.includes('<p><span class="ph">用遊戲認識大自然，</span><span class="ph">學著照顧自己。</span></p>'));
+  assert.ok(prog.includes('<p><span class="ph">地球、星星、月亮、太陽四級；</span><span class="ph">技能章依興趣挑戰。</span></p>'));
+  assert.ok(prog.includes('<p><span class="ph">從高級接著往上：</span><span class="ph">獅級、長城、國花；</span><span class="ph">專科章依興趣挑戰。</span></p>'));
+  assert.ok(prog.includes('<p>見習羅浮、授銜羅浮、服務羅浮三個階段。</p>'), '只有一句的不用包');
+  assert.ok(join.includes('<td><span class="ph">幼兒園中班～</span><span class="ph">國小一年級</span></td>'));
+  assert.ok(join.includes('<td>國小二、三年級</td>'));
+  // 文字本身一個字都沒變：把標籤拿掉後和原本的句子一樣
+  const strip = (h) => h.replace(/<\/?span[^>]*>/g, '');
+  UNITS.forEach((u) => { assert.ok(strip(join).includes(`<p>${u.short}</p>`), u.short); assert.ok(strip(prog).includes(`<p>${u.prog.card}</p>`), u.prog.card); });
+  AGE_GUIDE.forEach(([, g]) => assert.ok(strip(join).includes(`<td>${g}</td>`), g));
 });
