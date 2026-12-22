@@ -60,6 +60,8 @@ function prerenderPage(html, data) {
     if (t.tagline) html = swap(html, '<h1 id="tagline">在戶外，學會自己動手</h1>', `<h1 id="tagline">${T.esc(t.tagline)}</h1>`, miss);
     // 副標：原本的句子留在 data-d，site.js 在團長清空副標時換回它（附錄第 119 點）
     if (t.heroSub) html = html.replace(/<p id="heroSub">([^<]*)<\/p>/, (m, d) => `<p id="heroSub" data-d="${d.replace(/"/g, '&quot;')}">${T.esc(t.heroSub)}</p>`);
+    // 首頁最下面的 FB 卡片（附錄第 130 點）：發佈時就寫好，訪客打開時不會晚一步才跳出來
+    if (fb) html = swap(html, '<a class="card" id="fbLink" href="about/" hidden>FB 粉絲專頁</a>', `<a class="card" id="fbLink" href="${T.esc(fb)}" rel="noopener">FB 粉絲專頁</a>`, miss);
     if (fb) {
       html = html.replace(/(<script type="application\/ld\+json" id="ldOrg">)([^<]*)(<\/script>)/, (m, a, json, b) => {
         const ld = JSON.parse(json);

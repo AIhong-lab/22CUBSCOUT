@@ -181,16 +181,18 @@ function pages() {
   const list = [
     { id: 'home', dir: '', title: TEAM_NAME, desc: TEAM_NAME + '：團集會平常在臺北市北投區的' + PLACE_NOTE + '。稚齡童軍、幼童軍、童軍、行義童軍、羅浮童軍五個分團，收 5 到 26 歲。行事曆、公告、活動報名和加入方式都在這裡。',
       ld: [orgLd()],
+      // 首頁載入時版面不跳（附錄第 130 點）：公告、活動報名兩張卡一開始藏著（hidden data-empty），site.js 讀到有內容才打開；
+      // 行事曆一開始佔滿一列（.solo），還沒畫出來時由 site.css 先留高度
       body: (r) => `<section class="hero" data-block="hero"><div class="wrap"><h1 id="tagline">在戶外，學會自己動手</h1>
 <p id="heroSub">孩子可以先來玩幾次，喜歡再決定入團。</p>
 <div class="cta"><a class="btn p" data-p="join" href="${r}join/">加入我們</a><a class="hero-link" data-p="about" href="${r}about/">關於我們</a></div></div><div class="mtn" aria-hidden="true"></div></section>
 ${photo(r, 'home-hero')}
 <div class="wrap stack">
-<div class="two" id="homeTwo">
+<div class="two solo" id="homeTwo">
 <section class="card" data-block="calendar" data-p="calendar"><h2>近期行事曆</h2><div id="homeCal" class="dyn">${SKEL}</div><div id="calDay" class="mcal-day" aria-live="polite" hidden></div><a class="more" href="${r}calendar/">完整行事曆</a></section>
-<section class="card" data-block="news" data-p="news"><h2>最新公告</h2><div id="homeNews" class="dyn">${SKEL}</div><a class="more" href="${r}news/">所有公告</a></section>
+<section class="card" data-block="news" data-p="news" hidden data-empty="1"><h2>最新公告</h2><div id="homeNews" class="dyn">${SKEL}</div><a class="more" href="${r}news/">所有公告</a></section>
 </div>
-<section class="card" data-block="events" data-p="events"><h2>活動報名</h2><div id="homeEvents" class="dyn">${SKEL}</div><a class="more" href="${r}events/">所有活動</a></section>
+<section class="card" data-block="events" data-p="events" hidden data-empty="1"><h2>活動報名</h2><div id="homeEvents" class="dyn">${SKEL}</div><a class="more" href="${r}events/">所有活動</a></section>
 <section class="join" data-block="join" data-p="join"><div><h2>想讓孩子加入？</h2><p>歡迎先來體驗一次集會，再決定要不要入團。</p></div><a class="btn" href="${r}join/">看加入方式</a></section>
 <section data-block="links"><div class="links">
 <a class="card" data-p="gallery" href="${r}gallery/">活動花絮</a><a class="card locked" data-p="downloads" href="${r}web/#downloads">下載專區<small>登入後使用</small></a><a class="card" id="fbLink" href="${r}about/" hidden>FB 粉絲專頁</a>
