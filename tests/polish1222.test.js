@@ -113,3 +113,9 @@ test('⑦ 強調色只留金色：首頁「想讓孩子加入？」那一塊從�
   // 分團顏色是識別用（卡片色條、月曆圈圈），照舊
   assert.match(rootA, /--u-cub: #1f4e9c;/);
 });
+
+test('⑧ 圓角統一：卡片 16、小東西 8、按鈕全圓、圓圈 50%，樣式裡不再散著 4、6、10、12px', () => {
+  assert.match(css, /--radius: 16px; --radius-s: 8px; --btn-radius: 999px;/);
+  const used = [...new Set([...css.matchAll(/border-radius: ([^;]+);/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(used, ['0', '50%', 'var(--btn-radius)', 'var(--radius)', 'var(--radius-s)']);
+});
