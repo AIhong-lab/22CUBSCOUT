@@ -2,6 +2,7 @@
 // 個資說明還有「【請填寫…】」時，團部系統的註冊頁把「家長」「羅浮童軍本人」關掉，
 // 但官網「加入我們」「家長註冊教學」還叫家長按「註冊新帳號」「開始註冊」，照做會卡住。
 // ① 這兩頁的按鈕下面加一句提醒，照後台個資說明的狀態自動顯示和消失（公開的 consentText 的 incomplete）。
+// ② 註冊第 1 步三張身分卡的說明照句子斷行，不再剩一個字（電腦寬度「想看孩子的進／度」）。
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,6 +12,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const page = (p) => fs.readFileSync(path.join(ROOT, 'site', p, 'index.html'), 'utf8');
 const siteJs = fs.readFileSync(path.join(ROOT, 'site', 'assets', 'site.js'), 'utf8');
+const web = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
 const { SIGNUP_PREP } = require('../tools/site-build.js');
 
 /** 把 site.js 裡 <signupPrep> 這一段拿出來單獨跑 */
@@ -67,4 +69,22 @@ test('① site.js 啟動時接上提醒；顯示的字寫在網頁裡，不用�
   assert.match(siteJs, /startSignupPrep\(\$\('#signupPrep'\), post\);/);
   const m = /\/\/ <signupPrep>[^\n]*\n([\s\S]*?)\n\s*\/\/ <\/signupPrep>/.exec(siteJs)[1];
   assert.doesNotMatch(m, /innerHTML|textContent|insertAdjacentHTML/, '只切換 hidden，不寫入任何後端的文字');
+});
+
+test('② 註冊第 1 步：三張身分卡的說明照句子斷行，每塊最多 8 個字，字一個都沒變', () => {
+  assert.match(web, /\n {2}\.ph \{ display: inline-block; \}/, '團部系統也有 .ph');
+  const cards = {
+    家長: '孩子在團裡，想看孩子的進度',
+    服務員: '協助團集會、點名、簽核',
+    羅浮本人: '18 歲以上（成年）自己註冊、看自己的紀錄；未滿 18 歲請家長選「家長」幫你註冊',
+  };
+  for (const [id, text] of Object.entries(cards)) {
+    const m = new RegExp(`<button data-id="${id}"[^>]*>[\\s\\S]*?<span class="s">([\\s\\S]*?)</span></button>`).exec(web);
+    assert.ok(m, id + ' 的卡片');
+    const segs = [...m[1].matchAll(/<span class="ph">([^<]*)<\/span>/g)].map((x) => x[1]);
+    assert.ok(segs.length >= 2, id + ' 有切');
+    assert.equal(segs.join(''), text.replace(/「/g, '「').replace(/」/g, '」'), id + '：接起來和原句一樣');
+    assert.equal(m[1].replace(/<span class="ph">[^<]*<\/span>/g, ''), '', id + '：全部包在塊裡');
+    segs.forEach((s) => assert.ok([...s.replace(/[ 0-9]/g, '')].length <= 8, `${id}：「${s}」太長`));
+  }
 });

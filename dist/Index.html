@@ -644,6 +644,8 @@ try {
   .sub16 { display: block; font-size: 16px; font-weight: 400; color: var(--gray); line-height: 1.5; }
   /* 內文最後一行不要只剩一兩個字（附錄第 130 點）：支援的瀏覽器自己調整斷行；只用標籤選擇器，不會蓋掉別處的「不換行」 */
   p, li, dd { text-wrap: pretty; }
+  /* 短說明照句子斷行（附錄第 132 點，和官網的 .ph 一樣）：一塊放得下就不會從中間拆開 */
+  .ph { display: inline-block; }
   .hi { margin: 4px 4px 12px; font-size: 22px; font-weight: 700; color: var(--pri); }
 
   /* ── 按鈕：膠囊形。主要＝綠底白字（高 52px）、次要＝綠框、危險＝紅框 ── */
@@ -2368,9 +2370,9 @@ function renderSignup1(prev = {}) {
       ${lineTipHtml()}
       <div id="prepBox"></div>
       <div class="menu-grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
-        <button data-id="家長" class="${prev.identity === '家長' ? 'on' : ''}"><span class="ic">👨‍👩‍👧</span>家長<br><span class="s">孩子在團裡，想看孩子的進度</span></button>
-        <button data-id="服務員" class="${prev.identity === '服務員' ? 'on' : ''}"><span class="ic">🧢</span>服務員<br><span class="s">協助團集會、點名、簽核</span></button>
-        <button data-id="羅浮本人" class="${prev.identity === '羅浮本人' ? 'on' : ''}"><span class="ic">🎒</span>羅浮童軍本人<br><span class="s">18 歲以上（成年）自己註冊、看自己的紀錄；未滿 18 歲請家長選「家長」幫你註冊</span></button>
+        <button data-id="家長" class="${prev.identity === '家長' ? 'on' : ''}"><span class="ic">👨‍👩‍👧</span>家長<br><span class="s"><span class="ph">孩子在團裡，</span><span class="ph">想看孩子的進度</span></span></button>
+        <button data-id="服務員" class="${prev.identity === '服務員' ? 'on' : ''}"><span class="ic">🧢</span>服務員<br><span class="s"><span class="ph">協助團集會、</span><span class="ph">點名、簽核</span></span></button>
+        <button data-id="羅浮本人" class="${prev.identity === '羅浮本人' ? 'on' : ''}"><span class="ic">🎒</span>羅浮童軍本人<br><span class="s"><span class="ph">18 歲以上（成年）</span><span class="ph">自己註冊、</span><span class="ph">看自己的紀錄；</span><span class="ph">未滿 18 歲</span><span class="ph">請家長選「家長」</span><span class="ph">幫你註冊</span></span></button>
       </div>
       <div class="msg info small">同時是<b>家長和服務員</b>：請選「服務員」，下一步可以一起填孩子；或先選「家長」，之後請團長幫你調整成服務員。</div>
       <button class="linkbtn" id="back">← 回登入</button>
