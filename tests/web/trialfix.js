@@ -194,12 +194,18 @@ function world(opt) {
   await page.locator('#batchLink').check();
   await page.locator('#batchOk').click();
   await page.locator('.sheet #bLink').waitFor();
-  assert.match(await page.locator('.sheet #bLink').innerText(), /測試小狼己（[^）]+的申請） → 團員 測試小狼己（一小隊）/);
+  assert.match(await page.locator('.sheet #bLink').innerText(), /測試小狼己（[^）]+的申請，帳號 mom06） → 團員 測試小狼己（一小隊）/);
+  // 附錄第 129 點：有要直接連結的，核准鈕先鎖住，勾了「我認得每一位申請人」才解鎖；另有「只核准新增的」
+  assert.equal(await page.locator('.sheet #bGo').isDisabled(), true, '沒勾之前不能核准');
+  assert.equal(await page.locator('.sheet #bLinkWarn').count(), 1);
+  assert.match(await page.locator('.sheet #bGoNew').innerText(), /只核准新增的 2 筆，同名的先留著/);
   assert.match(await page.locator('.sheet #bNew').innerText(), /測試小狼丙[\s\S]*測試小狼丁/);
   assert.match(await page.locator('.sheet #bSkip').innerText(), /服務員申請請個別核准/);
   assert.equal(A.env.rows('綁定紀錄').length, 0, '確認前沒有寫入');
   await noHScroll(page, '批次核准確認');
   if (SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: path.join(SHOT, 'trial-batch-preview-390.png') }); }
+  await page.locator('.sheet #bLinkAck').check();
+  assert.equal(await page.locator('.sheet #bGo').isDisabled(), false, '勾了才解鎖');
   await page.locator('.sheet #bGo').click();
   await page.waitForFunction(() => !document.querySelector('.sheet'));
   await page.waitForFunction(() => document.querySelectorAll('[data-req]').length === 2); // 只剩兩筆服務員申請（①那一位與這一位）

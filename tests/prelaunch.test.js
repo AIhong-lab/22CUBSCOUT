@@ -307,7 +307,8 @@ test('批次連結預覽帶申請人稱呼：兩筆同名看得出是誰申請�
   assert.deepEqual(pv.willLink.map((x) => x.nickname).sort(), ['小宇媽媽', '小宇爸爸']);
   assert.ok(pv.willLink.every((x) => x.cubName === '測試小宇'));
   const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
-  assert.match(html, /'的申請）' : ''\} → 團員/, '網頁顯示「（稱呼的申請）→ 團員」');
+  // 附錄第 129 點：連結的每一筆改由 batchWho 寫「稱呼的申請，帳號 …」
+  assert.match(html, /（\$\{batchWho\(x, items\)\}） → 團員/, '網頁顯示「（稱呼的申請，帳號）→ 團員」');
 });
 
 test('M3、窄螢幕、註冊密碼：網頁原始碼檢查', () => {
