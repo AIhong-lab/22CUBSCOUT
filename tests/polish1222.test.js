@@ -123,7 +123,7 @@ test('⑧ 圓角統一：卡片 16、小東西 8、按鈕全圓、圓圈 50%，�
 /** 樣式表裡「螢幕上」的規則：拿掉列印區塊和 A4 列印版（.a4，紙本另外一套、要一張印完） */
 function screenCss() {
   const noPrint = css.replace(/@media print \{[\s\S]*?\n\}/, '');
-  return noPrint.split('\n').filter((l) => !/^\s*\.a4\b|^\.a4/.test(l)).join('\n');
+  return noPrint.split("\n").filter((l) => !/^\s*\.a4/.test(l)).join("\n");
 }
 
 test('⑨ 字級收成 6 級：16、18、19（內文）、21、24、大標 30（手機 28）', () => {
@@ -135,4 +135,22 @@ test('⑨ 字級收成 6 級：16、18、19（內文）、21、24、大標 30（
   // 標題列：字只會變小或不變，電腦版選單不會因為這次修改多佔寬度
   assert.match(css, /nav#nav a \{ border: 0; padding: [^;]+; font-size: 16px; \}/);
   assert.doesNotMatch(css.slice(css.indexOf('@media (min-width: 1360px)'), css.indexOf('/* 大標題 */')), /font-size/, '1360px 以上不再放大選單的字');
+});
+
+test('⑩ 間距是 4 的倍數：螢幕上的 margin、padding、gap 不再有 6、10、14 這些值', () => {
+  const bad = [];
+  screenCss().split('\n').forEach((l) => {
+    const re = /(?:^|[\s;{])((?:margin|padding)(?:-(?:top|right|bottom|left))?|gap|row-gap|column-gap|top|right|bottom|left):\s*([^;}]+)/g;
+    let m;
+    while ((m = re.exec(l))) {
+      const off = (m[2].match(/-?\d+(?:\.\d+)?px/g) || []).filter((v) => Math.abs(parseFloat(v)) % 4 !== 0 && parseFloat(v) !== -999);
+      if (off.length) bad.push(m[1] + ': ' + m[2].trim() + '  ← ' + l.trim().slice(0, 50));
+    }
+  });
+  assert.deepEqual(bad, []);
+  // 可點的東西仍然至少 44px 高（靠 min-height，不靠上下留白）
+  ['.menu { min-height: 44px; }', '.login { min-height: 44px;', '.chips button, .chips a { min-height: 44px;', 'nav#nav a { min-height: 44px;'].forEach((r) => assert.ok(css.includes(r), r));
+  // 標題列在窄畫面只會更省空間：間距縮小、不放大
+  assert.match(css, /@media \(max-width: 520px\) \{\n  \.bar \{ gap: 4px; padding-left: 12px; padding-right: 12px; \}/);
+  assert.match(css, /nav#nav a \{ border: 0; padding: 4px 8px; font-size: 16px; \}/, '電腦版選單每一項的寬度和以前一樣');
 });
