@@ -436,3 +436,6 @@ p, li, dd, td, figcaption { text-wrap: pretty; }
 .mcal-t td.on.all .mcal-g { color: var(--brand); font-weight: 600; }
 /* 首頁載入時版面不跳：月曆還沒畫出來（還是灰色佔位條）時，先留大約一張月曆的高度；畫出來或讀不到資料後就不留 */
 #homeCal:has(> .skel) { min-height: 400px; }
+/* 一排文字連結（加入我們：按鈕只留註冊、登入兩顆，教學與小詞典用文字連結）：一個連結一格（a.tl，至少 44px 高），換行時上下不重疊 */
+.textlinks { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 8px 0 0; }
+.textlinks a { color: var(--brand); font-weight: 600; text-underline-offset: 4px; }

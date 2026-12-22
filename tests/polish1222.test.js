@@ -78,3 +78,14 @@ test('③ 首頁載入不跳：公告、活動報名兩張卡一開始藏著，�
   assert.deepEqual(out.miss, []);
   assert.match(prerenderPage(home, Object.assign({}, data, { fb: 'javascript:alert(1)' })).html, /<a class="card" id="fbLink" href="about\/" hidden>FB 粉絲專頁<\/a>/, '不是 https 網址就不寫');
 });
+
+test('④ 加入我們「加入的步驟」：按鈕只留註冊、登入兩顆，教學和小詞典改成文字連結', () => {
+  const join = page('join');
+  const sec = join.slice(join.indexOf('<h2>加入的步驟</h2>'), join.indexOf('<section class="card" id="joinFaq">'));
+  assert.equal(sec.split('class="btn').length - 1, 2, '這一塊只有兩顆按鈕');
+  assert.match(sec, /<p class="cta"><a class="btn p" id="joinSignup" href="\.\.\/web\/#signup">註冊新帳號<\/a><a class="btn s" id="joinLogin" href="\.\.\/web\/#login">登入<\/a><\/p>/);
+  assert.match(sec, /<p class="textlinks"><a class="tl" href="\.\.\/join\/register\/">家長註冊教學（圖解）<\/a><a class="tl" href="\.\.\/join\/glossary\/">白話小詞典<\/a><\/p>/);
+  assert.match(css, /\.textlinks \{ display: flex; flex-wrap: wrap; gap: 0 24px; margin: 8px 0 0; \}/, '一個連結一格，換行時上下不重疊');
+  assert.match(css, /\.textlinks a \{ color: var\(--brand\); font-weight: 600; text-underline-offset: 4px; \}/);
+  assert.match(css, /a\.tl \{ display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; white-space: nowrap; \}/, '文字連結一樣至少 44px 高');
+});
