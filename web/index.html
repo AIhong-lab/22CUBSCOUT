@@ -952,7 +952,7 @@ try {
 'use strict';
 // 後端網址在頁面最前面的小程式設成 window.__GAS_URL（const 不能在兩段程式各宣告一次）。測試改的是那一行。
 /** 網頁版本：必須和 gas/Config.js 的 APP_VERSION 一樣（npm test 會檢查）。不一樣代表後端還沒部署新版本（附錄第 72 點） */
-const APP_VERSION = '2026-12-21a';
+const APP_VERSION = '2026-12-22a';
 
 // ═════════════ 小工具 ═════════════
 const $app = document.getElementById('app');
@@ -4821,7 +4821,8 @@ const ADMIN_PAGES = {
           goAdmin('requests');
         });
         if (go && ack) ack.onchange = () => { go.disabled = !ack.checked; };
-        if (go) go.onclick = () => { if (ack && !ack.checked) return; send(go, body); };
+        // 勾了才送，並把預覽裡要連結的申請編號一起送回去（linkAck）：後端只連結這幾筆（附錄第 131 點）。舊後端不回傳編號，送空的，照舊處理
+        if (go) go.onclick = () => { if (ack && !ack.checked) return; send(go, ack ? Object.assign({}, body, { linkAck: (pv.willLink || []).map((x) => x.requestId).filter(Boolean) }) : body); };
         if (goNew) goNew.onclick = () => send(goNew, Object.assign({}, body, { linkSame: false }));
       });
     });
