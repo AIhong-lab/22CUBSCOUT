@@ -643,6 +643,8 @@ try {
   .welcome h2, .card.center h2 { justify-content: flex-start; }
   .card.center { text-align: left; }
   .sub16 { display: block; font-size: 16px; font-weight: 400; color: var(--gray); line-height: 1.5; }
+  /* 內文最後一行不要只剩一兩個字（附錄第 130 點）：支援的瀏覽器自己調整斷行；只用標籤選擇器，不會蓋掉別處的「不換行」 */
+  p, li, dd { text-wrap: pretty; }
   .hi { margin: 4px 4px 12px; font-size: 22px; font-weight: 700; color: var(--pri); }
 
   /* ── 按鈕：膠囊形。主要＝綠底白字（高 52px）、次要＝綠框、危險＝紅框 ── */
