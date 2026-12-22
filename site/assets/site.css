@@ -439,3 +439,8 @@ p, li, dd, td, figcaption { text-wrap: pretty; }
 /* 一排文字連結（加入我們：按鈕只留註冊、登入兩顆，教學與小詞典用文字連結）：一個連結一格（a.tl，至少 44px 高），換行時上下不重疊 */
 .textlinks { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 8px 0 0; }
 .textlinks a { color: var(--brand); font-weight: 600; text-underline-offset: 4px; }
+/* 內容少的頁面（找不到頁、網誌、分團頁）：頁尾貼在畫面最下面，下面不留一片空白。只在螢幕上（列印版照舊一張印完） */
+@media screen {
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  main { flex: 1 0 auto; }
+}
