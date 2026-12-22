@@ -7,7 +7,7 @@
   --accent: #e8c66a; --accent-ink: #2f5d3a; --brand: #2f5d3a;
   --hero-bg: linear-gradient(#3f7a4d, #2f5d3a); --hero-ink: #fff; --mtn: #1e3d26;
   --join-bg: #2f5d3a; --join-ink: #fff; --foot-bg: #22412a; --foot-ink: #d8e6d6; /* 「想讓孩子加入？」原本是咖啡色，改成和標題列同一個深綠，強調色只留金色（附錄第 130 點） */
-  --radius: 16px; --btn-radius: 999px; --heading-font: inherit;
+  --radius: 16px; --radius-s: 8px; --btn-radius: 999px; --heading-font: inherit; /* 圓角只有三種：卡片 --radius、小東西 --radius-s、按鈕 --btn-radius（附錄第 130 點） */
   --u-beaver: #d97706; --u-cub: #1f4e9c; --u-scout: #15803d; --u-venture: #7c3aed; --u-rover: #be123c;
 }
 html[data-theme="B"] {
@@ -54,7 +54,7 @@ header.top { background: var(--head-bg); color: var(--head-ink); position: stick
 @media (max-width: 699px) { .bar { gap: 8px; } .bar .menu, .bar .login { padding: 6px 10px; } .brand span i:last-child { display: none; } }
 @media (max-width: 400px) { .bar { padding: 10px 12px; } .brand { gap: 8px; } .brand b { width: 34px; height: 34px; font-size: 16px; } }
 @media (min-width: 700px) { .brand span { font-size: 18px; } }
-.menu { margin-left: auto; font: inherit; font-size: 17px; padding: 6px 14px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; }
+.menu { margin-left: auto; font: inherit; font-size: 17px; padding: 6px 14px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-s); cursor: pointer; }
 nav#nav { display: none; width: 100%; flex-direction: column; order: 3; }
 body.nav-open nav#nav { display: flex; }
 nav#nav a { color: var(--nav-ink); text-decoration: none; font-size: 18px; padding: 10px 4px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
@@ -88,7 +88,6 @@ html[data-theme="C"] .mtn { display: none; }
 html[data-theme="C"] header.top { border-bottom: 1px solid #0003; }
 html[data-theme="C"] .brand b { background: transparent; border: 2px solid var(--accent); color: var(--accent); border-radius: 0; }
 html[data-theme="B"] header.top { border-bottom: 1px solid var(--line); }
-html[data-theme="B"] .brand b { border-radius: 10px; }
 
 /* 按鈕 */
 .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
@@ -146,7 +145,7 @@ details.row summary { display: flex; gap: 12px; align-items: baseline; flex-wrap
 details.row summary::-webkit-details-marker { display: none; }
 details.row .text { padding: 10px 0 0 84px; }
 @media (max-width: 600px) { details.row .text { padding-left: 0; } }
-.tag { font-size: 16px; padding: 0 8px; border: 1px solid currentColor; border-radius: 4px; color: var(--muted); white-space: nowrap; }
+.tag { font-size: 16px; padding: 0 8px; border: 1px solid currentColor; border-radius: var(--radius-s); color: var(--muted); white-space: nowrap; }
 .tag.strong { color: var(--brand); font-weight: 600; }
 .event { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .event:last-child { border-bottom: 0; }
@@ -160,7 +159,7 @@ details.row .text { padding: 10px 0 0 84px; }
 .steps li { margin-bottom: 8px; }
 
 /* 載入骨架：灰色條狀佔位；減少動態偏好時不閃爍 */
-.skel i { display: block; height: 16px; margin: 10px 0; border-radius: 8px; background: var(--line); animation: skelpulse 1.4s ease-in-out infinite; }
+.skel i { display: block; height: 16px; margin: 10px 0; border-radius: var(--radius-s); background: var(--line); animation: skelpulse 1.4s ease-in-out infinite; }
 .skel i:nth-child(3) { width: 72%; }
 .skel i:nth-child(4) { width: 88%; }
 @keyframes skelpulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
@@ -188,7 +187,7 @@ html[data-theme="C"] .join h2 { border: 0; }
 /* FB 卡片整排寬；下載專區是鎖住的（需登入，灰階感） */
 .links #fbLink { grid-column: 1 / -1; }
 .links a.locked { background: color-mix(in srgb, var(--surface) 60%, var(--line)); }
-.links .need-login { display: inline-block; font-size: 16px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; margin-left: 8px; }
+.links .need-login { display: inline-block; font-size: 16px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: var(--btn-radius); padding: 2px 10px; margin-left: 8px; }
 .links a.u-beaver, .links a.u-cub, .links a.u-scout, .links a.u-venture, .links a.u-rover { border-left: 6px solid var(--c); }
 
 footer { background: var(--foot-bg); color: var(--foot-ink); padding: 24px 0; font-size: 17px; text-align: center; }
@@ -201,7 +200,7 @@ footer p { margin: 4px 0; }
 .cattabs a { font-size: 18px; padding: 8px 20px; font-weight: 600; }
 .search { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; }
 .search span { font-weight: 600; white-space: nowrap; }
-.search input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #222; }
+.search input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-s); background: #fff; color: #222; }
 .note { padding: 10px 14px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, #fff); color: #222; }
 details.lv { border-top: 1px solid var(--line); padding: 4px 0; }
 details.lv > summary { cursor: pointer; padding: 10px 0; display: flex; gap: 12px; align-items: baseline; font-size: 21px; }
@@ -209,7 +208,7 @@ details.lv > summary b { color: var(--brand); }
 details.lv > summary small, .bgrp small { font-size: 16px; font-weight: 400; color: var(--muted); margin-left: 8px; }
 details.lv[open] > summary { border-bottom: 1px dashed var(--line); margin-bottom: 8px; }
 .bgrp { margin-top: 20px; }
-.rule { padding: 8px 12px; background: var(--bg); border-radius: 8px; }
+.rule { padding: 8px 12px; background: var(--bg); border-radius: var(--radius-s); }
 .grp { font-size: 19px; margin: 14px 0 4px; color: var(--brand); }
 ol.items { padding-left: 1.8em; margin: 4px 0 8px; }
 ol.items li, ul.hits li { margin-bottom: 8px; }
@@ -240,7 +239,7 @@ details.lv[open] > summary::before { content: "－"; }
 /* 家長註冊教學（附錄第 113 點）：網頁版截圖、常見問題、A4 列印版 */
 .regstep ul { padding-left: 1.3em; margin: 0 0 10px; }
 .shot { margin: 12px auto; max-width: 300px; text-align: center; }
-.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
 .shot figcaption { font-size: 16px; color: var(--muted); margin-top: 6px; }
 .faq dt { font-weight: 700; margin-top: 12px; }
 .faq dd { margin: 4px 0 0; }
@@ -403,7 +402,7 @@ html[data-theme="B"] .hero, html[data-theme="C"] .hero { padding: 24px 0; }
    按鈕字縮一點，讓「臺北市22團」、選單、加入我們、登入在一般手機（375～430px）排得下一列，團名不用斷成兩行 */
 @media (max-width: 520px) {
   .bar { gap: 6px; padding-left: 12px; padding-right: 12px; }
-  .bar .menu { display: inline-grid; place-items: center; width: 44px; padding: 0; font-size: 0; border-radius: 8px; }
+  .bar .menu { display: inline-grid; place-items: center; width: 44px; padding: 0; font-size: 0; border-radius: var(--radius-s); }
   .bar .menu::before { content: ''; display: block; width: 20px; height: 14px; background: linear-gradient(currentColor, currentColor) top / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) bottom / 100% 2px no-repeat; }
   .bar .login { padding: 6px 12px; font-size: 16px; }
 }
@@ -419,7 +418,7 @@ a.row.brow b { font-size: 19px; color: var(--brand); }
 .blogtext p { margin: 0 0 14px; }
 .blogtext a { word-break: break-all; }
 .bimg { margin: 0 0 16px; }
-.bimg img { display: block; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+.bimg img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-s); border: 1px solid var(--line); }
 .blinks { padding-left: 20px; }
 .blinks li { margin: 6px 0; }
 
