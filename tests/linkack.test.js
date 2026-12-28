@@ -133,6 +133,6 @@ test('畫面：勾了「我認得上面每一位申請人」才把預覽裡要�
 
 test('版本號：改了後端，gas 和網頁一起換新版本號', () => {
   const g = fs.readFileSync(path.join(ROOT, 'gas', 'Config.js'), 'utf8').match(/^var APP_VERSION = '([^']+)';/m)[1];
-  assert.equal(g, '2026-12-22a');
+  assert.ok(g >= '2026-12-22a', '後端版本至少是 2026-12-22a（之後的版本照樣有 linkAck）');
   assert.equal(web.match(/^const APP_VERSION = '([^']+)';/m)[1], g);
 });

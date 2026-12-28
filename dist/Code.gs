@@ -1603,7 +1603,7 @@ var Logic = (function () {
   var PERM_FEATURES = [
     // 1. 公開與成員瀏覽內容（各分團登入者僅看自己分團與全團）
     { id: 'pub_about', name: '認識 22 團（簡介）', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
-    { id: 'pub_notices', name: '公佈欄', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
+    { id: 'pub_notices', name: '公布欄', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
     { id: 'pub_calendar', name: '集會時間與月曆', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
     { id: 'pub_progress', name: '進程總表查詢', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
     { id: 'pub_badges', name: '技能章總表查詢', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
@@ -1974,7 +1974,7 @@ var Logic = (function () {
   // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
   /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
   var OFFICIAL_PAGES = [
-    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公佈欄'], ['blog', '網誌'],
+    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公布欄'], ['blog', '網誌'],
     ['events', '活動報名'], ['progress', '進程與技能章'], ['gallery', '活動花絮'], ['downloads', '下載專區']
   ];
   /** 首頁的區塊（可以個別關掉）；分團入口已拿掉，分團只放在「加入我們」（附錄第 117 點） */
@@ -2453,7 +2453,7 @@ TEXT_COLUMNS[SHEET.LOG] = [2, 3, 4, 5, 6];
  * 後端版本（SPEC 附錄第 72 點）：每次改 gas/ 的程式都要更新，並同步改 web/index.html 的 APP_VERSION。
  * 網頁登入後比對兩邊，不一樣就在後台首頁提醒團長「後端還是舊版，請部署新版本」。
  */
-var APP_VERSION = '2026-12-22a';
+var APP_VERSION = '2026-12-28a';
 
 /** API 錯誤代碼（前端依代碼處理，訊息直接顯示給使用者） */
 var ERR = {
@@ -3223,7 +3223,7 @@ function bootData_() {
   return { catalog: filterCatalogPublic_(apiCatalog_(), tabs), notices: tabs.pub_notices ? apiNotices_().notices : [], site: filterSitePublic_(apiSiteInfo_(), tabs), images: images, webUrl: url, publicTabs: tabs };
 }
 
-/** 公開資料快取（5 分鐘）：公佈欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
+/** 公開資料快取（5 分鐘）：公布欄、月曆與活動、章圖。後台任何動作之後由 clearPublicCache_ 清掉 */
 var PUBLIC_CACHE_KEYS = ['PUB_NOTICES', 'PUB_SITE', 'PUB_IMAGES', 'PUB_HOME', 'PUB_BLOG']; // 官網行事曆（PUB_CAL）不在這裡：只在官網設定存檔時清，30 分鐘自動更新（附錄第 109 點）
 /** CacheService 一個值最多 100KB：超過就切段存（主鍵存「#段數」），章圖多的時候也能快取（附錄第 97 點） */
 var PUB_CHUNK_CHARS = 30000; // 中文一個字 3 bytes，30000 字最多約 90KB
@@ -4366,7 +4366,7 @@ function registerAdmin_(name, permission, fn) {
     } else requireRole_(who, permission);
     if (PROGRESS_ACTIONS.indexOf(name) >= 0 && Logic.PROGRESS_SECTIONS.indexOf(curSec_()) < 0) throw new ApiError(ERR.FORBIDDEN, curSec_() + '的進程功能準備中。');
     var out = fn(req, who);
-    clearPublicCache_(); // 後台任何動作之後，公開資料（公佈欄、月曆、活動）重新讀取
+    clearPublicCache_(); // 後台任何動作之後，公開資料（公布欄、月曆、活動）重新讀取
     // 階段 5：會影響達標的動作完成後，重算並推播（失敗不影響主要操作；等待確認的不算）
     if (Object.prototype.hasOwnProperty.call(NOTIFY_AFTER, name) && !(out && out.needConfirm)) notifySafely_(NOTIFY_AFTER[name], NOTIFY_AFTER[name] ? null : touchedCubIds_(req));
     return out;
@@ -9743,7 +9743,7 @@ var TEAM_FB_URL = 'https://www.facebook.com/profile.php?id=100064559625116';
 
 /** 六格：[按鈕名稱, 網站頁面]；第六格 FB 用「網站內容」的 FB 網址，沒填就用 22 團 FB 粉絲專頁 */
 /** 文字改全團通用（附錄第 73 點⑳）；連結不變，已安裝的選單不用重裝，只有圖片上的字要換 */
-var RICH_MENU_CELLS = [['公佈欄', 'notices'], ['進程查詢', 'progress'], ['章查詢', 'badges'], ['認識22團', 'about'], ['活動時間', 'calendar'], ['22團 FB', 'fb']];
+var RICH_MENU_CELLS = [['公布欄', 'notices'], ['進程查詢', 'progress'], ['章查詢', 'badges'], ['認識22團', 'about'], ['活動時間', 'calendar'], ['22團 FB', 'fb']];
 
 /** 六格的範圍與連結（純計算，方便測試） */
 function richMenuAreas_(root, fb) {

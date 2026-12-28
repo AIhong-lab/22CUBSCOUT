@@ -21,7 +21,7 @@ test('首頁一包（siteInfo＋bundle）：內容和分開呼叫的公開 API �
   const plain = env.api({ action: 'siteInfo' });
   const b = env.api({ action: 'siteInfo', bundle: true });
   assert.deepEqual(Object.keys(b).sort(), Object.keys(plain).concat(['notices', 'images']).sort(), '只多公告與章圖');
-  assert.deepEqual(b.notices, env.api({ action: 'notices' }).notices, '公告和公開的公佈欄一樣（沒有發布人、帳號ID）');
+  assert.deepEqual(b.notices, env.api({ action: 'notices' }).notices, '公告和公開的公布欄一樣（沒有發布人、帳號ID）');
   assert.deepEqual(b.images, env.api({ action: 'unitImages' }).images);
   assert.doesNotMatch(JSON.stringify(b), /團長|leader01|passwordHash|lineUserId/, '沒有發布人或帳號資料');
   // 登入憑證不影響內容（不會因為帶了 token 就多給）

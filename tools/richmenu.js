@@ -40,7 +40,7 @@ const ICON = {
 };
 
 const cells = [
-  { icon: ICON.notice, t: '公佈欄', s: '最新通知・團集會', bg: '#1F4E9A', fg: '#fff', sub: '#D6E2F7' },
+  { icon: ICON.notice, t: '公布欄', s: '最新通知・團集會', bg: '#1F4E9A', fg: '#fff', sub: '#D6E2F7' },
   { icon: svgSize(ctx.BADGES['狼']), t: '進程查詢', s: '五個分團的進程', bg: '#FFF8E6', fg: '#14213D', sub: '#5B6478' },
   { icon: svgSize(ctx.triBadge('#1360B5', '🧭')), t: '章查詢', s: '技能章・專科章', bg: '#F5B82E', fg: '#14213D', sub: '#3D2F0A' },
   { icon: ICON.scout, t: '認識22團', s: '五個分團・怎麼加入', bg: '#FFF8E6', fg: '#14213D', sub: '#5B6478' },
