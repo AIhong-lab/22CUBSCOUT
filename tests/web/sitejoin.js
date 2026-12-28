@@ -60,7 +60,7 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
     await page.goto(BASE);
     await page.locator('#homeCal').waitFor();
     assert.equal(await page.locator('main .unit').count(), 0, '首頁沒有分團卡片');
-    assert.deepEqual((await page.locator('#nav a').allTextContents()).map((t) => t.trim()), ['關於我們', '加入我們', '行事曆', '公佈欄', '活動報名', '進程與技能章', '活動花絮', '下載專區']); // 「加入我們」移到第二個（2026-12-11 套用外部 UI/UX 修補檔）
+    assert.deepEqual((await page.locator('#nav a').allTextContents()).map((t) => t.trim()), ['關於我們', '加入我們', '行事曆', '公布欄', '活動報名', '進程與技能章', '活動花絮', '下載專區']); // 「加入我們」移到第二個（2026-12-11 套用外部 UI/UX 修補檔）
     await noHScroll(page, '官網首頁');
     await shot('site-home');
     if (tag === 'phone') { await page.locator('.menu').click(); await shot('site-nav', false); await page.locator('.menu').click(); }

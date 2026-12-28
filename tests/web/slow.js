@@ -1,5 +1,5 @@
 // 後端很慢或沒有回應時的網頁行為（SPEC 附錄第 66 點）：
-// ① 從首頁點公佈欄、了解幼童軍、活動時間：首頁已經拿到的資料馬上顯示，不用等後端；
+// ① 從首頁點公布欄、了解幼童軍、活動時間：首頁已經拿到的資料馬上顯示，不用等後端；
 // ② 後端一直沒回應：逾時後顯示訊息與「再試一次」，不會永遠停在「載入中」。
 'use strict';
 const assert = require('node:assert/strict');
@@ -57,7 +57,7 @@ const PAGE = 'https://pages.test/web/';
     await ctx.close();
   }
 
-  // ② 直接打開公佈欄，後端完全沒回應：逾時後顯示訊息與「再試一次」
+  // ② 直接打開公布欄，後端完全沒回應：逾時後顯示訊息與「再試一次」
   {
     const { ctx, page, errors } = await open({ hang: ['notices', 'unitImages'], timeout: 1500 });
     await page.goto(PAGE + '#notices');

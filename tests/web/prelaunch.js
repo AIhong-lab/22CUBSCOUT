@@ -189,7 +189,7 @@ const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8').replace(
       const others = [...document.querySelectorAll('#app > section.card:not(.hero), #app > .card:not(.hero)')].map((e) => e.getBoundingClientRect().top);
       return { k, min: Math.min(...others) };
     });
-    assert.ok(order.k < order.min, '「還有 X」在公佈欄等卡片上面 ' + JSON.stringify(order));
+    assert.ok(order.k < order.min, '「還有 X」在公布欄等卡片上面 ' + JSON.stringify(order));
   }
   {
     const t = await page.evaluate(() => { const h = document.getElementById('title'); const r = h.getBoundingClientRect(); return { sw: h.scrollWidth, cw: h.clientWidth, h: r.height, text: h.textContent }; });

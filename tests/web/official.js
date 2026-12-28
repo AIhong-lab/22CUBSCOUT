@@ -116,7 +116,7 @@ const SHOT = process.env.SHOT_DIR;
   await page.evaluate(() => { try { Object.keys(localStorage).filter((k) => /^site:/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) {} });
   await page.goto(BASE + 'about/'); // 「關於我們」是 about/（附錄第 117 點）
   await page.getByText('這一頁的內容團長還在準備中').waitFor();
-  // 公佈欄篩選
+  // 公布欄篩選
   await page.goto(BASE + 'news/');
   await page.locator('#newsList details').first().waitFor();
   await page.locator('#newsFilter button[data-v=全團]').click();
