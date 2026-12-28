@@ -171,7 +171,7 @@ function permEnv() {
   return { env, call, L, set };
 }
 
-test('① 公佈欄設成「已登入」：訪客拿不到公告，登入的人拿得到', () => {
+test('① 公布欄設成「已登入」：訪客拿不到公告，登入的人拿得到', () => {
   const { env, call, L, set } = permEnv();
   assert.ok(env.api({ action: 'notices' }).notices.length >= 1, '預設公開');
   set('pub_notices', '已登入');

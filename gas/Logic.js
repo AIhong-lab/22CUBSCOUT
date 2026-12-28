@@ -1596,7 +1596,7 @@ var Logic = (function () {
   var PERM_FEATURES = [
     // 1. 公開與成員瀏覽內容（各分團登入者僅看自己分團與全團）
     { id: 'pub_about', name: '認識 22 團（簡介）', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
-    { id: 'pub_notices', name: '公佈欄', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
+    { id: 'pub_notices', name: '公布欄', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
     { id: 'pub_calendar', name: '集會時間與月曆', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
     { id: 'pub_progress', name: '進程總表查詢', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
     { id: 'pub_badges', name: '技能章總表查詢', group: '公開與成員內容', scope: 'public', def: '公開', options: PUBLIC_PERM_LEVELS, actions: [] },
@@ -1967,7 +1967,7 @@ var Logic = (function () {
   // ───────────── 22 團官網（附錄第 103 點）：功能開關與少量文字 ─────────────
   /** 官網的頁面（可以個別關掉）；home 首頁一定開 */
   var OFFICIAL_PAGES = [
-    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公佈欄'], ['blog', '網誌'],
+    ['about', '關於我們'], ['join', '加入我們'], ['units', '五個分團介紹（在「加入我們」底下）'], ['calendar', '行事曆'], ['news', '公布欄'], ['blog', '網誌'],
     ['events', '活動報名'], ['progress', '進程與技能章'], ['gallery', '活動花絮'], ['downloads', '下載專區']
   ];
   /** 首頁的區塊（可以個別關掉）；分團入口已拿掉，分團只放在「加入我們」（附錄第 117 點） */
