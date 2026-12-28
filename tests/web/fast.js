@@ -74,7 +74,7 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
     calls.length = 0;
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('pub:')).forEach((k) => localStorage.removeItem(k)); });
     const ms2 = await timeTo(page, PAGE + '#notices', 'text=測試公告甲');
-    assert.ok(ms2 < DELAY * 1.7, `新後端再開公佈欄：${ms2}ms`);
+    assert.ok(ms2 < DELAY * 1.7, `新後端再開公布欄：${ms2}ms`);
     await page.waitForTimeout(DELAY + 300);
     assert.deepEqual(calls, ['siteInfo+bundle'], '只打一趟後端：' + calls);
     // 新後端一包裡的章圖會用上
@@ -103,7 +103,7 @@ const count = (calls, a) => calls.filter((x) => x === a).length;
   await session({}, async ({ page }) => {
     await page.goto(PAGE);
     await page.locator('#noticeCard, #infoBack').first().waitFor();
-    assert.match(await page.locator('#app').innerText(), /公佈欄/);
+    assert.match(await page.locator('#app').innerText(), /公布欄/);
   }, () => { window.__bootTap = 'notices'; });
 
   // 版面不跳動（CLS）：骨架和真正首頁的分團按鈕、登入按鈕在同一個位置

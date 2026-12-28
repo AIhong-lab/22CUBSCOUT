@@ -97,7 +97,7 @@ function seed(env) {
   assert.equal(new URL(page.url()).hash, '#home', '沒登入時打開網站是首頁（團部入口）');
   assert.equal(await page.locator('[data-sec]').count(), 0, '首頁不放五個分團卡片（附錄第 117 點，太佔空間；分團介紹在官網）');
   await page.locator('#noticeCard').waitFor();
-  assert.match(await page.locator('#noticeCard').innerText(), /公佈欄[\s\S]*目前沒有新公告/, '沒有公告時公佈欄也要看得到');
+  assert.match(await page.locator('#noticeCard').innerText(), /公布欄[\s\S]*目前沒有新公告/, '沒有公告時公布欄也要看得到');
   assert.equal(await page.locator('nav.tabs button').first().getAttribute('data-v'), 'home', '導覽列第一個是首頁');
   assert.match(await page.locator('nav.tabs button').first().innerText(), /首頁/);
   // 資安（附錄第 59 點）：網頁不能連到 Google 後端以外的網站、不能載入外部圖片
@@ -145,7 +145,7 @@ function seed(env) {
     await page.locator('#homeQuick').waitFor();
   }
   if (IN_GAS) { await page.goto('about:blank'); await page.goto(PAGE + '#home'); await page.locator('#homeQuick').waitFor(); }
-  // 公佈欄是導覽列上的一個分頁（附錄第 55 點）
+  // 公布欄是導覽列上的一個分頁（附錄第 55 點）
   await tab('notices');
   await page.locator('#noticeCard, #infoBack').first().waitFor();
   assert.equal(new URL(page.url()).hash, '#notices');
@@ -305,11 +305,11 @@ function seed(env) {
   assert.match(await page.locator('#lvPanel').innerText(), /羚羊級任務[\s\S]*6 月團集會/);
 
   // 徽章收藏冊（進度 → 徽章）
-  assert.equal(await page.locator('nav.tabs button').count(), 4, '家長四個分頁：首頁、公佈欄、進度、我的');
+  assert.equal(await page.locator('nav.tabs button').count(), 4, '家長四個分頁：首頁、公布欄、進度、我的');
   await tab('notices');
   await page.locator('#noticeCard').waitFor();
-  assert.match(await text(), /公佈欄/);
-  await noHScroll('家長公佈欄');
+  assert.match(await text(), /公布欄/);
+  await noHScroll('家長公布欄');
   await tab('home');
   await page.getByText('下一步挑戰').waitFor();
   await seg('badges');
@@ -948,7 +948,7 @@ function seed(env) {
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.goto('about:blank'); await page.goto(PAGE); await page.locator('#noticeCard').waitFor();
   assert.doesNotMatch(await page.locator('#noticeCard').innerText(), /12 月團集會通知/, '首頁不放分團公告');
-  await page.goto('about:blank'); await page.goto(PAGE + '#notices'); await page.locator('#noticeCard').waitFor(); // 分團公告在公佈欄（分團頁在官網）
+  await page.goto('about:blank'); await page.goto(PAGE + '#notices'); await page.locator('#noticeCard').waitFor(); // 分團公告在公布欄（分團頁在官網）
   assert.match(await page.locator('#noticeCard').innerText(), /12 月團集會通知/);
   await shot('46-public-notice'); await noHScroll('公開首頁公告');
 

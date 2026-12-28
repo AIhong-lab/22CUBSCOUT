@@ -1426,3 +1426,6 @@ docs/TESTING.md（手動）至少涵蓋：
     - ② **註冊第 1 步身分卡**：說明照句子包 `<span class="ph">`（`web/index.html` 也加 `.ph { display: inline-block; }`），電腦寬度不再出現「想看孩子的進／度」。
     - 測試 `tests/signupprep.test.js`；`tests/rolecheck.test.js` 的羅浮卡字句檢查改成先拿掉 `.ph` 標籤再比。
     - **沒改、只回報**：網誌沒有文章時頁面只寫「還沒有文章。」。要沒有文章時自動從選單拿掉，可以在 `tools/site-prerender.js`（每天凌晨 3 點和每次發佈時跑）多讀一次 `blog`，0 篇就把選單的網誌連結寫成 `hidden`（最多晚一天）；或在 `site.js` 每頁多讀一次 `blog`（每頁多一次後端）。現在後台「官網設定」把網誌頁關掉，選單就會藏起來，不用改程式。
+133. **「公佈欄」改成「公布欄」（2026-12-28，團長的錯字修正，由主頻道轉來）**：畫面、官網、手冊、測試一律寫「公布欄」，取代附錄第 49 點「畫面上的『公告欄』一律改稱『公佈欄』」的寫法。
+    - 分兩個 PR：① **網頁**（`web/index.html`、`web/manifest.json`、`tools/site-build.js` 與它產生的官網 25 頁、`site/assets/site.js` 的註解、手冊、測試），只改網頁，後端仍是 `2026-12-22a`，不用部署；② **後端**（`gas/Logic.js` 權限設定的功能名稱 `pub_notices` 與官網頁面名稱 `news`、`gas/RichMenu.js` 圖文選單文字、`tools/richmenu.js`、註解），要部署才會上線。權限設定、官網頁面開關都是照代碼（`pub_notices`、`news`）比對，改名稱不影響已存的設定。
+    - **沒改**：SPEC、CHANGELOG、變更紀錄裡的舊寫法是歷史，不改；`data/sections/official/` 是官方原文，不改（裡面的「公佈實施」是另一個詞）；`docs/line-richmenu.jpg` 是團長提供的設計圖，圖上的字要換圖才會變。

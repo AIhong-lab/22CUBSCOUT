@@ -69,7 +69,7 @@ clasp deploy -i <部署ID> -d "2026-12-01b"
 3. `程式碼.gs` 照第 4 節貼上最新的 Code.gs → 執行 `setup` → 「部署 → 管理部署作業 → 鉛筆 → 新版本 → 部署」。
 4. 網站網址就是部署作業畫面上的「網頁應用程式」網址（`https://script.google.com/macros/s/……/exec`）。把它存到指令碼屬性 `WEB_URL`，通知訊息裡的連結才會用新網址。
 5. 之後每次更新：`程式碼.gs` 和 `Index.html` 兩個都貼最新的，再部署新版本。
-- 分享某一頁：網址後面加 `?p=notices`（公佈欄）、`?p=progress`、`?p=badges`、`?p=about`、`?p=calendar`、`?p=events`。LINE 圖文選單改用這種網址。
+- 分享某一頁：網址後面加 `?p=notices`（公布欄）、`?p=progress`、`?p=badges`、`?p=about`、`?p=calendar`、`?p=events`。LINE 圖文選單改用這種網址。
 - 頁面最上方會有一條 Google 的灰色提示橫幅，這是 GAS 的規定，拿不掉。
 - **鎖在 GAS**：確認 GAS 版可以正常登入、操作之後，到後台「系統設定」把「允許外部網頁連線」改成「否」。之後 GitHub 版和任何外部網頁都連不到資料，舊網址會顯示「網站搬家了」。萬一鎖了之後 GAS 版有問題，打開試算表「設定」分頁，把這一項的值改回「是」。
 - 沒鎖之前，原本 GitHub Pages 的網址仍然可以用，兩邊連的是同一份資料。
@@ -162,7 +162,7 @@ clasp deploy -i <部署ID> -d "2026-12-01b"
 
 | 格 | 按鈕 | 網址 |
 |---|---|---|
-| A | 公佈欄 | `https://aihong-lab.github.io/22CUBSCOUT/web/#notices` |
+| A | 公布欄 | `https://aihong-lab.github.io/22CUBSCOUT/web/#notices` |
 | B | 進程查詢 | `https://aihong-lab.github.io/22CUBSCOUT/web/#progress` |
 | C | 技能章查詢 | `https://aihong-lab.github.io/22CUBSCOUT/web/#badges` |
 | D | 了解幼童軍 | `https://aihong-lab.github.io/22CUBSCOUT/web/#about` |

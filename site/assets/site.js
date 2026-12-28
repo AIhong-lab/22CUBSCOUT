@@ -309,7 +309,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
     } else if ($('#homeCal')) mountMonth($('#homeCal'), meetEntries(meetings), today, { max: 5, none: '這個月沒有排定的集會。' });
     set('#homeNews', newsRows(notices.slice(0, 5)) || empty(NO_NOTICE));
     set('#homeEvents', (eventRows(events.filter((e) => e.state === '報名中').slice(0, 3), true) || empty(NO_EVENT)) + (events.some((e) => e.state === '報名中') ? '<p class="muted">報名前請先登入團部系統。第一次來？先註冊一個帳號，大約 3 分鐘。</p>' : ''));
-    // 首頁不放空的區塊（2026-12-21 設計審查）：沒有公告、沒有報名中的活動時整張卡藏起來（公佈欄、活動報名頁照舊寫「目前沒有…」）；
+    // 首頁不放空的區塊（2026-12-21 設計審查）：沒有公告、沒有報名中的活動時整張卡藏起來（公布欄、活動報名頁照舊寫「目前沒有…」）；
     // 公告藏起來時行事曆佔滿一整列。官網設定關掉的區塊（data-block）照舊由 applyConfig 決定
     const hideEmpty = (sel, none) => { const el = $(sel), card = el && el.closest('section'); if (!card) return; if (none) { card.hidden = true; card.dataset.empty = '1'; } else if (card.dataset.empty) { delete card.dataset.empty; if (!o) card.hidden = false; } };
     hideEmpty('#homeNews', !notices.length);
@@ -322,7 +322,7 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbww6S893jbjV5pUZs1Azk7c
       set('#unitCal', (cal ? sheetRows(cal.filter((x) => x.groups.indexOf(u) >= 0).slice(0, 6)) : calRows(meetings.filter((m) => forUnit(m.target, u)).slice(0, 6))) || empty('近期沒有排定的集會。'));
       set('#unitNews', newsRows(notices.filter((n) => forUnit(n.target, u)).slice(0, 6), true) || empty(NO_NOTICE));
     }
-    // 行事曆、公佈欄
+    // 行事曆、公布欄
     const calDraw = (v) => {
       const ms = meetings.filter((m) => !v || m.target === v);
       if ($('#calMonth')) mountMonth($('#calMonth'), meetEntries(ms), today, { none: '這個月沒有排定的集會。' });

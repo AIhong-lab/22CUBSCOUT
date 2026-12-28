@@ -66,7 +66,7 @@ try {
         .then(function (r) { return r.json(); }).catch(function () { return null; });
     };
     // 上次看到後端支援「一包」（回應裡有公告）就只送一趟；不知道（第一次）或舊後端（2026-12-01b 以前）時，
-    // 公告和章圖同時送出，不要等行事曆回來才問（附錄第 97 點：避免舊後端時公佈欄反而變慢）
+    // 公告和章圖同時送出，不要等行事曆回來才問（附錄第 97 點：避免舊後端時公布欄反而變慢）
     var bundleOk = false;
     try { bundleOk = localStorage.getItem('pubBundleOk') === '1'; } catch (e3) {}
     // bundle：新後端會順便帶公告與章圖；舊後端忽略這個欄位，仍回行事曆，不會失敗
@@ -1545,9 +1545,9 @@ function parseTable(text) {
 }
 /** 第一列像標題（沒有日期、有「姓名」「名稱」這類字）就拿掉 */
 const dropHeader = (rows, words) => (rows.length && words.some((w) => rows[0].join('').includes(w)) ? rows.slice(1) : rows);
-/** 公佈欄（公開資料，不含個資） */
+/** 公布欄（公開資料，不含個資） */
 /**
- * 公開資料（公佈欄、行事曆與活動、進程與章、章圖）存在這台手機（附錄第 94 點）：下次打開網站先畫出上次的內容，
+ * 公開資料（公布欄、行事曆與活動、進程與章、章圖）存在這台手機（附錄第 94 點）：下次打開網站先畫出上次的內容，
  * 背景向後端要新的，有變而且使用者還沒動畫面就重畫。只放不用登入就看得到的資料；放超過 6 小時的不用。
  */
 const PUB_MAX_AGE = 6 * 3600000;
@@ -1612,7 +1612,7 @@ function ensureImages() {
   return imgFlight;
 }
 function ensureRest() { return Promise.all([ensureNotices(), ensureImages()]); }
-/** 首頁那一趟同時只送一次（首頁、背景更新、公佈欄可能同時要） */
+/** 首頁那一趟同時只送一次（首頁、背景更新、公布欄可能同時要） */
 function publicFlight() {
   if (!siteFlight) siteFlight = fetchPublicBundle().finally(() => { siteFlight = null; });
   return siteFlight;
@@ -1649,7 +1649,7 @@ const noticesFor = (list, secs) => (list || []).filter((n) => !secs || !n.target
 function noticesHtml(list, max) {
   const show = (list || []).slice(0, max || 30);
   if (!show.length) return '';
-  return `<section class="card" id="noticeCard"><h2>公佈欄</h2>${show.map((n) => `<div class="list-row" style="display:block">
+  return `<section class="card" id="noticeCard"><h2>公布欄</h2>${show.map((n) => `<div class="list-row" style="display:block">
     <div><span class="t">${n.pinned ? '<span class="pill st-未開始">置頂</span> ' : ''}${esc(n.title)}</span> ${n.target && n.target !== '全團' ? targetPill(n.target) + ' ' : ''}<span class="s">${fmtDate(n.date)}</span></div>
     ${n.meeting ? `<div class="s">${fmtDate(n.meeting.date)}　${esc(n.meeting.name)}</div>` : ''}
     ${n.content ? `<div style="white-space:pre-wrap">${esc(n.content)}</div>` : ''}</div>`).join('')}</section>`;
@@ -1720,11 +1720,11 @@ function drawCalendar(el, site, ym, secs) {
   el.querySelectorAll('[data-info=events]').forEach((b) => { b.onclick = () => renderInfo('events'); });
   el.querySelectorAll('[data-cal]').forEach((b) => { b.onclick = () => drawCalendar(el, site, b.dataset.cal); });
 }
-/** 公佈欄、活動時間、認識 22 團：不用登入的三個頁面（LINE 圖文選單會直接連到這裡） */
+/** 公布欄、活動時間、認識 22 團：不用登入的三個頁面（LINE 圖文選單會直接連到這裡） */
 /** 空白時的說明（附錄第 118 點：口語一點） */
 const NO_NOTICE = '目前沒有新公告。有消息會先貼在這裡。';
 const NO_EVENT = '最近沒有要報名的活動，下次集會見。';
-const INFO_PAGES = { notices: '公佈欄', calendar: '活動時間', events: '活動報名', about: '認識 22 團' };
+const INFO_PAGES = { notices: '公布欄', calendar: '活動時間', events: '活動報名', about: '認識 22 團' };
 const fmtStamp = (t) => `${fmtDate(t.slice(0, 10))} ${t.slice(11)}`;
 const EV_PILL = { '報名中': 'st-進行中', '尚未開始': 'st-未開始', '已截止': 'st-未開始', '已關閉': 'st-未開始' };
 const pendingEvent = { get() { try { return sessionStorage.getItem('pendingEvent'); } catch (e) { return null; } }, set(v) { try { sessionStorage.setItem('pendingEvent', v); } catch (e) {} }, clear() { try { sessionStorage.removeItem('pendingEvent'); } catch (e) {} } };
@@ -1752,7 +1752,7 @@ function parseOpt(t) {
 }
 let infoSeq = 0;
 /**
- * 公開資訊頁（公佈欄、活動、報名表）的上方與下方導覽：已登入的家長沿用家長的導覽與配色（首頁、公佈欄、進度、我的），
+ * 公開資訊頁（公布欄、活動、報名表）的上方與下方導覽：已登入的家長沿用家長的導覽與配色（首頁、公布欄、進度、我的），
  * 沒登入或在後台時用公開的（附錄第 106 點）。
  */
 function infoChrome(cur) {
@@ -1782,7 +1782,7 @@ async function renderInfo(kind, opt) {
   const back = `<button class="back" id="infoBack" data-seq="${seq}">← 首頁</button>`;
   const draw = (data) => {
     if (kind === 'notices') {
-      $app.innerHTML = back + (noticesHtml(data, 30) || `<section class="card"><h2>公佈欄</h2><p class="muted">${NO_NOTICE}</p></section>`);
+      $app.innerHTML = back + (noticesHtml(data, 30) || `<section class="card"><h2>公布欄</h2><p class="muted">${NO_NOTICE}</p></section>`);
     } else if (kind === 'events') {
       let evs = data.events || [];
       // 從報名網址進來：只顯示那一個活動（附錄第 92 點）
@@ -1800,7 +1800,7 @@ async function renderInfo(kind, opt) {
         renderLogin({ notice: '請先登入，登入後會直接打開報名表。還沒有帳號請先註冊。' }); }; });
     } else if (kind === 'calendar') {
       $app.innerHTML = `${back}${data.activity ? `<section class="card"><h2>活動時間</h2><p class="prose">${esc(data.activity)}</p></section>` : ''}<section class="card" id="calCard"></section>
-        <p class="muted small center">實際時間以公佈欄的通知為準。</p>`;
+        <p class="muted small center">實際時間以公布欄的通知為準。</p>`;
       drawCalendar($('#calCard'), data);
     } else {
       $app.innerHTML = `${back}<section class="card"><h2>認識 22 團</h2><p class="prose">${/【請填寫/.test(data.about || '') ? '這一頁的內容團長還在準備中。' : esc(data.about)}</p></section>
@@ -2096,24 +2096,24 @@ function mountEvents(secs, where, showEmpty) {
 
 /** 在 $app 最前面（或指定元素後面）補上公告；載入失敗就不顯示 */
 function mountNotices(max, afterSel, secs) {
-  // 沒有公告、或載入失敗時也顯示公佈欄（原本會整塊不見，看起來像功能壞了）
+  // 沒有公告、或載入失敗時也顯示公布欄（原本會整塊不見，看起來像功能壞了）
   const put = (html) => {
     if ($('#noticeCard')) return;
     const ref = afterSel && $(afterSel);
     if (afterSel && !ref) return; // 已經換頁了
     if (ref) ref.insertAdjacentHTML('afterend', html); else $app.insertAdjacentHTML('afterbegin', html);
   };
-  const box = (inner) => `<section class="card" id="noticeCard"><h2>公佈欄</h2>${inner}</section>`;
+  const box = (inner) => `<section class="card" id="noticeCard"><h2>公布欄</h2>${inner}</section>`;
   const isAdmin = () => !!(state.me && state.me.role);
   loadNotices().then((list) => {
     const mine = noticesFor(list, secs || []);
-    // 「另有幾則」只算這個人在公佈欄看得到的（家長、童軍本人只看得到自己孩子分團的；附錄第 106 點），不提其他分團有沒有公告
+    // 「另有幾則」只算這個人在公布欄看得到的（家長、童軍本人只看得到自己孩子分團的；附錄第 106 點），不提其他分團有沒有公告
     const reach = state.me && !state.me.role && !isTopAdmin() ? noticesFor(list, mySecs()) : (list || []);
     const other = reach.filter((n) => !mine.includes(n)).length;
     // 首頁只放全團公告；有分團公告時講清楚去哪裡看（不要只寫「目前沒有公告」）
-    put(noticesHtml(mine, max) || box(`<p class="muted" style="margin:0">${other > 0 ? `目前沒有全團公告。各分團另有 ${other} 則公告，請到「公佈欄」或分團頁查看。` : NO_NOTICE}${isAdmin() ? '到後台「公佈欄」就可以發布。' : ''}</p>`));
+    put(noticesHtml(mine, max) || box(`<p class="muted" style="margin:0">${other > 0 ? `目前沒有全團公告。各分團另有 ${other} 則公告，請到「公布欄」或分團頁查看。` : NO_NOTICE}${isAdmin() ? '到後台「公布欄」就可以發布。' : ''}</p>`));
   })
-    .catch((e) => { if (e.code !== 'SESSION_EXPIRED') put(box(`<p class="muted small" style="margin:0">公佈欄暫時無法顯示（${esc(e.message)}）。${isAdmin() ? '如果一直這樣，請確認後端已貼上最新程式並部署新版本。' : ''}</p>`)); });
+    .catch((e) => { if (e.code !== 'SESSION_EXPIRED') put(box(`<p class="muted small" style="margin:0">公布欄暫時無法顯示（${esc(e.message)}）。${isAdmin() ? '如果一直這樣，請確認後端已貼上最新程式並部署新版本。' : ''}</p>`)); });
 }
 /** 我負責的小隊（小隊輔）：點名、簽核預設帶這一隊 */
 const mySquad = (list) => ((state.me && state.me.mySquads) || []).find((q) => (list || []).includes(q));
@@ -2941,7 +2941,7 @@ async function logout() {
 
 // ═════════════ 家長畫面：闖關冒險 ═════════════
 
-// 四個分頁：首頁、公佈欄、進程（進程｜章｜出席 用上方切換；稚齡、幼童軍是 闖關｜徽章｜出席）、我的（SPEC 附錄第 44、106 點）
+// 四個分頁：首頁、公布欄、進程（進程｜章｜出席 用上方切換；稚齡、幼童軍是 闖關｜徽章｜出席）、我的（SPEC 附錄第 44、106 點）
 const SELF_ELIGIBLE_SECTIONS = ['童軍', '行義', '羅浮'];
 const isTopAdmin = () => !!(state.me && (state.me.isOwner || state.me.isCentral));
 const myAllowedSecs = () => {
@@ -2953,7 +2953,7 @@ const myAllowedSecs = () => {
 const selfOnlyAccount = () => { const me = state.me || {}; if ((me.cubs || []).some((c) => c.relation !== '本人')) return false; return !!(me.isScoutSelf || me.consentAudience || (me.requests || []).some((r) => r.type === '本人')); };
 const PARENT_TABS = () => [
   ['home', '🏠', '首頁'],
-  hasTab('pub_notices', true) && ['notices', '📣', '公佈欄'],
+  hasTab('pub_notices', true) && ['notices', '📣', '公布欄'],
   (hasTab('member_progress', true) || hasTab('member_attendance', true)) && ['progress', '🗺️', selfOnlyAccount() ? '我的進度' : '孩子的進度'],
   ['mine', '👤', '我的'],
 ].filter(Boolean);
@@ -3002,7 +3002,7 @@ async function renderParent(keep) {
   scrollTop();
   if (state.view === 'notices') {
     loading();
-    try { const ep = navEpoch; const list = noticesFor(await loadNotices(true), mySecs()); if (ep !== navEpoch || state.view !== 'notices') return; $app.innerHTML = noticesHtml(list, 30) || `<section class="card" id="noticeCard"><h2>公佈欄</h2><p class="muted" style="margin:0">${NO_NOTICE}</p></section>`; }
+    try { const ep = navEpoch; const list = noticesFor(await loadNotices(true), mySecs()); if (ep !== navEpoch || state.view !== 'notices') return; $app.innerHTML = noticesHtml(list, 30) || `<section class="card" id="noticeCard"><h2>公布欄</h2><p class="muted" style="margin:0">${NO_NOTICE}</p></section>`; }
     catch (e) { if (e.code !== 'SESSION_EXPIRED') $app.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div></section>`; }
     return;
   }
@@ -3052,7 +3052,7 @@ function renderNoCub() {
   if (staff.length && !state.me.role) {
     $app.innerHTML = `<section class="card welcome"><h2>分團功能準備中</h2>
       <p>您的身分：${staff.map((x) => `<span class="pill st-進行中">${esc(x.role === '總團' ? '總團' : secFull(x.section) + '／' + roleName(x.role, x.section))}${x.title && x.title !== x.role ? '（' + esc(x.title) + '）' : ''}</span>`).join(' ')}</p>
-      <p class="muted">你的帳號還沒有可以用的後台。請找團長或總團確認你的分團身分；現在可以先看上方的「公佈欄」和行事曆。</p></section>`;
+      <p class="muted">你的帳號還沒有可以用的後台。請找團長或總團確認你的分團身分；現在可以先看上方的「公布欄」和行事曆。</p></section>`;
     return;
   }
 
@@ -3358,7 +3358,7 @@ const hiHtml = () => { const n = String((state.me && state.me.nickname) || '').t
 const mdw = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? `${+m[2]}/${+m[3]}（${WEEKDAYS[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]}）` : fmtDate(d); };
 /**
  * 家長首頁的「下次集會」卡（附錄第 118 點）：孩子卡正下方、全頁最大的一張，可以直接請假或取消請假（和「出席」頁同一個請假流程）。
- * 後面的 #homeAnchor 是活動報名（放在它前面）與公佈欄（放在它後面）的定位點，順序才不會因為誰先讀到而變。
+ * 後面的 #homeAnchor 是活動報名（放在它前面）與公布欄（放在它後面）的定位點，順序才不會因為誰先讀到而變。
  */
 function nextMeetHtml(d) {
   const m = (d.attendance.upcoming || [])[0], canLeave_ = hasTab('parent_leave', true);
@@ -3732,7 +3732,7 @@ let catalogData = null;
 const signedIn = () => !!state.me || !!store.get('token');
 const PUBLIC_TABS = () => [
   ['home', '🏠', '首頁'],
-  hasTab('pub_notices', true) && ['notices', '📣', '公佈欄'],
+  hasTab('pub_notices', true) && ['notices', '📣', '公布欄'],
   // 進程與章只在官網（附錄第 108、117 點）：按了打開官網的「進程與技能章」（先選分團）
   (hasTab('pub_progress', true) || hasTab('pub_badges', true)) && ['progress', '🗺️', '進程與章'],
   ['login', '🔑', signedIn() ? '我的頁面' : '登入'],
@@ -3763,7 +3763,7 @@ function renderHome() {
   setHeader(''); setHash('#home');
   setTabs(PUBLIC_TABS(), 'home', onPublicTab);
   scrollTop();
-  // 「怎麼登入？」：沒登入時放在兩顆大按鈕正下方，新家長不用滑過活動報名、公佈欄才看到（全站檢查 2026-12-11）
+  // 「怎麼登入？」：沒登入時放在兩顆大按鈕正下方，新家長不用滑過活動報名、公布欄才看到（全站檢查 2026-12-11）
   const howCard = `<section class="card" id="homeHow"><h2>怎麼登入？</h2>
       <ul class="small" style="margin:0;padding-left:1.2em">
         <li><b>已經有帳號：</b>按上面「我已經有帳號，登入」。家長會看到自己孩子的資料，團長、服務員會進入所屬分團的後台。</li>
@@ -3961,7 +3961,7 @@ const PAGE_GROUPS = [
   [['roll', '點名'], ['calendar', '行事曆'], ['periods', '年度出席']],
   [['sign', '簽核'], ['reports', '家長回報'], ['award', '頒章'], ['honor', '榮譽章'], ['overview', '進程總覽'], ['print', '列印']],
   [['cubs', '團員名單'], ['requests', '帳號申請'], ['squads', '小隊'], ['attOverview', '出席總覽'], ['renew', '續團確認']],
-  [['notices', '公佈欄'], ['events', '活動報名'], ['blog', '網誌']],
+  [['notices', '公布欄'], ['events', '活動報名'], ['blog', '網誌']],
   [['admins', '分團管理員'], ['accounts', '所有帳號'], ['staff', '分團身分'], ['perms', '權限設定']],
   [['settings', '一般設定'], ['website', '官網設定'], ['items', '項目管理'], ['privacy', '個資處理'], ['io', '匯入匯出'], ['backup', '備份'], ['regis', '三項登記'], ['handover', '移交中心']],
 ];
@@ -4271,7 +4271,7 @@ const ADMIN_PAGES = {
       <div class="quick" id="adminQuick">
         ${pageOk('roll') ? `<button class="${todayM ? 'pri' : ''}" id="goRoll"><span class="ic">📋</span>${todayM ? '開始點名' : '點名'}</button>` : ''}
         ${pageOk('sign') ? '<button id="goSign"><span class="ic">✅</span>簽核進程</button>' : pageOk('cubs') ? '<button id="qCubs"><span class="ic">👥</span>團員名單</button>' : ''}
-        ${pageOk('award') ? `<button id="qAward"><span class="ic">🏅</span>頒章${cnt(h.pending.length)}</button>` : pageOk('notices') ? '<button id="qNotice"><span class="ic">📣</span>公佈欄</button>' : ''}
+        ${pageOk('award') ? `<button id="qAward"><span class="ic">🏅</span>頒章${cnt(h.pending.length)}</button>` : pageOk('notices') ? '<button id="qNotice"><span class="ic">📣</span>公布欄</button>' : ''}
         ${pageOk('requests') ? `<button id="qReq"><span class="ic">📝</span>帳號申請</button>` : pageOk('overview') || pageOk('attOverview') ? `<button id="qOver"><span class="ic">📊</span>${P ? '進程總覽' : '出席總覽'}</button>` : ''}
       </div>
       ${al.pendingRequests ? `<section class="card"><div class="row-flex"><span class="grow"><b>有 ${al.pendingRequests} 筆註冊申請等待審核</b></span><button class="btn cta small" id="toReq" style="margin-top:0">前往審核</button></div></section>` : ''}
@@ -4433,7 +4433,7 @@ const ADMIN_PAGES = {
     });
   },
 
-  // ───── 公佈欄（團長、服務員都能發；不用登入就看得到，所以不要寫孩子的姓名） ─────
+  // ───── 公布欄（團長、服務員都能發；不用登入就看得到，所以不要寫孩子的姓名） ─────
   async notices() {
     const d = await api('noticeList', isAllMode() ? { scope: 'all' } : undefined);
     const form = (n) => `<label>標題</label><input name="title" type="text" maxlength="60" value="${esc(n ? n.title : '')}" required>
@@ -4441,7 +4441,7 @@ const ADMIN_PAGES = {
       <label>連到哪一場集會（選填）</label><select class="full" name="meetingId"><option value="">不連結</option>${d.meetings.map((m) => `<option value="${esc(m.meetingId)}" ${n && n.meetingId === m.meetingId ? 'selected' : ''}>${fmtDate(m.date)}　${esc(m.name)}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" name="pinned" ${n && n.pinned ? 'checked' : ''}> 置頂</label>${targetSel(n && n.target, d.canManageAll)}`;
     $app.innerHTML = `${backBtn()}<section class="card"><h2>發布公告</h2>
-      <div class="msg warn small">公告不用登入就看得到：全團公告出現在網站首頁，分團公告出現在該分團的頁面、公佈欄與家長首頁（不會出現在網站首頁）。請不要寫孩子的姓名或其他個人資料。<br>公告不能刪除，只能「下架」：下架後網站上看不到，但還留在下面的清單裡，可以再「重新上架」。</div>
+      <div class="msg warn small">公告不用登入就看得到：全團公告出現在網站首頁，分團公告出現在該分團的頁面、公布欄與家長首頁（不會出現在網站首頁）。請不要寫孩子的姓名或其他個人資料。<br>公告不能刪除，只能「下架」：下架後網站上看不到，但還留在下面的清單裡，可以再「重新上架」。</div>
       <form id="fn">${form(null)}<button class="btn cta" type="submit">發布</button><div class="out"></div></form></section>
       <section class="card"><h2>全部公告（${d.notices.length}）</h2>${d.notices.map((n) => `<div class="list-row" style="${n.visible ? '' : 'opacity:.55'}"><span class="grow"><span class="t">${n.pinned ? '<span class="pill st-未開始">置頂</span> ' : ''}${esc(n.title)}</span> ${targetPill(n.target)}${n.visible ? '' : ' <span class="pill st-未開始">已下架</span>'}<br><span class="s">${fmtDate(n.date)}・${esc(n.poster)}${n.meeting ? '・' + fmtDate(n.meeting.date) : ''}</span></span>
         ${n.canEdit === false ? '<span class="s">由管理員／總團管理</span>' : `<button class="btn ghost small" data-ned="${esc(n.id)}">修改</button><button class="btn ${n.visible ? 'danger' : 'ghost'} small" data-nvis="${esc(n.id)}">${n.visible ? '下架' : '重新上架'}</button>`}</div>`).join('') || '<p class="muted">還沒有公告。</p>'}</section>`;
